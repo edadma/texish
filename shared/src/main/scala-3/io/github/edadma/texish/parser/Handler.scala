@@ -82,6 +82,15 @@ trait Handler:
     * no paragraphs and does nothing. */
   def endParagraph(): Unit = ()
 
+  /** Told that a token other than whitespace — text, a command, a brace — has been read, so the source line it
+    * sits on is not blank. A typesetting host uses it to tell a genuinely blank line (a paragraph break) from a
+    * line holding only a command that sets nothing (`\set`, `\def`, `\itshape`), which is not one. */
+  def lineContent(): Unit = ()
+
+  /** An explicit interword space — `\space` — as opposed to a typed one. A typesetting host sets it even where a
+    * typed space would be redundant; by default it is just a space. */
+  def explicitSpace(): Unit = space()
+
   /** Whether `\begin{name}` names a verbatim-style environment whose body must be captured raw (no tokenizing)
     * rather than run as ordinary `\begin`/`\end` code. A typesetting host overrides this for `verbatim`; the
     * default host has none. */

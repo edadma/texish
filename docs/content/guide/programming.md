@@ -337,8 +337,9 @@ These two have actually cost time, and both are about typesetting rather than ab
 In a macro defined in the **document**, a newline in the body is an interword space, the indentation
 of a continuation line is another one, and two newlines are a paragraph break. A document macro laid
 out over twelve indented lines drags a dozen spaces into the sentence that calls it, so keep one that
-runs inside a paragraph on one line. Spaces do not collapse into one, as they do in TeX: each is its
-own glue.
+runs inside a paragraph on one line. A space is not set when the last thing set is already a space,
+so two spaces with only commands that set nothing between them (`\set`, `\itshape`, an `\if` whose
+branch is empty) make one gap; spaces with text between them are each set.
 
 In a **package** — a file loaded with `\use` — a line break in a macro or environment body, with the
 trailing spaces before it and the indentation after it, is *layout*: it still separates (two

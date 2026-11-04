@@ -3,7 +3,7 @@ package io.github.edadma.texish.parser
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
 
-import io.github.edadma.texish.{Box, CharBox, CodeHighlight, CodeRun, CodeStyle, Font, HBox, HSpaceBox, HorizontalMode, MathMode, MathStyle, Mode, ParagraphMode, PictureMode, Typesetter, VerticalMode}
+import io.github.edadma.texish.{Box, Builder, CharBox, CodeHighlight, CodeRun, CodeStyle, Font, HBox, HSpaceBox, HorizontalMode, MathMode, MathStyle, Mode, ParagraphMode, PictureMode, Typesetter, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -47,7 +47,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
           // A single pending newline is an interword space, but only while we are still in the paragraph it
           // was seen in (see pendingNewlineMode). A vertical command or a closing group/environment that ended
           // that paragraph makes the space stale; the new paragraph is horizontal too, so identity is the test.
-          if newlineCount == 1 && (typesetter.mode eq pendingNewlineMode) then interwordSpace()
+          pendingSpace()
           typesetter.start add s
           newlineCount = 0
           pendingNewlineMode = null
@@ -83,23 +83,78 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * the optional indent box — is a leading space and is discarded, so a paragraph opened by a command that emits
     * nothing (\noindent, \indent, a group, a macro argument, …) and then a space or a line break starts flush
     * rather than one interword space in. */
-  private def interwordSpace(): Unit =
+  /** Set the space a pending line break stands for, if it is still due: one line break is pending and it was seen
+    * in the current list. A line break straight after a box's opening brace, with nothing set in the box yet, is
+    * layout and sets nothing — `\centerline{{` at the end of a line does not push its content a space over. */
+  private def pendingSpace(): Unit =
+    if newlineCount == 1 && (typesetter.mode eq pendingNewlineMode) then
+      typesetter.mode match
+        case b: Builder if b.isEmpty => ()
+        case _                       => interwordSpace()
+
+  private def interwordSpace(explicit: Boolean = false): Unit =
     typesetter.mode match
       case pm: ParagraphMode if !pm.hasContent => ()
-      case _                                   => typesetter add " "
+      case b: Builder if !explicit && lastSpaceStillLast(b) => ()
+      case b: Builder =>
+        typesetter add " "
+        if b.nonEmpty then
+          lastSpaceMode = b
+          lastSpaceBox = b.last
+          lastSpaceLength = b.length
+      case _ => typesetter add " "
+
+  // The interword space most recently set, identified by the list it went into, the glue box itself and the list's
+  // length just after it. While that glue is still the last thing on that list, nothing has been set since it — only
+  // commands that set nothing (a declaration such as \itshape or \small, an assignment, a brace) — so a second typed
+  // space there would only double the first, and is not set. This is what makes `aa {\itshape bb}` and
+  // `aa \bfseries bb` space like `aa bb`.
+  private var lastSpaceMode: Builder | Null = null
+  private var lastSpaceBox: Box | Null      = null
+  private var lastSpaceLength: Int          = -1
+
+  private def lastSpaceStillLast(b: Builder): Boolean =
+    (b eq lastSpaceMode) && b.length == lastSpaceLength && b.nonEmpty && (b.last eq lastSpaceBox)
+
+  /** `\space`: always set, even straight after another space — it is how a deliberate extra space is written —
+    * and, like any space, it makes a typed space right after it redundant, so `\TeX\space is` sets one space. */
+  override def explicitSpace(): Unit =
+    if capturing then captureSink.nn.append(" ")
+    else if !suppressed then
+      if typesetter.mode.isInstanceOf[MathMode] || typesetter.mode.isInstanceOf[PictureMode] then ()
+      else if !typesetter.mode.isInstanceOf[VerticalMode] then
+        pendingSpace()
+        newlineCount = 0
+        pendingNewlineMode = null
+        interwordSpace(explicit = true)
+
+  // Whether a token other than whitespace has been read since the last line break. A second line break is a blank
+  // line — a paragraph break — only when the line it ends held nothing; a line holding only a command that sets
+  // nothing (`\set foo {3}`, `\def`, `\stepcounter`, `\noindent`) is an ordinary line, as in TeX.
+  private var lineHasContent: Boolean = false
+
+  override def lineContent(): Unit = lineHasContent = true
 
   def newline(): Unit =
     if capturing then captureSink.nn.append("\n")
     else if !suppressed then
       typesetter.mode match
-        case _: HorizontalMode if newlineCount == 0 =>
-          newlineCount += 1
+        case _: HorizontalMode if newlineCount == 0 || !(typesetter.mode eq pendingNewlineMode) =>
+          // the first line break in this paragraph: one pending from a paragraph that has since closed (a box
+          // body's last line, say) is stale and says nothing about whether this line is blank
+          newlineCount = 1
+          pendingNewlineMode = typesetter.mode
+        case _: HorizontalMode if newlineCount == 1 && lineHasContent =>
+          // The line just ended held only commands that set nothing: it is not blank, so this break is one more
+          // interword space, not a paragraph break. One space is pending already and stands for both, so only its
+          // paragraph is brought up to date — it now belongs to the paragraph this break was seen in.
           pendingNewlineMode = typesetter.mode
         case _: HorizontalMode if newlineCount == 1 =>
           newlineCount += 1
           typesetter.paragraph()
         case _ =>
         // ignore newlines in vertical mode or after paragraph
+      lineHasContent = false
 
   def get(name: String): Value = typesetter.get(name).getOrElse(Value.Undefined)
 
@@ -257,7 +312,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       typesetter.exitMath()
       newlineCount = 0
     else
-      if !display && newlineCount == 1 && typesetter.mode.isInstanceOf[HorizontalMode] then interwordSpace()
+      if !display then pendingSpace()
       newlineCount = 0
       typesetter.enterMath(display)
 
@@ -289,7 +344,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
   /** Add a Box directly to the current mode */
   def addBox(box: Box): Unit =
     if !suppressed then
-      if newlineCount == 1 && typesetter.mode.isInstanceOf[HorizontalMode] then interwordSpace()
+      pendingSpace()
       typesetter add box
       newlineCount = 0
 
@@ -300,7 +355,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * flushes that space first. With no space pending it is a no-op. */
   def flushPendingSpace(): Unit =
     if !suppressed then
-      if newlineCount == 1 && (typesetter.mode eq pendingNewlineMode) then interwordSpace()
+      pendingSpace()
       newlineCount = 0
       pendingNewlineMode = null
 
@@ -317,9 +372,12 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * the document's own pending state.
     */
   def isolated[A](body: => A): A =
-    val saved = newlineCount
+    val saved        = newlineCount
+    val savedContent = lineHasContent
 
     newlineCount = 0
 
     try body
-    finally newlineCount = saved
+    finally
+      newlineCount = saved
+      lineHasContent = savedContent
