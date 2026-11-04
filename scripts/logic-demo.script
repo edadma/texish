@@ -1,0 +1,117 @@
+// Demonstration of the `logic` package — logic gates over the `circuit` package. Every gate
+// in both symbol standards, gates with more inputs, and two complete circuits.
+//
+// Render with:  texish scripts/logic-demo.script
+
+\use{document}
+\use{logic}
+
+\def headline {\italic{The logic package} \hfil \the\pageno}
+\def footline {\hfil — \the\pageno — \hfil}
+\def centerline c {\hbox to:\hsize {\hfil\c\hfil}}
+
+\title{The \mono{logic} Package}
+\author{A texish demonstration}
+\maketitle
+
+\section{The gates}
+
+A gate is placed at a point under a name and faces right. Its inputs are published as
+\verb|(name.in1)|, \verb|(name.in2)| and so on from the top down, and its output as
+\verb|(name.out)|, so wires connect to it the way they connect to any circuit part. The
+eight gates in their ANSI distinctive shapes:
+
+\vskip 8pt
+
+\centerline{\picture width:5.4in height:1.5in {
+  \andgate{A}{(30,80)}
+  \orgate{B}{(100,80)}
+  \xorgate{C}{(170,80)}
+  \buffergate{D}{(240,80)}
+  \nandgate{E}{(30,25)}
+  \norgate{F}{(100,25)}
+  \xnorgate{G}{(170,25)}
+  \notgate{H}{(240,25)}
+  \at anchor:west {(280,80)}{AND, OR, XOR, buffer}
+  \at anchor:west {(280,25)}{NAND, NOR, XNOR, NOT}
+}}
+
+\section{IEC rectangles}
+
+\verb|\set ckstyle {iec}| switches to the IEC 60617 rectangular symbols, marked with the
+gate's function. A negated output keeps its bubble.
+
+\vskip 8pt
+
+{\set ckstyle {iec}
+\centerline{\picture width:5.4in height:1.5in {
+  \andgate{A}{(30,80)}
+  \orgate{B}{(100,80)}
+  \xorgate{C}{(170,80)}
+  \buffergate{D}{(240,80)}
+  \nandgate{E}{(30,25)}
+  \norgate{F}{(100,25)}
+  \xnorgate{G}{(170,25)}
+  \notgate{H}{(240,25)}
+}}}
+
+\section{More inputs}
+
+An optional first argument sets the number of inputs. The body grows so the inputs keep
+their spacing.
+
+\vskip 8pt
+
+\centerline{\picture width:4in height:1.2in {
+  \andgate[3]{A}{(40,45)}
+  \orgate[4]{B}{(130,45)}
+  \nandgate[5]{C}{(220,45)}
+}}
+
+\section{A half adder}
+
+The sum is the XOR of the two inputs and the carry their AND. A junction marks each place
+an input wire branches.
+
+\vskip 8pt
+
+\centerline{\picture width:3.4in height:1.4in {
+  \xorgate{X}{(140,75)}
+  \andgate{N}{(140,25)}
+  \terminal{(30,80)}{$A$}
+  \terminal{(30,60)}{$B$}
+  \wire{(30,80)}{(X.in1)}
+  \wires{(30,60) (80,60) (80,70) (X.in2)}
+  \wirevh{(60,80)}{(N.in1)}
+  \junction{(60,80)}
+  \wirevh{(80,60)}{(N.in2)}
+  \junction{(80,60)}
+  \wire{(X.out)}{(200,75)}
+  \terminal[right]{(200,75)}{$S$}
+  \wire{(N.out)}{(200,25)}
+  \terminal[right]{(200,25)}{$C$}
+}}
+
+\section{An SR latch}
+
+Two cross-coupled NOR gates: each output is fed back to an input of the other, which is
+what holds the latch in its state once \italic{R} and \italic{S} return low.
+
+\vskip 8pt
+
+\centerline{\picture width:3.6in height:1.6in {
+  \norgate{U}{(150,90)}
+  \norgate{L}{(150,35)}
+  \terminal{(40,95)}{$R$}
+  \terminal{(40,30)}{$S$}
+  \wire{(40,95)}{(U.in1)}
+  \wire{(40,30)}{(L.in2)}
+  \wire{(U.out)}{(230,90)}
+  \wire{(L.out)}{(230,35)}
+  \junction{(200,90)}
+  \junction{(200,35)}
+  \wires{(200,90) (200,70) (110,55) (110,40) (L.in1)}
+  \wires{(200,35) (200,55) (110,70) (110,85) (U.in2)}
+  \terminal[right]{(230,90)}{$Q$}
+  \terminal[right]{(230,35)}{$\overline{Q}$}
+}}

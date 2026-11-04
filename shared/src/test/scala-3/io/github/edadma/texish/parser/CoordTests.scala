@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import scala.collection.mutable.ArrayBuffer
 
-import io.github.edadma.texish.{Box, PictureBox, PictureOp, HeadlessTypesetter, Typesetter}
+import io.github.edadma.texish.{Box, PictureBox, PictureOp, HeadlessTypesetter, TexishException, Typesetter}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -156,6 +156,83 @@ class CoordTests extends AnyFreeSpec with Matchers:
 
     "\\pperp turns a vector a quarter-turn" in {
       centre("\\circle{\\pperp{(3,4)} 1}") shouldBe (-4.0, 3.0)
+    }
+
+    // A package macro does its work inside {{ }}, so a coordinate it names there has to be able to outlive that
+    // group — that is the only way a node's centre or a component's pin reaches the rest of the picture.
+    "\\coordinate is local to its group, like \\set" in {
+      val e = the[TexishException] thrownBy run(
+        "\\picture width:1in height:1in { {\\coordinate{A}{(3,4)}} \\stroke{black}\\nofill \\circle{(A) 1} }",
+      )
+      e.getMessage should include("unknown coordinate 'A'")
+    }
+
+    "\\global\\coordinate outlives the group it is made in" in {
+      centre("{\\global\\coordinate{A}{(3,4)}} \\circle{(A) 1}") shouldBe (3.0, 4.0)
+    }
+
+    "a name with a dot, as a pin is named, is an ordinary coordinate name" in {
+      centre("{\\global\\coordinate{U1.out}{(5,6)}} \\circle{(U1.out) 1}") shouldBe (5.0, 6.0)
+    }
+
+    "\\global on a coordinate does not leak into the next assignment" in {
+      val e = the[TexishException] thrownBy run(
+        "\\picture width:1in height:1in { {\\global\\coordinate{A}{(3,4)} \\coordinate{B}{(1,1)}} \\stroke{black}\\nofill \\circle{(B) 1} }",
+      )
+      e.getMessage should include("unknown coordinate 'B'")
+    }
+
+    "a group-local coordinate shadows a global one only inside the group" in {
+      centre("\\coordinate{A}{(1,1)} {\\coordinate{A}{(9,9)}} \\circle{(A) 1}") shouldBe (1.0, 1.0)
+    }
+
+    // These used to escape as "internal error (…CoordException)" with a JVM stack trace.
+    "an unknown named coordinate is a positioned document error, not an internal one" in {
+      val e = the[TexishException] thrownBy run("\\picture width:1in height:1in { \\stroke{black}\\nofill \\circle{(Nowhere) 1} }")
+      e.getMessage should include("unknown coordinate 'Nowhere'")
+      e.getMessage should not include "internal error"
+      e.getMessage should include("line 1")
+    }
+
+    "a bad expression inside a coordinate is a positioned document error" in {
+      val e = the[TexishException] thrownBy run("\\picture width:1in height:1in { \\stroke{black}\\nofill \\circle{(nosuchfn(1), 0) 1} }")
+      e.getMessage should include("coordinate '(nosuchfn(1), 0)'")
+      e.getMessage should not include "internal error"
+    }
+
+    // A shape given too few numbers used to index past the end of them and escape as an internal
+    // IndexOutOfBoundsException. Each fixed-arity primitive now names what it wanted.
+    "a shape or transform given too few numbers says what it expected" in {
+      val cases = Seq(
+        "\\line{0 0 10}"                       -> "\\line expects 4 numbers",
+        "\\rect{0 0 10}"                       -> "\\rect expects 4 numbers",
+        "\\circle{0 0}"                        -> "\\circle expects 3 numbers",
+        "\\ellipse{0 0 5}"                     -> "\\ellipse expects 4 numbers",
+        "\\arc{0 0 5 0}"                       -> "\\arc expects 5 numbers",
+        "\\arcn{0 0 5 0}"                      -> "\\arcn expects 5 numbers",
+        "\\translate{5}"                       -> "\\translate expects 2 numbers",
+        "\\scale{2}"                           -> "\\scale expects 2 numbers",
+        "\\path{\\moveto{5}}"                  -> "\\moveto expects 2 numbers",
+        "\\path{\\moveto{0 0}\\lineto{5}}"     -> "\\lineto expects 2 numbers",
+        "\\path{\\moveto{0 0}\\curveto{1 2 3 4 5}}" -> "\\curveto expects 6 numbers",
+      )
+      for (src, msg) <- cases do
+        withClue(src) {
+          val e = the[TexishException] thrownBy run(s"\\picture width:1in height:1in { \\stroke{black}\\nofill $src }")
+          e.getMessage should include(msg)
+          e.getMessage should include("but got")
+          e.getMessage should not include "internal error"
+        }
+    }
+
+    "a point counts as two numbers toward a shape's arity" in {
+      centre("\\circle{(3,4) 2}") shouldBe (3.0, 4.0)
+    }
+
+    "a bad relative coordinate is reported the same way" in {
+      val e = the[TexishException] thrownBy run("\\picture width:1in height:1in { \\stroke{black}\\nofill \\line{(0,0) ++(Nowhere)} }")
+      e.getMessage should include("unknown coordinate 'Nowhere'")
+      e.getMessage should not include "internal error"
     }
   }
 

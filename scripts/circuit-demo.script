@@ -1,0 +1,190 @@
+// Demonstration of the `circuit` package — electronic schematics drawn between points.
+// Every two-terminal part, both symbol standards, label placement, the multi-terminal parts
+// and their pins, and three complete circuits.
+//
+// Render with:  texish scripts/circuit-demo.script
+
+\use{document}
+\use{circuit}
+
+\def headline {\italic{The circuit package} \hfil \the\pageno}
+\def footline {\hfil — \the\pageno — \hfil}
+\def centerline c {\hbox to:\hsize {\hfil\c\hfil}}
+
+\title{The \mono{circuit} Package}
+\author{A texish demonstration}
+\maketitle
+
+\section{Parts between points}
+
+A schematic is drawn inside a \verb|\picture|. A two-terminal part is drawn between two
+points: its symbol sits in the middle of the line joining them and lead wires stretch to
+each end, so a part is a piece of wire too. The figure below is one closed loop of a
+battery, a resistor and an LED, and every part runs in a different direction.
+
+\vskip 8pt
+
+\centerline{\picture width:2.6in height:1.7in {
+  \battery{(30,25)}{(30,105)}{9 V}
+  \resistor{(30,105)}{(160,105)}{$R_1$ 470 Ω}
+  \led{(160,105)}{(160,25)}{$D_1$}
+  \wire{(160,25)}{(30,25)}
+  \ground{(30,25)}
+}}
+
+\section{The passive parts}
+
+Resistor, variable resistor, potentiometer, capacitor, polarised capacitor, inductor,
+fuse, lamp and switch, each drawn left to right with its label above it.
+
+\vskip 8pt
+
+\centerline{\picture width:5.6in height:1.9in {
+  \resistor{(0,100)}{(70,100)}{resistor}
+  \varresistor{(100,100)}{(170,100)}{variable}
+  \potentiometer{(200,100)}{(270,100)}{(235,75)}{pot}
+  \capacitor{(300,100)}{(370,100)}{capacitor}
+  \ecapacitor{(0,30)}{(70,30)}{polarised}
+  \inductor{(100,30)}{(170,30)}{inductor}
+  \fuse{(200,30)}{(270,30)}{fuse}
+  \lamp{(300,30)}{(370,30)}{lamp}
+  \switch{(400,30)}{(470,30)}{switch}
+}}
+
+\section{Sources, meters and semiconductors}
+
+\vskip 8pt
+
+\centerline{\picture width:5.6in height:1.9in {
+  \battery{(0,100)}{(70,100)}{battery}
+  \vsource{(100,100)}{(170,100)}{$V$}
+  \isource{(200,100)}{(270,100)}{$I$}
+  \acsource{(300,100)}{(370,100)}{AC}
+  \ammeter{(400,100)}{(470,100)}{}
+  \voltmeter{(400,60)}{(470,60)}{}
+  \diode{(0,30)}{(70,30)}{diode}
+  \zener{(100,30)}{(170,30)}{zener}
+  \led{(200,30)}{(270,30)}{LED}
+  \photodiode{(300,30)}{(370,30)}{photodiode}
+}}
+
+\section{ANSI or IEC}
+
+Symbols follow ANSI/IEEE 315 by default. \verb|\set ckstyle {iec}| switches to IEC 60617,
+which changes the resistor and the parts built on it, the polarised capacitor and the
+sources. The same row in each:
+
+\vskip 8pt
+
+\centerline{\picture width:5.2in height:0.6in {
+  \resistor{(0,15)}{(60,15)}{}
+  \varresistor{(80,15)}{(140,15)}{}
+  \ecapacitor{(160,15)}{(220,15)}{}
+  \vsource{(240,15)}{(300,15)}{}
+  \isource{(320,15)}{(380,15)}{}
+}}
+
+{\set ckstyle {iec}
+\centerline{\picture width:5.2in height:0.6in {
+  \resistor{(0,15)}{(60,15)}{}
+  \varresistor{(80,15)}{(140,15)}{}
+  \ecapacitor{(160,15)}{(220,15)}{}
+  \vsource{(240,15)}{(300,15)}{}
+  \isource{(320,15)}{(380,15)}{}
+}}}
+
+\section{Any direction, and where the label goes}
+
+A part turns with its line, diagonals included. Its label goes above a part that runs
+across and to the right of one that runs up or down; an optional first argument —
+\verb|[above]|, \verb|[below]|, \verb|[left]| or \verb|[right]| — moves it.
+
+\vskip 8pt
+
+\centerline{\picture width:4.6in height:1.7in {
+  \resistor{(10,100)}{(90,100)}{auto}
+  \resistor[below]{(10,40)}{(90,40)}{below}
+  \resistor{(130,20)}{(130,110)}{auto}
+  \resistor[left]{(210,20)}{(210,110)}{left}
+  \resistor{(250,20)}{(320,100)}{diagonal}
+}}
+
+\section{Transistors, the op-amp and pins}
+
+A part with more than two terminals is placed at a point under a name, and publishes its
+pins as named coordinates. Here an npn transistor switches a lamp: wires go to
+\verb|(Q1.C)|, \verb|(Q1.B)| and \verb|(Q1.E)|. \verb|[mirror]| puts the base on the right.
+
+\vskip 8pt
+
+\centerline{\picture width:5in height:1.9in {
+  \supply{(120,120)}{+12 V}
+  \lamp{(120,120)}{(120,80)}{}
+  \npn{Q1}{(114,60)}{$Q_1$}
+  \wire{(120,80)}{(Q1.C)}
+  \resistor{(30,60)}{(Q1.B)}{10 kΩ}
+  \terminal{(30,60)}{in}
+  \ground{(Q1.E)}
+
+  \pnp{Q2}{(220,60)}{$Q_2$}
+  \nmos{M1}{(290,60)}{$M_1$}
+  \pmos[mirror]{M2}{(375,60)}{$M_2$}
+}}
+
+An op-amp's pins are \verb|(name.minus)|, \verb|(name.plus)| and \verb|(name.out)|. The
+inverting amplifier below wires the feedback resistor from the output back to the
+inverting input with \verb|\wirevh|, which goes up and then across.
+
+\vskip 8pt
+
+\centerline{\picture width:3.6in height:1.6in {
+  \opamp{U1}{(140,50)}{}
+  \terminal{(20,60)}{$v_{in}$}
+  \resistor{(20,60)}{(80,60)}{$R_1$}
+  \wire{(80,60)}{(U1.minus)}
+  \junction{(80,60)}
+  \wires{(80,60) (80,100)}
+  \resistor{(80,100)}{(190,100)}{$R_f$}
+  \wirevh{(190,100)}{(U1.out)}
+  \junction{(190,50)}
+  \wire{(U1.out)}{(220,50)}
+  \terminal[right]{(220,50)}{$v_{out}$}
+  \wire{(U1.plus)}{(100,40)}
+  \ground{(100,40)}
+}}
+
+\section{Integrated circuits}
+
+\verb|\ic| draws a box with named pins down each side, as wide as the names need. This is
+the classic 555 astable oscillator.
+
+\vskip 8pt
+
+\centerline{\picture width:4.4in height:2.7in {
+  \ic{U1}{(190,90)}{NE555}{DISCH THRES TRIG GND}{VCC RESET OUT CTRL}
+
+  \supply{(270,170)}{+5 V}
+  \wire{(70,170)}{(270,170)}
+  \wirehv{(U1.VCC)}{(270,170)}
+  \wirehv{(U1.RESET)}{(270,111)}
+  \junction{(270,111)}
+
+  \resistor{(70,170)}{(70,111)}{$R_A$}
+  \wire{(70,111)}{(U1.DISCH)}
+  \junction{(70,111)}
+  \resistor{(70,111)}{(70,50)}{$R_B$}
+  \wires{(70,50) (110,50) (110,97) (U1.THRES)}
+  \wire{(110,83)}{(U1.TRIG)}
+  \junction{(110,83)}
+  \junction{(70,50)}
+  \capacitor{(70,50)}{(70,15)}{$C$}
+  \ground{(70,15)}
+
+  \wires{(U1.GND) (130,69) (130,35)}
+  \ground{(130,35)}
+  \wire{(U1.OUT)}{(300,83)}
+  \terminal[right]{(300,83)}{out}
+  \wire{(U1.CTRL)}{(270,69)}
+  \capacitor{(270,69)}{(270,25)}{10 nF}
+  \ground{(270,25)}
+}}

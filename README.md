@@ -63,7 +63,9 @@ in the document language, not built into the engine), text sub/superscripts, che
 plots (`\use{plot}` — line, scatter, bar, and function plots with labelled axes), railroad
 syntax diagrams (`\use{railroad}` — a W3C-style EBNF grammar drawn as one diagram per rule),
 node-and-edge diagrams (`\use{diagram}`, with `flowchart`, `automaton` and `er` presets —
-block diagrams, flowcharts, state machines and entity-relationship diagrams), month
+block diagrams, flowcharts, state machines and entity-relationship diagrams), circuit
+schematics (`\use{circuit}` — parts drawn between points, transistors, op-amps and ICs with
+named pins, in ANSI or IEC symbols — and `\use{logic}` for logic gates), month
 calendars (`\use{calendar}` — a month grid with leap-year arithmetic, a configurable week
 start, and a today highlight), chess (`\use{chess}` — algebraic notation read and *played*, so a
 diagram is the position the moves above it reached), and geographic maps (`\use{map}` — real longitude/latitude

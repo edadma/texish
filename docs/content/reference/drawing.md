@@ -14,7 +14,7 @@ it. See the [graphics guide](/guide/graphics/) for a tutorial.
 | Command | Effect |
 |---------|--------|
 | `\point{coord}` | evaluate a coordinate to a first-class point value |
-| `\coordinate{name}{coord}` | name a point for later reference |
+| `\coordinate{name}{coord}` | name a point for later reference as `(name)`; local to its group like `\set`, and `\global\coordinate` outlives it |
 | `\xof{coord}` `\yof{coord}` | the x / y component of a coordinate, as a number |
 | `\padd{a}{b}` `\psub{a}{b}` | vector sum `a + b` / vector from `b` to `a` |
 | `\pmid{a}{b}` `\pdist{a}{b}` | midpoint of / distance between two points |

@@ -87,6 +87,52 @@ class LeaveVmodeTests extends AnyFreeSpec with Matchers:
     hasIndentBox(firstLine) shouldBe true
   }
 
+  // \verb used to add its box straight to the vertical list, so a paragraph that began with a command name came out
+  // as that name alone on a line, with the rest of the paragraph below it.
+  "\\verb that leads a paragraph opens it, on one line with the words after it" in {
+    val (t, proc) = fixture()
+
+    proc.process("\\verb|\\ic| draws a box")
+    t.paragraph()
+
+    val items = verticalList(t)
+
+    items.collect { case c: CharBox => c } shouldBe empty
+
+    val lines = items.collect { case h: HBox => h }
+    lines.length shouldBe 1
+    texts(lines.head) should contain allOf ("\\ic", "draws", "box")
+  }
+
+  "the paragraph \\verb opens honours the indent state" in {
+    val (t, proc) = fixture()
+    t.indentParagraph = true
+
+    proc.process("\\verb|x| word")
+    t.paragraph()
+
+    hasIndentBox(verticalList(t).collect { case h: HBox => h }.head) shouldBe true
+
+    val (t2, proc2) = fixture()
+    t2.indentParagraph = false
+
+    proc2.process("\\verb|x| word")
+    t2.paragraph()
+
+    hasIndentBox(verticalList(t2).collect { case h: HBox => h }.head) shouldBe false
+  }
+
+  "\\verb inside a paragraph stays in it, with its spaces" in {
+    val (t, proc) = fixture()
+
+    proc.process("before \\verb|mid| after")
+    t.paragraph()
+
+    val lines = verticalList(t).collect { case h: HBox => h }
+    lines.length shouldBe 1
+    texts(lines.head) shouldBe List("before", "mid", "after")
+  }
+
   "the paragraph a superscript opens is flush when the indent state is off" in {
     val (t, proc) = fixture()
     t.indentParagraph = false

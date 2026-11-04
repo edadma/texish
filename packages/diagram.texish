@@ -309,7 +309,7 @@
   \global\mapset dgHw {\nm}{\hw}
   \global\mapset dgHh {\nm}{\hh}
   \global\mapset dgShape {\nm}{\sh}
-  \coordinate{\nm}{(\cx, \cy)}
+  \global\coordinate{\nm}{(\cx, \cy)}
   \dgshape{\sh}{\cx}{\cy}{\hw}{\hh}
   \at anchor:center {\cx \cy}{{\font {\dgface} {\dgfont} {regular}\label}}
 }}

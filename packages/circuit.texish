@@ -1,0 +1,750 @@
+// circuit — electronic schematics, written entirely in the document language over the
+// \picture vector-graphics layer. Import it with:
+//
+//     \use{circuit}
+//
+// A schematic is drawn inside a \picture. A two-terminal part — a resistor, a capacitor,
+// a source, a diode — is drawn BETWEEN TWO POINTS: its symbol sits centred on the line
+// from the first to the second, and lead wires stretch from each end of the symbol to the
+// points. So a part is also a piece of wire, and a loop of parts closes on itself:
+//
+//     \picture width:2.4in height:1.6in {
+//       \battery{(20,20)}{(20,100)}{9 V}
+//       \resistor{(20,100)}{(150,100)}{$R_1$ 470 Ω}
+//       \led{(150,100)}{(150,20)}{$D_1$}
+//       \wire{(150,20)}{(20,20)}
+//       \ground{(20,20)}
+//     }
+//
+// The parts run in any direction, diagonals included; the symbol turns with the line.
+// Coordinates are ordinary picture coordinates — points by default, with units welcome,
+// (1in, 2cm) — and any named coordinate works, (U1.out) included.
+//
+// Direction carries meaning for the parts that have a polarity, and it is the same rule
+// for all of them: positive current flows THROUGH THE PART FROM THE FIRST POINT TO THE
+// SECOND. A diode's anode is the first point and its cathode the second; a polarised
+// capacitor's positive plate is the first point; a battery's or a voltage source's
+// positive terminal is the second, since current leaves a source at its positive end; a
+// current source's arrow points from the first to the second.
+//
+// A label is set beside the symbol: above a horizontal part, to the right of a vertical
+// one. An optional first argument moves it — above, below, left or right:
+//
+//     \resistor[below]{(0,0)}{(90,0)}{1 kΩ}
+//
+// Parts with more than two terminals — transistors, the op-amp, an IC — are placed at a
+// point under a name and publish their pins as named coordinates, (Q1.B), (U1.out),
+// (U2.VCC), which wires and other parts then connect to.
+//
+// Symbols follow ANSI/IEEE 315 by default (the zigzag resistor). One setting switches to
+// IEC 60617 (the rectangular resistor, the IEC source symbols):
+//
+//     \set ckstyle {iec}
+//
+// No engine primitive is specific to circuits: every symbol here is picture paths
+// computed in the document language.
+
+\codesyntax
+
+// ---- Configuration (override with \set after \use) ------------------------------
+// All sizes are in points (72 per inch) unless they carry a unit.
+\set ckstyle {ansi}          // symbol standard: ansi or iec
+\set ckcolor {auto}          // ink for every symbol and wire; auto follows the document pen
+\set cklinewidth {0.8pt}     // stroke width of symbols and wires
+\set ckface {lmroman}        // typeface for labels
+\set ckfont {10}             // type size of labels
+\set ckpinfont {7}           // type size of an IC's pin names
+\set cklabelgap {4}          // gap between a symbol and its label
+\set ckresistor {28}         // length of a resistor's body
+\set ckheight {6}            // half-height of a resistor zigzag, a diode, a fuse
+\set ckinductor {28}         // length of an inductor's coil (four turns)
+\set ckcapgap {5}            // gap between a capacitor's plates
+\set ckplate {9}             // half-height of a capacitor plate, a battery's long plate
+\set cksource {10}           // radius of a source, a meter or a lamp
+\set ckdiode {10}            // length of a diode's triangle
+\set ckfuse {20}             // length of a fuse's body
+\set ckswitch {22}           // length of a switch's lever
+\set ckdot {1.8}             // radius of a junction dot
+\set ckterminal {2.2}        // radius of an open terminal
+\set ckpitch {14}            // spacing between an IC's pins
+\set ckpinlength {10}        // length of an IC's pin stubs
+\set ckenvelope {1}          // 1 draws the circle around a transistor, 0 leaves it off
+
+// ================================================================================
+// The pen. ckresolve settles the ink, and runs at every drawing, not once at load time:
+// the pen is a property of the place in the document where the schematic sits, and a
+// colour captured when the package loaded would freeze whatever was in force then.
+
+\def ckresolve {
+  \if {\= {\ckcolor}{auto}}
+    \global\set ckink {\thecolor}
+  \else
+    \global\set ckink {\ckcolor}
+  \fi
+}
+
+\def ckpen {
+  \ckresolve
+  \nofill
+  \stroke{\ckink}
+  \linewidth{\cklinewidth}
+  \linecap{round}
+  \linejoin{round}
+}
+
+\def cklabelfont {\font {\ckface} {\ckfont} {regular}}
+
+// ================================================================================
+// The span of a two-terminal part. ckspan reads the two end points and the length the
+// symbol wants, and settles everything the drawing needs, in globals:
+//
+//   ckAx ckAy   the first point          ckD    the distance between the points
+//   ckUx ckUy   the unit direction       ckAng  that direction, in degrees
+//   ckS  ckE    where the symbol starts and ends, measured along the line from the first
+//               point; the symbol is centred, and shrinks to the span if the points are
+//               closer together than its natural length
+//
+// Each symbol is then drawn in the part's own frame — origin at the first point, x along
+// the line — so one drawing serves every direction.
+
+\def ckspan a b len {{
+  \set pa {\point{\a}}
+  \set pb {\point{\b}}
+  \global\set ckAx {\xof{\pa}}
+  \global\set ckAy {\yof{\pa}}
+  \set bx {\xof{\pb}}
+  \set by {\yof{\pb}}
+  \global\set ckD {\calc{hypot(bx - ckAx, by - ckAy)}}
+  \if {\> {\ckD}{0}}
+    \global\set ckUx {\calc{(bx - ckAx) / ckD}}
+    \global\set ckUy {\calc{(by - ckAy) / ckD}}
+  \else
+    \global\set ckUx {1}
+    \global\set ckUy {0}
+  \fi
+  \global\set ckAng {\calc{atan2d(ckUy, ckUx)}}
+  \set bl {\len}
+  \if {\> {\bl}{\ckD}}\set bl {\ckD}\fi
+  \global\set ckS {\calc{(ckD - bl) / 2}}
+  \global\set ckE {\calc{ckS + bl}}
+  \global\set ckM {\calc{ckD / 2}}
+}}
+
+// ckframe{body} — draw body in the part's frame, with the pen set up.
+\def ckframe body {\group{\translate{\ckAx \ckAy}\rotate{\ckAng}\ckpen\body}}
+
+// ckleads — the two lead wires, from each point to its end of the symbol.
+\def ckleads {
+  \if {\> {\ckS}{0}}
+    \line{0 0 \ckS 0}
+    \line{\ckE 0 \ckD 0}
+  \fi
+}
+
+// ckat{lx}{ly} — the page position (ckGx, ckGy) of the point lx along the part and ly to
+// its left, for the marks that must stay upright whichever way the part runs: a minus
+// sign, a meter's letter, a source's sine.
+\def ckat lx ly {{
+  \set x {\lx}
+  \set y {\ly}
+  \global\set ckGx {\calc{ckAx + ckUx * x - ckUy * y}}
+  \global\set ckGy {\calc{ckAy + ckUy * x + ckUx * y}}
+}}
+
+// ================================================================================
+// Labels. cklabel{side}{off}{text} sets the text beside the middle of the part, clear of a
+// symbol that reaches off points to either side of the line. side is auto (above a part
+// that runs more across than up, to the right of one that runs more up than across), or
+// above, below, left or right. The text is anchored by the edge that faces the part, so it
+// never overlaps the symbol whatever its size.
+
+\def cklabel side off text {{
+  \set nx {\calc{0 - ckUy}}
+  \set ny {\ckUx}
+  \set sd {\side}
+  \set score {\ny}
+  \if {\= {\sd}{auto}}
+    \if {\< {\calc{abs(ckUx)}}{\calc{abs(ckUy)}}}\set score {\nx}\fi
+  \fi
+  \if {\= {\sd}{below}}\set score {\calc{0 - ny}}\fi
+  \if {\= {\sd}{right}}\set score {\nx}\fi
+  \if {\= {\sd}{left}}\set score {\calc{0 - nx}}\fi
+  // own: the part's own right-hand side, looking from the first point to the second —
+  // for a symbol that already fills its left with marks of its own
+  \if {\= {\sd}{own}}\set score {-1}\fi
+  \set sg {1}
+  \if {\< {\score}{0}}\set sg {-1}\fi
+  \set dx {\calc{sg * nx}}
+  \set dy {\calc{sg * ny}}
+  \set r {\calc{\off + cklabelgap}}
+  \set px {\calc{ckAx + ckUx * ckM + dx * r}}
+  \set py {\calc{ckAy + ckUy * ckM + dy * r}}
+  \set anc {west}
+  \if {\< {\dx}{0}}\set anc {east}\fi
+  \if {\< {\calc{abs(dx)}}{\calc{abs(dy) + 0.0001}}}
+    \set anc {south}
+    \if {\< {\dy}{0}}\set anc {north}\fi
+  \fi
+  \at anchor:\anc {\px \py}{{\cklabelfont\text}}
+}}
+
+// ckplus / ckminus{x}{y}{s} — a plus or minus sign of half-size s, upright on the page.
+\def ckplus x y s {{
+  \set cx {\x}\set cy {\y}\set h {\s}
+  \group{\ckpen
+    \line{\calc{cx - h} \cy \calc{cx + h} \cy}
+    \line{\cx \calc{cy - h} \cx \calc{cy + h}}}
+}}
+\def ckminus x y s {{
+  \set cx {\x}\set cy {\y}\set h {\s}
+  \group{\ckpen\line{\calc{cx - h} \cy \calc{cx + h} \cy}}
+}}
+
+// ================================================================================
+// Wires and connection marks.
+
+// \wire{a}{b} — a straight wire.
+\def wire a b {{\group{\ckpen\line{\a \b}}}}
+
+// \wires{p q r …} — a wire through any number of points, as one polyline, so its corners
+// are joined rather than overlapped.
+\def wires pts {{\group{\ckpen\polyline{\pts}}}}
+
+// \wirehv{a}{b} — across, then up or down: the corner is level with a, under or over b.
+// \wirevh{a}{b} — up or down, then across: the corner is level with b.
+\def wirehv a b {{
+  \set pa {\point{\a}}\set pb {\point{\b}}
+  \set cx {\xof{\pb}}\set cy {\yof{\pa}}
+  \group{\ckpen\polyline{\pa (cx, cy) \pb}}
+}}
+\def wirevh a b {{
+  \set pa {\point{\a}}\set pb {\point{\b}}
+  \set cx {\xof{\pa}}\set cy {\yof{\pb}}
+  \group{\ckpen\polyline{\pa (cx, cy) \pb}}
+}}
+
+// \junction{p} — the filled dot where wires join.
+\def junction p {{
+  \ckresolve
+  \group{\nostroke\fill{\ckink}\circle{\p \ckdot}}
+}}
+
+// \terminal[side]{p}{label} — an open circle marking a connection to the outside world,
+// labelled to the left by default (above, below, left, right).
+\def terminal [side:left] p label {{
+  \ckresolve
+  \set pp {\point{\p}}
+  \set x {\xof{\pp}}\set y {\yof{\pp}}
+  \group{\fill{\thepagecolor}\stroke{\ckink}\linewidth{\cklinewidth}\circle{\x \y \ckterminal}}
+  \set g {\calc{ckterminal + cklabelgap}}
+  \set sd {\side}
+  \if {\= {\sd}{left}}\at anchor:east {\calc{x - g} \y}{{\cklabelfont\label}}\fi
+  \if {\= {\sd}{right}}\at anchor:west {\calc{x + g} \y}{{\cklabelfont\label}}\fi
+  \if {\= {\sd}{above}}\at anchor:south {\x \calc{y + g}}{{\cklabelfont\label}}\fi
+  \if {\= {\sd}{below}}\at anchor:north {\x \calc{y - g}}{{\cklabelfont\label}}\fi
+}}
+
+// \ground{p} — the earth symbol, hanging below p: a short lead and three bars.
+\def ground p {{
+  \set pp {\point{\p}}
+  \set x {\xof{\pp}}\set y {\yof{\pp}}
+  \group{\ckpen
+    \line{\x \y \x \calc{y - 6}}
+    \line{\calc{x - 8} \calc{y - 6} \calc{x + 8} \calc{y - 6}}
+    \line{\calc{x - 5} \calc{y - 9} \calc{x + 5} \calc{y - 9}}
+    \line{\calc{x - 2} \calc{y - 12} \calc{x + 2} \calc{y - 12}}}
+}}
+
+// \supply{p}{label} — a supply rail, standing above p: a short lead, a bar, and the label
+// (VCC, +5 V, …) over the bar.
+\def supply p label {{
+  \set pp {\point{\p}}
+  \set x {\xof{\pp}}\set y {\yof{\pp}}
+  \group{\ckpen
+    \line{\x \y \x \calc{y + 8}}
+    \line{\calc{x - 7} \calc{y + 8} \calc{x + 7} \calc{y + 8}}}
+  \if {\label}\at anchor:south {\x \calc{y + 8 + cklabelgap}}{{\cklabelfont\label}}\fi
+}}
+
+// ================================================================================
+// Passive parts. Each is \name[side]{a}{b}{label}.
+
+// The resistor's body, in the part's frame: a six-peak zigzag (ANSI) or a rectangle (IEC).
+\def ckresistorbody {
+  \if {\= {\ckstyle}{iec}}
+    \rect{\ckS \calc{0 - ckheight * 0.6} \calc{ckE - ckS} \calc{ckheight * 1.2}}
+  \else
+    \set q {\calc{(ckE - ckS) / 12}}
+    \set h {\ckheight}
+    \polyline{\ckS 0
+      \calc{ckS + q} \h  \calc{ckS + 3 * q} \calc{0 - h}  \calc{ckS + 5 * q} \h
+      \calc{ckS + 7 * q} \calc{0 - h}  \calc{ckS + 9 * q} \h  \calc{ckS + 11 * q} \calc{0 - h}
+      \ckE 0}
+  \fi
+}
+
+\def resistor [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckresistor}
+  \ckframe{\ckleads\ckresistorbody}
+  \if {\label}\cklabel{\side}{\ckheight}{\label}\fi
+}}
+
+// \varresistor — a resistor with an arrow drawn diagonally through it: adjustable.
+\def varresistor [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckresistor}
+  \set h {\calc{ckheight + 5}}
+  \ckframe{\ckleads\ckresistorbody
+    \arrow head:triangle size:4 {\calc{ckS + 2} \calc{0 - h} \calc{ckE - 2} \h}}
+  \if {\label}\cklabel{\side}{\h}{\label}\fi
+}}
+
+// \potentiometer[side]{a}{b}{w}{label} — a resistor with a wiper: an arrow from the point w
+// to the middle of the body. w is a third connection, so give it where the wiper's wire
+// goes; the label goes on the other side of the body from it unless side says otherwise.
+\def potentiometer [side:auto] a b w label {{
+  \ckspan{\a}{\b}{\ckresistor}
+  \ckframe{\ckleads\ckresistorbody}
+  \set pw {\point{\w}}
+  \set wx {\xof{\pw}}\set wy {\yof{\pw}}
+  // which side of the line the wiper is on: the sign of its offset along the left normal
+  \set lean {\calc{(wy - ckAy) * ckUx - (wx - ckAx) * ckUy}}
+  \set sg {1}
+  \if {\< {\lean}{0}}\set sg {-1}\fi
+  \ckat{\ckM}{\calc{sg * (ckheight + 1)}}
+  \set tx {\ckGx}\set ty {\ckGy}
+  \group{\ckpen\arrow head:triangle size:5 {\wx \wy \tx \ty}}
+  \set sd {\side}
+  \if {\= {\sd}{auto}}
+    \set sd {above}
+    // the label takes the side of the line away from the wiper
+    \set nx {\calc{0 - ckUy * sg}}\set ny {\calc{ckUx * sg}}
+    \if {\< {\calc{abs(ny)}}{\calc{abs(nx)}}}
+      \set sd {right}
+      \if {\> {\nx}{0}}\set sd {left}\fi
+    \else
+      \if {\> {\ny}{0}}\set sd {below}\fi
+    \fi
+  \fi
+  \if {\label}\cklabel{\sd}{\ckheight}{\label}\fi
+}}
+
+// \capacitor — two parallel plates.
+\def capacitor [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckcapgap}
+  \ckframe{\ckleads
+    \line{\ckS \calc{0 - ckplate} \ckS \ckplate}
+    \line{\ckE \calc{0 - ckplate} \ckE \ckplate}}
+  \if {\label}\cklabel{\side}{\ckplate}{\label}\fi
+}}
+
+// \ecapacitor — a polarised (electrolytic) capacitor; its positive plate is the first
+// point. ANSI draws the negative plate curved, IEC draws it filled; both mark the positive
+// plate with a plus.
+\def ecapacitor [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckcapgap}
+  \set p {\ckplate}
+  \if {\= {\ckstyle}{iec}}
+    \ckframe{\ckleads
+      \line{\ckS \calc{0 - p} \ckS \p}
+      \fill{\ckink}\rect{\calc{ckE - 0.4} \calc{0 - p} 2.4 \calc{2 * p}}}
+  \else
+    \ckframe{\ckleads
+      \line{\ckS \calc{0 - p} \ckS \p}
+      \path{\moveto{\calc{ckE + 3} \p}
+            \curveto{\ckE \calc{p / 2}  \ckE \calc{0 - p / 2}  \calc{ckE + 3} \calc{0 - p}}}}
+  \fi
+  // the plus sits outside the positive plate, on the side away from the label
+  \ckat{\calc{ckS - 4}}{\calc{0 - p + 1}}
+  \set lx {\ckGx}\set ly {\ckGy}
+  \ckplus{\lx}{\ly}{2}
+  \if {\label}\cklabel{\side}{\ckplate}{\label}\fi
+}}
+
+// \inductor — a coil of four turns.
+\def inductor [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckinductor}
+  \set r {\calc{(ckE - ckS) / 8}}
+  \ckframe{\ckleads
+    \arc{\calc{ckS + r} 0 \r 0 180}
+    \arc{\calc{ckS + 3 * r} 0 \r 0 180}
+    \arc{\calc{ckS + 5 * r} 0 \r 0 180}
+    \arc{\calc{ckS + 7 * r} 0 \r 0 180}}
+  \if {\label}\cklabel{\side}{\r}{\label}\fi
+}}
+
+// \fuse — a narrow box with the wire running through it.
+\def fuse [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckfuse}
+  \set h {\calc{ckheight * 0.6}}
+  \ckframe{\ckleads
+    \rect{\ckS \calc{0 - h} \calc{ckE - ckS} \calc{2 * h}}
+    \line{\ckS 0 \ckE 0}}
+  \if {\label}\cklabel{\side}{\h}{\label}\fi
+}}
+
+// \lamp — a circle with a cross through it.
+\def lamp [side:auto] a b label {{
+  \ckspan{\a}{\b}{\calc{2 * cksource}}
+  \set r {\cksource}
+  \set k {\calc{r * 0.7071}}
+  \ckframe{\ckleads
+    \circle{\ckM 0 \r}
+    \line{\calc{ckM - k} \calc{0 - k} \calc{ckM + k} \k}
+    \line{\calc{ckM - k} \k \calc{ckM + k} \calc{0 - k}}}
+  \if {\label}\cklabel{\side}{\r}{\label}\fi
+}}
+
+// \switch — a single-pole switch, open: two contacts and a lever lifted off the second.
+\def switch [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckswitch}
+  \set c {1.5}
+  \set lx {\calc{ckS + (ckE - ckS) * 0.95}}
+  \set ly {\calc{(ckE - ckS) * 0.45}}
+  \ckframe{\ckleads
+    \circle{\ckS 0 \c}
+    \circle{\ckE 0 \c}
+    \line{\calc{ckS + c * 0.9} \calc{c * 0.45} \lx \ly}}
+  \if {\label}\cklabel{\side}{\ly}{\label}\fi
+}}
+
+// ================================================================================
+// Sources and meters. Current flows through a source from the first point to the second,
+// so a voltage source's positive terminal is the second point.
+
+// \battery — a two-cell battery: long plate positive, short plate negative.
+\def battery [side:auto] a b label {{
+  \set g {4}
+  \ckspan{\a}{\b}{\calc{3 * g}}
+  \set lp {\ckplate}
+  \set sp {\calc{ckplate / 2}}
+  \ckframe{\ckleads
+    \line{\ckS \calc{0 - sp} \ckS \sp}
+    \line{\calc{ckS + g} \calc{0 - lp} \calc{ckS + g} \lp}
+    \line{\calc{ckS + 2 * g} \calc{0 - sp} \calc{ckS + 2 * g} \sp}
+    \line{\ckE \calc{0 - lp} \ckE \lp}}
+  \if {\label}\cklabel{\side}{\ckplate}{\label}\fi
+}}
+
+// The circle every source and meter is drawn in.
+\def ckcircle {\circle{\ckM 0 \cksource}}
+
+// \vsource — a voltage source. ANSI marks + and − inside; IEC runs the wire through it.
+\def vsource [side:auto] a b label {{
+  \ckspan{\a}{\b}{\calc{2 * cksource}}
+  \set r {\cksource}
+  \if {\= {\ckstyle}{iec}}
+    \ckframe{\ckleads\ckcircle\line{\ckS 0 \ckE 0}}
+  \else
+    \ckframe{\ckleads\ckcircle}
+    \ckat{\calc{ckM + r * 0.5}}{0}\set px {\ckGx}\set py {\ckGy}
+    \ckplus{\px}{\py}{\calc{r * 0.25}}
+    \ckat{\calc{ckM - r * 0.5}}{0}\set mx {\ckGx}\set my {\ckGy}
+    \ckminus{\mx}{\my}{\calc{r * 0.25}}
+  \fi
+  \if {\label}\cklabel{\side}{\r}{\label}\fi
+}}
+
+// \isource — a current source. ANSI draws an arrow inside, pointing from the first point to
+// the second; IEC draws a bar across the wire.
+\def isource [side:auto] a b label {{
+  \ckspan{\a}{\b}{\calc{2 * cksource}}
+  \set r {\cksource}
+  \if {\= {\ckstyle}{iec}}
+    \ckframe{\ckleads\ckcircle\line{\ckM \calc{0 - r} \ckM \r}}
+  \else
+    \ckframe{\ckleads\ckcircle
+      \arrow head:triangle size:4 {\calc{ckM - r * 0.6} 0 \calc{ckM + r * 0.6} 0}}
+  \fi
+  \if {\label}\cklabel{\side}{\r}{\label}\fi
+}}
+
+// \acsource — an alternating source: a circle with one cycle of a sine, upright on the page.
+\def acsource [side:auto] a b label {{
+  \ckspan{\a}{\b}{\calc{2 * cksource}}
+  \set r {\cksource}
+  \ckframe{\ckleads\ckcircle}
+  \ckat{\ckM}{0}
+  \set cx {\ckGx}\set cy {\ckGy}
+  \set w {\calc{r * 0.6}}
+  \set k {\calc{r * 0.55}}
+  \group{\ckpen\path{
+    \moveto{\calc{cx - w} \cy}
+    \curveto{\calc{cx - w * 0.6} \calc{cy + k}  \calc{cx - w * 0.4} \calc{cy + k}  \cx \cy}
+    \curveto{\calc{cx + w * 0.4} \calc{cy - k}  \calc{cx + w * 0.6} \calc{cy - k}  \calc{cx + w} \cy}}}
+  \if {\label}\cklabel{\side}{\r}{\label}\fi
+}}
+
+// ckmeter{letter} — the meter's circle and its letter, upright, for the meter parts.
+\def ckmeter side a b letter label {{
+  \ckspan{\a}{\b}{\calc{2 * cksource}}
+  \ckframe{\ckleads\ckcircle}
+  \ckat{\ckM}{0}
+  \set cx {\ckGx}\set cy {\ckGy}
+  \at anchor:center {\cx \cy}{{\cklabelfont\letter}}
+  \if {\label}\cklabel{\side}{\cksource}{\label}\fi
+}}
+
+// \ammeter, \voltmeter, \ohmmeter — a meter: a circle with its letter.
+\def ammeter [side:auto] a b label {\ckmeter{\side}{\a}{\b}{A}{\label}}
+\def voltmeter [side:auto] a b label {\ckmeter{\side}{\a}{\b}{V}{\label}}
+\def ohmmeter [side:auto] a b label {\ckmeter{\side}{\a}{\b}{Ω}{\label}}
+
+// ================================================================================
+// Diodes. The anode is the first point and the cathode the second: the triangle points
+// the way current flows, into the bar.
+
+// ckdiodebody — the filled triangle and the cathode bar, in the part's frame.
+\def ckdiodebody {
+  \set h {\ckheight}
+  \group{\fill{\ckink}\polygon{\ckS \calc{0 - h}  \ckS \h  \ckE 0}}
+  \line{\ckS \calc{0 - h} \ckS \h}
+}
+
+\def diode [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckdiode}
+  \ckframe{\ckleads\ckdiodebody\line{\ckE \calc{0 - ckheight} \ckE \ckheight}}
+  \if {\label}\cklabel{\side}{\ckheight}{\label}\fi
+}}
+
+// \zener — the cathode bar has its ends bent, one each way.
+\def zener [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckdiode}
+  \set h {\ckheight}
+  \ckframe{\ckleads\ckdiodebody
+    \polyline{\calc{ckE - 3} \calc{h + 2}  \ckE \h  \ckE \calc{0 - h}  \calc{ckE + 3} \calc{0 - h - 2}}}
+  \if {\label}\cklabel{\side}{\calc{h + 2}}{\label}\fi
+}}
+
+// ckrays{dir} — the two little arrows of a light-emitting or light-sensitive diode, on the
+// left of the part: dir out points them away from the diode, in points them at it.
+\def ckrays dir {
+  \set h {\ckheight}
+  \set m {\calc{(ckS + ckE) / 2}}
+  \if {\= {\dir}{out}}
+    \arrow head:triangle size:3.5 {\calc{m - 2} \calc{h + 1} \calc{m + 3} \calc{h + 8}}
+    \arrow head:triangle size:3.5 {\calc{m + 2} \calc{h - 1} \calc{m + 7} \calc{h + 6}}
+  \else
+    \arrow head:triangle size:3.5 {\calc{m + 3} \calc{h + 8} \calc{m - 2} \calc{h + 1}}
+    \arrow head:triangle size:3.5 {\calc{m + 7} \calc{h + 6} \calc{m + 2} \calc{h - 1}}
+  \fi
+}
+
+// \led — a diode emitting light: two arrows leaving it.
+\def led [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckdiode}
+  \ckframe{\ckleads\ckdiodebody\line{\ckE \calc{0 - ckheight} \ckE \ckheight}\ckrays{out}}
+  \ckrayslabel{\side}{\label}
+}}
+
+// ckrayslabel{side}{label} — the rays are drawn on the part's left, so an automatic label
+// goes on its right; a label asked for on the rays' side clears them.
+\def ckrayslabel side label {{
+  \set sd {\side}
+  \if {\label}
+    \if {\= {\sd}{auto}}
+      \cklabel{own}{\ckheight}{\label}
+    \else
+      \cklabel{\sd}{\calc{ckheight + 9}}{\label}
+    \fi
+  \fi
+}}
+
+// \photodiode — a diode receiving light: two arrows striking it.
+\def photodiode [side:auto] a b label {{
+  \ckspan{\a}{\b}{\ckdiode}
+  \ckframe{\ckleads\ckdiodebody\line{\ckE \calc{0 - ckheight} \ckE \ckheight}\ckrays{in}}
+  \ckrayslabel{\side}{\label}
+}}
+
+// ================================================================================
+// Pins. ckpin{part}{pin}{x}{y} publishes the point (x, y) as the named coordinate
+// (part.pin) — globally, so it outlives the {{ }} the part is drawn in and the rest of the
+// picture can wire to it.
+
+\def ckpin part pin x y {{
+  \set px {\x}\set py {\y}
+  \global\coordinate{\part.\pin}{(px, py)}
+}}
+
+// ================================================================================
+// Transistors. \npn[mirror]{name}{p}{label} places a transistor with its body at p, base
+// on the left and the other two leads leaving straight up and down; [mirror] puts the
+// base on the right. Pins: an npn's (name.B), (name.C) on top and (name.E) below; a pnp's
+// emitter is on top and collector below. The MOSFETs are the same shape, with gate (name.G),
+// drain (name.D) and source (name.S); an nmos has its drain on top, a pmos its source.
+// The label is set beside the body, on the side away from the base.
+
+// ckplace{p}{mirror} — read a multi-terminal part's position and facing into ckCx, ckCy
+// and ckSx (+1 normally, −1 mirrored).
+\def ckplace p mirror {{
+  \set pp {\point{\p}}
+  \global\set ckCx {\xof{\pp}}
+  \global\set ckCy {\yof{\pp}}
+  \global\set ckSx {1}
+  \if {\= {\mirror}{mirror}}\global\set ckSx {-1}\fi
+}}
+
+// ckpartframe{body} — draw body in a part's own frame: origin at its position, x mirrored
+// when it is.
+\def ckpartframe body {\group{\translate{\ckCx \ckCy}\scale{\ckSx 1}\ckpen\body}}
+
+// ckpartlabel{text} — a multi-terminal part's label, beside its body on the side away from
+// the base or gate.
+\def ckpartlabel text {{
+  \set lx {\calc{ckCx + ckSx * 18}}
+  \set anc {west}
+  \if {\< {\ckSx}{0}}\set anc {east}\fi
+  \at anchor:\anc {\lx \ckCy}{{\cklabelfont\text}}
+}}
+
+// ckbjt{name}{label}{kind} — the bipolar body shared by npn and pnp. The upper diagonal
+// meets the top lead and the lower diagonal the bottom one; the emitter's arrow points out
+// of an npn and into a pnp.
+\def ckbjt name label kind {{
+  \ckpartframe{
+    \if {\= {\ckenvelope}{1}}\circle{1 0 14}\fi
+    \line{-20 0 -5 0}
+    \line{-5 -9 -5 9}
+    \line{-5 4 6 11}\line{6 11 6 20}
+    \line{-5 -4 6 -11}\line{6 -11 6 -20}
+    \group{\fill{\ckink}
+      \if {\= {\kind}{npn}}
+        \arrowhead head:triangle size:5 {-5 -4 3.25 -9.25}
+      \else
+        \arrowhead head:triangle size:5 {6 11 -2.25 5.75}
+      \fi}}
+  \set bx {\calc{ckCx - 20 * ckSx}}
+  \set lx {\calc{ckCx + 6 * ckSx}}
+  \ckpin{\name}{B}{\bx}{\ckCy}
+  \if {\= {\kind}{npn}}
+    \ckpin{\name}{C}{\lx}{\calc{ckCy + 20}}
+    \ckpin{\name}{E}{\lx}{\calc{ckCy - 20}}
+  \else
+    \ckpin{\name}{E}{\lx}{\calc{ckCy + 20}}
+    \ckpin{\name}{C}{\lx}{\calc{ckCy - 20}}
+  \fi
+  \if {\label}\ckpartlabel{\label}\fi
+}}
+
+\def npn [mirror:no] name p label {{\ckplace{\p}{\mirror}\ckbjt{\name}{\label}{npn}}}
+\def pnp [mirror:no] name p label {{\ckplace{\p}{\mirror}\ckbjt{\name}{\label}{pnp}}}
+
+// ckfet{name}{label}{kind} — the MOSFET body: an insulated gate plate beside the channel,
+// with the source's arrow pointing out of an nmos and into a pmos.
+\def ckfet name label kind {{
+  \ckpartframe{
+    \if {\= {\ckenvelope}{1}}\circle{1 0 14}\fi
+    \line{-20 0 -7 0}
+    \line{-7 -8 -7 8}
+    \line{-3 -10 -3 10}
+    \line{-3 7 6 7}\line{6 7 6 20}
+    \line{-3 -7 6 -7}\line{6 -7 6 -20}
+    \group{\fill{\ckink}
+      \if {\= {\kind}{nmos}}
+        \arrowhead head:triangle size:5 {-3 -7 3 -7}
+      \else
+        \arrowhead head:triangle size:5 {6 7 -2.5 7}
+      \fi}}
+  \set gx {\calc{ckCx - 20 * ckSx}}
+  \set lx {\calc{ckCx + 6 * ckSx}}
+  \ckpin{\name}{G}{\gx}{\ckCy}
+  \if {\= {\kind}{nmos}}
+    \ckpin{\name}{D}{\lx}{\calc{ckCy + 20}}
+    \ckpin{\name}{S}{\lx}{\calc{ckCy - 20}}
+  \else
+    \ckpin{\name}{S}{\lx}{\calc{ckCy + 20}}
+    \ckpin{\name}{D}{\lx}{\calc{ckCy - 20}}
+  \fi
+  \if {\label}\ckpartlabel{\label}\fi
+}}
+
+\def nmos [mirror:no] name p label {{\ckplace{\p}{\mirror}\ckfet{\name}{\label}{nmos}}}
+\def pmos [mirror:no] name p label {{\ckplace{\p}{\mirror}\ckfet{\name}{\label}{pmos}}}
+
+// ================================================================================
+// \opamp[inputs]{name}{p}{label} — an operational amplifier centred at p, pointing right.
+// Pins: (name.minus) and (name.plus), the inputs on the left; (name.out) on the right; and
+// (name.up) and (name.down), the supply connections on its sloping edges, for drawings that
+// show them. The inverting input is on top; [plus] puts the non-inverting one there
+// instead. The label is set inside the triangle.
+
+\def opamp [inputs:minus] name p label {{
+  \ckplace{\p}{no}
+  \set flip {\inputs}
+  \set ty {10}
+  \if {\= {\flip}{plus}}\set ty {-10}\fi
+  \ckpartframe{
+    \polygon{-22 -24  -22 24  22 0}
+    \line{-30 10 -22 10}
+    \line{-30 -10 -22 -10}
+    \line{22 0 30 0}}
+  \set sx {\calc{ckCx - 15}}
+  \ckminus{\sx}{\calc{ckCy + ty}}{3}
+  \ckplus{\sx}{\calc{ckCy - ty}}{3}
+  \set ix {\calc{ckCx - 30}}
+  \ckpin{\name}{minus}{\ix}{\calc{ckCy + ty}}
+  \ckpin{\name}{plus}{\ix}{\calc{ckCy - ty}}
+  \ckpin{\name}{out}{\calc{ckCx + 30}}{\ckCy}
+  \ckpin{\name}{up}{\ckCx}{\calc{ckCy + 12}}
+  \ckpin{\name}{down}{\ckCx}{\calc{ckCy - 12}}
+  \if {\label}\at anchor:center {\calc{ckCx + 1} \ckCy}{{\cklabelfont\label}}\fi
+}}
+
+// ================================================================================
+// \ic{name}{p}{label}{left pins}{right pins} — an integrated circuit as a box centred at p,
+// with the named pins listed down its left side and down its right, each a short stub with
+// its name set inside the box. Each pin is published as (name.PIN), so a 555 drawn as
+//
+//     \ic{U1}{(2in,1in)}{NE555}{GND TRIG OUT RESET}{VCC DISCH THRES CTRL}
+//
+// has pins (U1.GND), (U1.TRIG), …, (U1.CTRL). The box is as wide as its pin names need and
+// as tall as its longer side; the label is set over it. A pin name must not contain a space.
+
+\def ckicmeasure pins {{
+  \for\pn{\words{\pins}}{
+    \setbox ckbox \hbox{{\font {\ckface} {\ckpinfont} {regular}\pn}}
+    \if {\> {\wd ckbox}{\ckicw}}\global\set ckicw {\wd ckbox}\fi
+  }
+}}
+
+// ckicside{name}{pins}{x}{edge}{dir} — the stubs, names and published points of one side.
+// x is where the pins end, edge where the box's side is, dir +1 for the right side.
+\def ckicside name pins x edge dir {{
+  \set ws {\words{\pins}}
+  \set n {\size{\ws}}
+  \set top {\calc{ckCy + (n - 1) * ckpitch / 2}}
+  // \for opens a scope per pass, so the running index is a global
+  \global\set ckici {0}
+  \for\pn{\ws}{
+    \set y {\calc{top - ckici * ckpitch}}
+    \set px {\x}\set ex {\edge}
+    \group{\ckpen\line{\px \y \ex \y}}
+    \set tx {\calc{ex - \dir * 3}}
+    \if {\> {\dir}{0}}
+      \at anchor:east {\tx \y}{{\font {\ckface} {\ckpinfont} {regular}\pn}}
+    \else
+      \at anchor:west {\tx \y}{{\font {\ckface} {\ckpinfont} {regular}\pn}}
+    \fi
+    \ckpin{\name}{\pn}{\px}{\y}
+    \global\set ckici {\calc{ckici + 1}}
+  }
+}}
+
+\def ic name p label left right {{
+  \ckplace{\p}{no}
+  \global\set ckicw {0}
+  \ckicmeasure{\left}
+  \set lw {\ckicw}
+  \global\set ckicw {0}
+  \ckicmeasure{\right}
+  \set rw {\ckicw}
+  \set hw {\calc{max(24, (lw + rw) / 2 + 12)}}
+  \set nl {\size{\words{\left}}}
+  \set nr {\size{\words{\right}}}
+  \set rows {\calc{max(nl, nr)}}
+  \set hh {\calc{rows * ckpitch / 2 + 2}}
+  \group{\ckpen\rect{\calc{ckCx - hw} \calc{ckCy - hh} \calc{2 * hw} \calc{2 * hh}}}
+  \ckicside{\name}{\left}{\calc{ckCx - hw - ckpinlength}}{\calc{ckCx - hw}}{-1}
+  \ckicside{\name}{\right}{\calc{ckCx + hw + ckpinlength}}{\calc{ckCx + hw}}{1}
+  \if {\label}\at anchor:south {\ckCx \calc{ckCy + hh + cklabelgap}}{{\cklabelfont\label}}\fi
+}}

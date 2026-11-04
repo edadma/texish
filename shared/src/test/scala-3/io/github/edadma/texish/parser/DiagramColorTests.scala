@@ -101,6 +101,16 @@ class DiagramColorTests extends AnyFreeSpec with Matchers:
     lightness(fill) should be < lightness(pen) / 2       // still far darker than the pen that writes on it
   }
 
+  // The package header promises that a node's name works as a picture coordinate. \node records it inside its own
+  // {{ }}, so it reaches the rest of the picture only because it is published with \global\coordinate.
+  "a node's centre is a named coordinate after the node is drawn" in {
+    val out = run(
+      "\\use{diagram}\\picture width:200 height:100 {\\node{start}{at 30 40}{S}}\\set q {\\xof{(start)}}\\set r {\\yof{(start)}}\\the\\q,\\the\\r",
+    )
+
+    out shouldBe "30,40"
+  }
+
   "a colour the document sets explicitly wins over both" in {
     val out = run("\\use{diagram}\\set dgfill {#123456}\\set dglinecolor {#654321}\\dgresolve\\dgink|\\dgpaint")
 

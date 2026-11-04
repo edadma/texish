@@ -891,6 +891,34 @@ edges `\flow` / `\branch` / `\rejoin`. The `automaton` package (`\use{automaton}
 `\keyattribute`, `\multivalued`, `\derived`, and `\connect` / `\connecttotal` with
 cardinalities. All three are thin layers over `diagram`; see the [guide](/guide/diagrams/).
 
+## Circuit schematics *(`\use{circuit}`, `\use{logic}`)*
+
+Declared inside a `\picture`. A two-terminal part is drawn between two points, its symbol
+centred and its leads stretched to the points; current flows through it from the first point to
+the second, which fixes a diode's, a polarised capacitor's and a source's polarity. The
+optional `[side]` — `above`, `below`, `left`, `right` — moves the label from its default (above
+a horizontal part, right of a vertical one).
+
+| Command | Effect |
+|---------|--------|
+| `\resistor` `\varresistor` `\capacitor` `\ecapacitor` `\inductor` `\fuse` `\lamp` `\switch` `[side] {a} {b} {label}` | passive parts |
+| `\potentiometer [side] {a} {b} {w} {label}` | a resistor with a wiper arrow from `w` |
+| `\battery` `\vsource` `\isource` `\acsource` `\ammeter` `\voltmeter` `\ohmmeter` `[side] {a} {b} {label}` | sources and meters |
+| `\diode` `\zener` `\led` `\photodiode` `[side] {a} {b} {label}` | diodes, anode first |
+| `\wire {a} {b}`, `\wires {p q …}`, `\wirehv` / `\wirevh {a} {b}` | wires: straight, through points, orthogonal |
+| `\junction {p}`, `\terminal [side] {p} {label}`, `\ground {p}`, `\supply {p} {label}` | connection marks |
+| `\npn` `\pnp` `\nmos` `\pmos` `[mirror] {name} {p} {label}` | transistors; pins `(name.B/C/E)` or `(name.G/D/S)` |
+| `\opamp [plus] {name} {p} {label}` | an op-amp; pins `(name.minus)`, `(name.plus)`, `(name.out)`, `(name.up)`, `(name.down)` |
+| `\ic {name} {p} {label} {left pins} {right pins}` | an IC box; a pin `(name.PIN)` per name listed |
+
+`\set ckstyle {iec}` switches from the ANSI/IEEE symbols to IEC 60617. The look is set with
+`\set` on the `ck…` variables (`ckcolor`, `cklinewidth`, `ckfont`, `ckresistor`, …).
+
+The `logic` package (`\use{logic}`, which loads `circuit`) adds `\andgate`, `\nandgate`,
+`\orgate`, `\norgate`, `\xorgate`, `\xnorgate` `[inputs] {name} {p}` and `\notgate`,
+`\buffergate {name} {p}`, with pins `(name.in1)`, `(name.in2)`, … and `(name.out)`. See the
+[guide](/guide/circuits/).
+
 ## Units
 
 `pt` (the base unit, 1/72 in), `in`, `cm`, `mm`, `em`, `ex`.

@@ -186,6 +186,9 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val s = proc.readVerb(pos)
+        // verbatim text is text: in vertical mode it opens a paragraph, as a typed character would, rather than
+        // stranding on the vertical list as a line of its own ahead of the paragraph it begins
+        t.leaveVmode
         handler.flushPendingSpace()
         // the mono switch runs in its own scope, like the shape wrappers: selecting a font refreshes the
         // glue parameters that track it, and those writes must not survive into the surrounding text

@@ -30,15 +30,21 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
 
   // \coordinate{name}{coord} - name a point for later reference as (name). Stored as a Value.Point in the document
   // scope, so it reads back through the same variable machinery everything else uses and \the prints it as "(x, y)".
+  // Like \set it is local to the enclosing group, and a \global prefix makes it outlive that group — which is how a
+  // package macro that does its work inside {{ }} publishes a point (a node's centre, a component's pin) to the
+  // picture it is drawing in. The flag is taken before the arguments are evaluated, so an assignment nested in them
+  // cannot consume it.
   picturePrimitive(
     proc,
     handler,
     "coordinate",
     (_, p) =>
+      val global = proc.handler.globalAssign
+      proc.handler.globalAssign = false
       val name = Value.display(proc.evalArgumentExpr(p))
       val c    = readNumbers(proc, p)
       if c.length < 2 then handler.error(s"\\coordinate '$name' expects a point", p)
-      t.set(name, Value.Point(c(0), c(1))),
+      if global then t.setGlobal(name, Value.Point(c(0), c(1))) else t.set(name, Value.Point(c(0), c(1))),
   )
 
   // \point{coord} - evaluate a coordinate to a first-class point value (for \set, and for \xof / \yof). Unlike
@@ -172,19 +178,39 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
   )
 
   // Transforms: \rotate is in degrees, counter-clockwise in the picture's y-up space.
-  picturePrimitive(proc, handler, "translate", (pm, p) => { val c = readNumbers(proc, p); pm.translate(c(0), c(1)) })
-  picturePrimitive(proc, handler, "scale", (pm, p) => { val c = readNumbers(proc, p); pm.scale(c(0), c(1)) })
+  picturePrimitive(
+    proc,
+    handler,
+    "translate",
+    (pm, p) => { val c = readCount(proc, p, "translate", 2, "dx dy"); pm.translate(c(0), c(1)) },
+  )
+  picturePrimitive(proc, handler, "scale", (pm, p) => { val c = readCount(proc, p, "scale", 2, "sx sy"); pm.scale(c(0), c(1)) })
   picturePrimitive(proc, handler, "rotate", (pm, p) => pm.rotate(math.toRadians(num1(proc, p))))
 
   // Shapes lower to a path plus one paint with the current colours.
-  picturePrimitive(proc, handler, "line", (pm, p) => { val c = readNumbers(proc, p); pm.line(c(0), c(1), c(2), c(3)) })
-  picturePrimitive(proc, handler, "rect", (pm, p) => { val c = readNumbers(proc, p); pm.rect(c(0), c(1), c(2), c(3)) })
-  picturePrimitive(proc, handler, "circle", (pm, p) => { val c = readNumbers(proc, p); pm.circle(c(0), c(1), c(2)) })
+  picturePrimitive(
+    proc,
+    handler,
+    "line",
+    (pm, p) => { val c = readCount(proc, p, "line", 4, "two points, x1 y1 x2 y2"); pm.line(c(0), c(1), c(2), c(3)) },
+  )
+  picturePrimitive(
+    proc,
+    handler,
+    "rect",
+    (pm, p) => { val c = readCount(proc, p, "rect", 4, "x y width height"); pm.rect(c(0), c(1), c(2), c(3)) },
+  )
+  picturePrimitive(
+    proc,
+    handler,
+    "circle",
+    (pm, p) => { val c = readCount(proc, p, "circle", 3, "a centre and a radius, x y r"); pm.circle(c(0), c(1), c(2)) },
+  )
   picturePrimitive(
     proc,
     handler,
     "ellipse",
-    (pm, p) => { val c = readNumbers(proc, p); pm.ellipse(c(0), c(1), c(2), c(3)) },
+    (pm, p) => { val c = readCount(proc, p, "ellipse", 4, "a centre and two radii, x y rx ry"); pm.ellipse(c(0), c(1), c(2), c(3)) },
   )
   picturePrimitive(proc, handler, "polygon", (pm, p) => pm.polygon(coordPairs(readNumbers(proc, p))))
   picturePrimitive(proc, handler, "polyline", (pm, p) => pm.polyline(coordPairs(readNumbers(proc, p))))
@@ -193,7 +219,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     handler,
     "arc",
     (pm, p) =>
-      val c = readNumbers(proc, p)
+      val c = readCount(proc, p, "arc", 5, "a centre, a radius and two angles, x y r a0 a1")
       pm.arcShape(c(0), c(1), c(2), math.toRadians(c(3)), math.toRadians(c(4)), negative = false),
   )
   picturePrimitive(
@@ -201,7 +227,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     handler,
     "arcn",
     (pm, p) =>
-      val c = readNumbers(proc, p)
+      val c = readCount(proc, p, "arcn", 5, "a centre, a radius and two angles, x y r a0 a1")
       pm.arcShape(c(0), c(1), c(2), math.toRadians(c(3)), math.toRadians(c(4)), negative = true),
   )
 
@@ -239,13 +265,15 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
           pm.pathStartAnchor.foreach((st, dir) => emitArrowhead(pm, st._1 + dir._1, st._2 + dir._2, st._1, st._2, style, len, ext))
     },
   )
-  picturePrimitive(proc, handler, "moveto", (pm, p) => { val c = readNumbers(proc, p); pm.moveTo(c(0), c(1)) })
-  picturePrimitive(proc, handler, "lineto", (pm, p) => { val c = readNumbers(proc, p); pm.lineTo(c(0), c(1)) })
+  picturePrimitive(proc, handler, "moveto", (pm, p) => { val c = readCount(proc, p, "moveto", 2, "a point"); pm.moveTo(c(0), c(1)) })
+  picturePrimitive(proc, handler, "lineto", (pm, p) => { val c = readCount(proc, p, "lineto", 2, "a point"); pm.lineTo(c(0), c(1)) })
   picturePrimitive(
     proc,
     handler,
     "curveto",
-    (pm, p) => { val c = readNumbers(proc, p); pm.curveTo(c(0), c(1), c(2), c(3), c(4), c(5)) },
+    (pm, p) =>
+      val c = readCount(proc, p, "curveto", 6, "two control points and an end point")
+      pm.curveTo(c(0), c(1), c(2), c(3), c(4), c(5)),
   )
   picturePrimitive(proc, handler, "close", (pm, _) => pm.close())
 
@@ -497,6 +525,14 @@ private[parser] def readNumbers(proc: Processor, pos: CharReader): Vector[Double
   def current: (Double, Double)        = if pm != null then pm.currentPoint else (0.0, 0.0)
   def advance(x: Double, y: Double): Unit = if pm != null then pm.setCurrentPoint(x, y)
 
+  // A malformed coordinate, an unknown (name) or a bad component expression is the document's mistake, so it is
+  // reported at the argument like any other bad input rather than escaping as an internal error.
+  def parse(text: String): (Double, Double) =
+    try Coord.parse(text, varResolver(proc), proc.handler.fontUnit, namedResolver(proc))
+    catch
+      case e: Coord.CoordException       => proc.handler.error(e.getMessage, pos)
+      case e: MathExpr.MathExprException => proc.handler.error(s"${e.getMessage} in coordinate '$text'", pos)
+
   splitTopLevel(stripOuterBraces(proc.readArgument(pos))).flatMap { chunk =>
     val text   = coordText(chunk).trim
     val update = text.startsWith("++")
@@ -504,13 +540,13 @@ private[parser] def readNumbers(proc: Processor, pos: CharReader): Vector[Double
     val keep   = !update && text.startsWith("+") && text.drop(1).trim.startsWith("(")
     if update || keep then
       val body     = (if update then text.drop(2) else text.drop(1)).trim
-      val (dx, dy) = Coord.parse(body, varResolver(proc), proc.handler.fontUnit, namedResolver(proc))
+      val (dx, dy) = parse(body)
       val (cx, cy) = current
       val (x, y)   = (cx + dx, cy + dy)
       if update then advance(x, y)
       Vector(x, y)
     else if Coord.looksLikeCoord(text) then
-      val (x, y) = Coord.parse(text, varResolver(proc), proc.handler.fontUnit, namedResolver(proc))
+      val (x, y) = parse(text)
       advance(x, y)
       Vector(x, y)
     else
@@ -545,6 +581,13 @@ private[parser] def namedResolver(proc: Processor): String => Option[(Double, Do
     case Value.Point(x, y)                             => Some((x, y))
     case Value.Seq(Vector(Value.Num(x), Value.Num(y))) => Some((x, y))
     case _                                             => None
+
+// Read a coordinate group for a primitive that needs at least `n` numbers, reporting a short one at the argument —
+// "\line expects 4 numbers (two points, …) but got 3" — rather than letting the shape index past the end.
+private[parser] def readCount(proc: Processor, pos: CharReader, name: String, n: Int, what: String): Vector[Double] =
+  val c = readNumbers(proc, pos)
+  if c.length < n then proc.handler.error(s"\\$name expects $n numbers ($what) but got ${c.length}", pos)
+  c
 
 // Read a single-number group, e.g. \linewidth{2pt} or \rotate{30}.
 private[parser] def num1(proc: Processor, pos: CharReader): Double =

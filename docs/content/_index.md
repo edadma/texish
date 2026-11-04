@@ -60,6 +60,9 @@ coherent family across prose, equations, and code.
 - **Node-and-edge diagrams** — `\use{diagram}` places named, measured nodes in nine shapes
   and routes labelled arrows between them; `\use{flowchart}`, `\use{automaton}` and
   `\use{er}` add program-flowchart, state-machine and entity-relationship vocabularies on top.
+- **Circuit schematics** — `\use{circuit}` draws parts between points — passives, sources,
+  diodes, transistors, op-amps and ICs with named pins — in ANSI or IEC symbols;
+  `\use{logic}` adds logic gates to the same drawing.
 - **Two platforms** — the JVM (Graphics2D raster) and Scala Native (Cairo PDF + image).
 - **Nothing to install** — the core faces and the `base`/`document` packages are compiled into the
   artifact, so the dependency alone renders an ordinary document: Latin, Greek, Cyrillic,

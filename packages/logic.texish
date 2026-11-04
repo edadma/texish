@@ -1,0 +1,185 @@
+// logic — logic gates for digital schematics, as a layer over the `circuit` package.
+// Import it with:
+//
+//     \use{logic}
+//
+// which loads circuit too, so gates, wires and every circuit part share one picture. A
+// gate is placed at a point under a name, facing right, and publishes its pins as named
+// coordinates: the inputs (name.in1), (name.in2), … from the top down, and the output
+// (name.out). A gate with one input — NOT and the buffer — calls its input (name.in) as
+// well as (name.in1).
+//
+//     \picture width:2in height:1in {
+//       \andgate{G1}{(60,40)}
+//       \notgate{G2}{(120,40)}
+//       \wire{(G1.out)}{(G2.in)}
+//     }
+//
+// An optional first argument gives the number of inputs, two by default:
+//
+//     \nandgate[3]{G3}{(60,40)}
+//
+// The gates are AND, OR, XOR, their negations NAND, NOR and XNOR, NOT and the buffer.
+// Shapes follow ANSI/IEEE 91 by default — the distinctive shapes — and circuit's style
+// switch selects the IEC 60617 rectangles, marked &, ≥1, =1 and 1:
+//
+//     \set ckstyle {iec}
+
+\use{circuit}
+
+\codesyntax
+
+// ---- Configuration (override with \set after \use) ------------------------------
+\set lgwidth {30}            // length of a gate's body, back to front
+\set lgpitch {10}            // spacing between a gate's inputs
+\set lglead {8}              // length of the input and output leads
+\set lgbubble {2.5}          // radius of the negation bubble
+
+// ================================================================================
+// lgbegin{p}{n} — read a gate's position and number of inputs, and settle its size: the
+// body's half-height lgH grows with the inputs so they stay lgpitch apart, and is never
+// less than 15; lgXl is the back of the body and lgXr its front, in the gate's own frame,
+// which is centred on its position.
+
+\def lgbegin p n {{
+  \ckplace{\p}{no}
+  \global\set lgN {\n}
+  \global\set lgH {\calc{max(15, (lgN - 1) * lgpitch / 2 + 6)}}
+  \global\set lgXl {\calc{0 - lgwidth / 2}}
+  \global\set lgXr {\calc{lgwidth / 2}}
+}}
+
+// lgback{y} — sets lgB to where an input at height y meets the back of the body: the
+// straight back of an AND, or the curved back of an OR, which is the cubic
+// x = xl + 3·bk·t(1−t), y = H(1−2t)(9 − (1−2t)²)/8 with bk = lgH·0.35, solved for t
+// by two rounds of the fixed-point step s ← (8y/H + s³)/9 on s = 1 − 2t.
+\def lgback kind y {{
+  \set yy {\y}
+  \set k {\kind}
+  \global\set lgB {\lgXl}
+  \if {\= {\k}{curved}}
+    \set r {\calc{8 * yy / lgH}}
+    \set s {\calc{r / 9}}
+    \set s {\calc{(r + s * s * s) / 9}}
+    \set s {\calc{(r + s * s * s) / 9}}
+    \global\set lgB {\calc{lgXl + 0.75 * lgH * 0.35 * (1 - s * s)}}
+  \fi
+}}
+
+// lginputs{name}{kind}{shift} — draw each input's lead from its pin to the back of the
+// body (kind straight or curved; shift moves the back left, for XOR's second curve), and
+// publish the pins.
+\def lginputs name kind shift {{
+  \set top {\calc{(lgN - 1) * lgpitch / 2}}
+  \set px {\calc{lgXl - lglead}}
+  \for\i{\range{1}{\lgN}}{
+    \set k {\i}
+    \set y {\calc{top - (k - 1) * lgpitch}}
+    \lgback{\kind}{\y}
+    \set bx {\calc{lgB - \shift}}
+    \ckpartframe{\line{\px \y \bx \y}}
+    \ckpin{\name}{in\k}{\calc{ckCx + px}}{\calc{ckCy + y}}
+  }
+  \if {\= {\lgN}{1}}\ckpin{\name}{in}{\calc{ckCx + px}}{\ckCy}\fi
+}}
+
+// lgoutput{name}{tip}{negated} — the output lead from the front of the body at x tip,
+// through a negation bubble when negated is 1, and the published output pin.
+\def lgoutput name tip negated {{
+  \set tx {\tip}
+  \set ox {\calc{lgXr + lglead}}
+  \if {\= {\negated}{1}}
+    \set bx {\calc{tx + lgbubble}}
+    \set ex {\calc{tx + 2 * lgbubble}}
+    \ckpartframe{\circle{\bx 0 \lgbubble}\line{\ex 0 \calc{ox + 2 * lgbubble} 0}}
+    \set ox {\calc{ox + 2 * lgbubble}}
+  \else
+    \ckpartframe{\line{\tx 0 \ox 0}}
+  \fi
+  \ckpin{\name}{out}{\calc{ckCx + ox}}{\ckCy}
+}}
+
+// ================================================================================
+// The ANSI bodies, in the gate's frame.
+
+// The AND body: a flat back, straight sides, and a half-ellipse front.
+\def lgandbody {
+  \set xl {\lgXl}\set rx {\lgXr}\set h {\lgH}
+  \set kx {\calc{0.5523 * rx}}\set kh {\calc{0.5523 * h}}
+  \ckpartframe{\path{
+    \moveto{\xl \calc{0 - h}}
+    \lineto{0 \calc{0 - h}}
+    \curveto{\kx \calc{0 - h}  \rx \calc{0 - kh}  \rx 0}
+    \curveto{\rx \kh  \kx \h  0 \h}
+    \lineto{\xl \h}
+    \close}}
+}
+
+// The OR body: a curved back and two curved sides sweeping to a point.
+\def lgorbody {
+  \set xl {\lgXl}\set xr {\lgXr}\set h {\lgH}
+  \set bk {\calc{h * 0.35}}
+  \set w {\calc{xr - xl}}
+  \ckpartframe{\path{
+    \moveto{\xl \calc{0 - h}}
+    \curveto{\calc{xl + w * 0.5} \calc{0 - h}  \calc{xl + w * 0.85} \calc{0 - h * 0.5}  \xr 0}
+    \curveto{\calc{xl + w * 0.85} \calc{h * 0.5}  \calc{xl + w * 0.5} \h  \xl \h}
+    \curveto{\calc{xl + bk} \calc{h * 0.5}  \calc{xl + bk} \calc{0 - h * 0.5}  \xl \calc{0 - h}}
+    \close}}
+}
+
+// XOR's second back curve, a parallel of the OR's own back, set behind it.
+\def lgxorcurve {
+  \set xl {\calc{lgXl - 4}}\set h {\lgH}
+  \set bk {\calc{h * 0.35}}
+  \ckpartframe{\path{
+    \moveto{\xl \h}
+    \curveto{\calc{xl + bk} \calc{h * 0.5}  \calc{xl + bk} \calc{0 - h * 0.5}  \xl \calc{0 - h}}}}
+}
+
+// The buffer body: a triangle pointing right.
+\def lgbufbody {
+  \ckpartframe{\polygon{\lgXl \calc{0 - lgH}  \lgXl \lgH  \lgXr 0}}
+}
+
+// The IEC body: a rectangle with the gate's qualifying symbol in it.
+\def lgiecbody sym {{
+  \set xl {\lgXl}\set h {\lgH}
+  \ckpartframe{\rect{\xl \calc{0 - h} \lgwidth \calc{2 * h}}}
+  \at anchor:north {\ckCx \calc{ckCy + h - 2}}{{\cklabelfont\sym}}
+}}
+
+// ================================================================================
+// lggate{name}{p}{n}{shape}{negated} — one gate: shape is and, or, xor or buf.
+
+\def lggate name p n shape negated {{
+  \lgbegin{\p}{\n}
+  \set sh {\shape}
+  \if {\= {\ckstyle}{iec}}
+    \if {\= {\sh}{and}}\lgiecbody{&}\fi
+    // ≥ is set in math: the text faces do not all carry it
+    \if {\= {\sh}{or}}\lgiecbody{$\geq$1}\fi
+    \if {\= {\sh}{xor}}\lgiecbody{=1}\fi
+    \if {\= {\sh}{buf}}\lgiecbody{1}\fi
+    \lginputs{\name}{straight}{0}
+    \lgoutput{\name}{\lgXr}{\negated}
+  \else
+    \if {\= {\sh}{and}}\lgandbody\lginputs{\name}{straight}{0}\fi
+    \if {\= {\sh}{or}}\lgorbody\lginputs{\name}{curved}{0}\fi
+    \if {\= {\sh}{xor}}\lgorbody\lgxorcurve\lginputs{\name}{curved}{4}\fi
+    \if {\= {\sh}{buf}}\lgbufbody\lginputs{\name}{straight}{0}\fi
+    \lgoutput{\name}{\lgXr}{\negated}
+  \fi
+}}
+
+// ================================================================================
+// The gates. Each is \gate[inputs]{name}{p}.
+
+\def andgate [inputs:2] name p {\lggate{\name}{\p}{\inputs}{and}{0}}
+\def nandgate [inputs:2] name p {\lggate{\name}{\p}{\inputs}{and}{1}}
+\def orgate [inputs:2] name p {\lggate{\name}{\p}{\inputs}{or}{0}}
+\def norgate [inputs:2] name p {\lggate{\name}{\p}{\inputs}{or}{1}}
+\def xorgate [inputs:2] name p {\lggate{\name}{\p}{\inputs}{xor}{0}}
+\def xnorgate [inputs:2] name p {\lggate{\name}{\p}{\inputs}{xor}{1}}
+\def buffergate name p {\lggate{\name}{\p}{1}{buf}{0}}
+\def notgate name p {\lggate{\name}{\p}{1}{buf}{1}}
