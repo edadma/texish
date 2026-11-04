@@ -3,7 +3,7 @@ package io.github.edadma.texish.parser
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
 
-import io.github.edadma.texish.{Box, CharBox, CodeHighlight, CodeRun, CodeStyle, Font, HBox, HorizontalMode, MathMode, MathStyle, Mode, ParagraphMode, PictureMode, Typesetter, VerticalMode}
+import io.github.edadma.texish.{Box, CharBox, CodeHighlight, CodeRun, CodeStyle, Font, HBox, HSpaceBox, HorizontalMode, MathMode, MathStyle, Mode, ParagraphMode, PictureMode, Typesetter, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -22,7 +22,13 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
   private var pendingNewlineMode: Mode | Null = null
 
   def text(s: String): Unit =
-    if capturing then captureSink.nn.append(s)
+    // A NO-BREAK SPACE typed in the source is a tie, exactly like ~, so the text is set in runs around it.
+    val tieAt = if capturing || suppressed then -1 else s.indexOf(Handler.Tie)
+    if tieAt >= 0 then
+      if tieAt > 0 then text(s.substring(0, tieAt))
+      tie()
+      if tieAt + 1 < s.length then text(s.substring(tieAt + 1))
+    else if capturing then captureSink.nn.append(s)
     else if !suppressed then
       typesetter.mode match
         case m: MathMode =>
@@ -54,6 +60,23 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       // spaces)
       if typesetter.mode.isInstanceOf[MathMode] || typesetter.mode.isInstanceOf[PictureMode] then ()
       else if !typesetter.mode.isInstanceOf[VerticalMode] && newlineCount == 0 then interwordSpace()
+
+  /** A tie, as TeX's `~` (`\penalty10000\ `): the current font's interword glue — stretching and shrinking with
+    * the line, and never widened to a sentence space — at which the line may not break. Unlike a typed space it is
+    * kept at the start of a paragraph, and in vertical mode it begins one, as a character would. In math it is a
+    * rigid space of the same width; in a picture body it sets nothing.
+    */
+  override def tie(): Unit =
+    if capturing then captureSink.nn.append(Handler.Tie)
+    else if !suppressed then
+      typesetter.mode match
+        case _: PictureMode => ()
+        case _: MathMode    => typesetter add HSpaceBox(typesetter.getGlue("spaceskip").naturalSize)
+        case _ =>
+          if newlineCount == 1 && (typesetter.mode eq pendingNewlineMode) then interwordSpace()
+          typesetter.start.noBreakSpace
+          newlineCount = 0
+          pendingNewlineMode = null
 
   /** Set one interword space into the current mode — for a Space token, and for a single line break when the
     * space it stands for is finally set. A space at the very start of a paragraph — nothing on the line yet but

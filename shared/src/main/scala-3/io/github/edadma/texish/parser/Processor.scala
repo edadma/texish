@@ -358,8 +358,8 @@ class Processor(val handler: Handler):
           case Value.Macro(params, body, _) =>
             expandMacro(name, params, body, pos)
           case _ =>
-            // Default behavior for ~: non-breaking space
-            if c == '~' then handler.text("\u00A0")
+            // ~ is a tie, as in TeX: an interword space where the line may not break
+            if c == '~' then handler.tie()
             else handler.text(c.toString)
 
   private def expandMacro(name: String, params: Vector[MacroParam], body: Vector[Token], pos: CharReader): Unit =

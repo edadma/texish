@@ -88,7 +88,7 @@ text token; a backslash followed by letters is a control-sequence token, such as
 \verb|\section|; the special characters --- the braces that open and close a
 group, the \verb|$| that toggles mathematics --- are tokens of their own. A few
 characters are \italic{active} and behave like commands in their own right; the tie
-\verb|~|, which sets an unbreakable space, is one. Two slashes begin a comment
+\verb|~|, which sets an ordinary word space at which the line may not break, is one. Two slashes begin a comment
 that runs to the end of the line. (Unlike \TeX, the percent sign is an ordinary
 character in texish, free to be used in prose and in arithmetic.)
 
