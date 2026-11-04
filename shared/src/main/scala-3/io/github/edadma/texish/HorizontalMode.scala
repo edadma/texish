@@ -14,6 +14,14 @@ trait HorizontalMode extends Builder:
         case (_, b: CharBox) if b.text == " " => super.add(t.getGlue("spaceskip"))
         case (l: CharBox, b: CharBox) if l.font == b.font && l.color == b.color =>
           update(length - 1, l.newCharBox(l.text ++ b.text))
+        case (d: DiscretionaryBox, b: CharBox) if length >= 2 =>
+          // A discretionary inside a word (`A\-V`): left unbroken it sets nothing of its own, so the letters on
+          // either side kern as if it were not there. The kern goes into its no-break material, which is
+          // exactly what shows when the break is not taken; a taken break sets `pre` and `post` instead.
+          boxes(length - 2) match
+            case l: CharBox => update(length - 1, d.kernedBetween(l, b))
+            case _          =>
+          super.add(box)
         case _ => super.add(box)
 
 //        case (_, _: (HBox | Glue))            => super.add(box)

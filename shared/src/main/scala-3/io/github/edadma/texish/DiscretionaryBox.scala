@@ -25,4 +25,22 @@ class DiscretionaryBox(val pre: Seq[Box], val post: Seq[Box], val noBreak: Seq[B
       b.draw(t, currentX, y)
       currentX += b.width
 
+  /** This discretionary as it stands between the text runs `left` and `right`, with the kerns across it put
+    * into its no-break material: unbroken, the letters on either side set exactly as they would with no
+    * discretionary between them. An empty no-break form takes the kern between `left` and `right`; a single
+    * run of no-break text kerns with each neighbour. Anything else is returned unchanged. */
+  def kernedBetween(left: CharBox, right: CharBox): DiscretionaryBox =
+    noBreak match
+      case Seq() =>
+        val k = left.kernBefore(right)
+        if k == 0.0 then this else new DiscretionaryBox(pre, post, Seq(HSpaceBox(k)))
+      case Seq(n: CharBox) if n.isPlain =>
+        val k1   = left.kernBefore(n)
+        val k2   = n.kernBefore(right)
+        if k1 == 0.0 && k2 == 0.0 then this
+        else
+          val body = if k2 == 0.0 then n else n.newCharBoxBefore(n.text, right.text)
+          new DiscretionaryBox(pre, post, if k1 == 0.0 then Seq(body) else Seq(HSpaceBox(k1), body))
+      case _ => this
+
   override def toString: String = s"DiscretionaryBox(pre=$pre, post=$post, noBreak=$noBreak)"

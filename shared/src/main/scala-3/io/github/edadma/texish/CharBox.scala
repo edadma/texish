@@ -250,19 +250,27 @@ class CharBox(
 
   /** A sibling box of this run's font and colour that is followed, unbroken, by `next` — the pieces of a word
     * split at its hyphenation points. Its width carries the kern between its last glyph and `next`'s first. */
-  def newCharBoxBefore(s: String, next: String): CharBox =
-    val k =
-      if !isPlain || s.isEmpty || next.isEmpty then 0.0
+  def newCharBoxBefore(s: String, next: String): CharBox = new CharBox(t, s, font, color, null, pairKern(s, next))
+
+  /** The kern between this box's last glyph and `next`'s first, as if the two were one run: zero unless both are
+    * plain runs of the same font and colour. Used where something that sets nothing when unbroken — a
+    * discretionary — stands between two pieces of one word. */
+  def kernBefore(next: CharBox): Double =
+    if !next.isPlain || next.font != font || next.color != color then 0.0 else pairKern(text, next.text)
+
+  // The kern between the last character of `s` and the first of `next`, set in this box's font.
+  private def pairKern(s: String, next: String): Double =
+    if !isPlain || s.isEmpty || next.isEmpty then 0.0
+    else
+      val last  = s.codePointBefore(s.length)
+      val first = next.codePointAt(0)
+      val pair  = new String(Character.toChars(last)) + new String(Character.toChars(first))
+      // The pair is kerned only where both characters come from this box's own font and plain path.
+      val segs = t.coverageSegments(pair, font)
+      if segs.length != 1 || segs(0)._2 != font || Bidi.hasMarks(pair) then 0.0
       else
-        val last  = s.codePointBefore(s.length)
-        val first = next.codePointAt(0)
-        val pair  = new String(Character.toChars(last)) + new String(Character.toChars(first))
-        // The pair is kerned only where both characters come from this box's own font and plain path.
-        if t.coverageSegments(pair, font).length != 1 || Bidi.hasMarks(pair) then 0.0
-        else
-          val ks = CharBox.kerns(t, pair, font)
-          if ks == null then 0.0 else ks(0)
-    new CharBox(t, s, font, color, null, k)
+        val ks = CharBox.kerns(t, pair, font)
+        if ks == null then 0.0 else ks(0)
 
   /** A sibling box of this run's font and colour carrying per-character joining forms — used by the paragraph
     * reorderer to hand a visual-order Arabic run the forms it resolved in memory order. */

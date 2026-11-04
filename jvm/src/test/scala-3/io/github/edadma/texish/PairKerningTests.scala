@@ -219,6 +219,64 @@ class PairKerningTests extends AnyFreeSpec with Matchers:
     whole.newCharBox("Tomor-").width shouldBe 31.97165 +- 0.02
   }
 
+  // A horizontal list built the way a paragraph builds one, with its boxes readable.
+  private class Collecting(t0: Typesetter) extends HBoxBuilder(t0):
+    def contents: Seq[Box] = boxes.toSeq
+
+  private def texts(line: Seq[Box]): Seq[String] = line.collect { case c: CharBox => c.text }
+
+  "an automatic hyphenation point inside a kerned pair, not taken, keeps the pair's kern" in {
+    // en-us hyphenates "provable" as prov-able, between v and a, which Latin Modern kerns by −0.0556em.
+    val t = typesetter()
+    Hyphenation.enableEmbedded("en-us") shouldBe true
+    t.language = Some("en-us")
+    val whole = t.charBox("provable")
+    val items = KnuthPlass.buildItems(Seq(whole), 50, Some("en-us"))
+    val pieces = items.collect { case KnuthPlass.Item.BoxItem(b: CharBox, _) => b }
+    pieces.map(_.text) shouldBe Seq("prov", "able")
+    pieces.head.trailingKern shouldBe -0.556 +- 0.01
+    val Some(lines) = KnuthPlass.breakParagraph(Seq(whole), 200, t): @unchecked
+    lines.length shouldBe 1
+    lines.head.map(_.width).sum shouldBe whole.width +- 1e-9
+  }
+
+  "an explicit \\- inside a kerned pair, not taken, sets the pair exactly as if it were not there" in {
+    val t  = typesetter()
+    val hb = new Collecting(t)
+    hb add new CharBox(t, "A")
+    hb add new DiscretionaryBox(Seq(new CharBox(t, "-")), Nil, Nil)
+    hb add new CharBox(t, "V")
+    val av = new CharBox(t, "AV").width
+    hb.result.width shouldBe av +- 1e-9 // in a box, where nothing breaks
+    val Some(lines) = KnuthPlass.breakParagraph(hb.contents, 200, t): @unchecked
+    lines.length shouldBe 1
+    lines.head.map(_.width).sum shouldBe av +- 1e-9 // in a paragraph, where the break was not taken
+  }
+
+  "a no-break text in a discretionary kerns with the letters on both sides" in {
+    val t  = typesetter()
+    val hb = new Collecting(t)
+    hb add new CharBox(t, "A")
+    hb add new DiscretionaryBox(Seq(new CharBox(t, "-")), Nil, Seq(new CharBox(t, "V")))
+    hb add new CharBox(t, "A")
+    hb.result.width shouldBe new CharBox(t, "AVA").width +- 1e-9
+  }
+
+  "an explicit \\- that IS taken ends the line with the hyphen set against the letter, and drops the pair's kern" in {
+    val t  = typesetter()
+    val hb = new Collecting(t)
+    hb add Glue(0, 1000, 0) // stretch, so a short first line is feasible
+    hb add new CharBox(t, "A")
+    hb add new DiscretionaryBox(Seq(new CharBox(t, "-")), Nil, Nil)
+    hb add new CharBox(t, "V")
+    // "A-" fits a 12pt measure; "AV" (13.89pt) does not, so the break must be taken.
+    val Some(lines) = KnuthPlass.breakParagraph(hb.contents, 12, t): @unchecked
+    lines.length shouldBe 2
+    texts(lines(0)) shouldBe Seq("A-")
+    lines(0).collect { case h: HSpaceBox => h } shouldBe empty // the A–V kern belongs to the unbroken form
+    texts(lines(1)) shouldBe Seq("V")
+  }
+
   "the breaker's pieces of a word add up to the whole word, and each hyphen costs the kerned difference" in {
     import KnuthPlass.Item.*
     val t = typesetter()

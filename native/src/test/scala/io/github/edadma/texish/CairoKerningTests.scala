@@ -26,6 +26,15 @@ class CairoKerningTests extends AnyFreeSpec with Matchers:
     new CharBox(t, "Yo.").width shouldBe 14.44441 +- 0.02
   }
 
+  "an explicit \\- inside a kerned pair, not taken, sets the pair as if it were not there" in {
+    val (t, _) = page()
+    val hb     = new HBoxBuilder(t)
+    hb add new CharBox(t, "A")
+    hb add new DiscretionaryBox(Seq(new CharBox(t, "-")), Nil, Nil)
+    hb add new CharBox(t, "V")
+    hb.result.width shouldBe new CharBox(t, "AV").width +- 1e-9
+  }
+
   "a run with no kerned pair measures exactly its advances" in {
     val (t, _) = page()
     new CharBox(t, "HIH").width shouldBe (new CharBox(t, "H").width * 2 + new CharBox(t, "I").width) +- 1e-9
