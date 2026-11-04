@@ -34,6 +34,47 @@ exist. Use the empty group `{}` only when you genuinely need to *stop* a command
 or name early — e.g. to butt text directly against a command with no space, as in
 `\TeX{}nically`.
 
+A command that sets nothing — a declaration such as `\itshape`, `\bfseries` or `\small`, an
+assignment such as `\set` or `\stepcounter`, a `\def` — never doubles a space, though. A typed
+space is not set when the last thing set is already a space, so these all space exactly like
+`aa bb` and `aa bb cc`:
+
+```texish
+aa {\itshape bb}
+aa \bfseries bb
+aa {\small bb} cc
+aa \set n {3} bb
+```
+
+A command that sets text keeps the spaces on both sides as usual (`\TeX does`). A deliberate
+extra space is `\space`, which is always set: `aa\space\space bb` is a double gap.
+
+### Line breaks and paragraphs
+
+A single line break is a space; a **blank** line — nothing on it but spaces — ends the
+paragraph, as does `\par`. A line holding only a command that sets nothing is not blank, so
+this is one paragraph, "aa bb":
+
+```texish
+aa
+\set foo {3}
+bb
+```
+
+A comment line (`// …`) swallows its own line break, so it neither ends a paragraph nor adds a
+space. One exception keeps the usual way of closing a font or direction group working: a line
+holding **only** a closing brace ends the paragraph, as a blank line would, so in
+
+```texish
+\rtl
+{\font amiri 16 regular
+…text…
+}
+\ltr
+```
+
+the text is broken right-to-left before `\ltr` switches back.
+
 ## Emphasis and weight
 
 The shape-wrapping commands each set their argument in one shape and revert at the closing

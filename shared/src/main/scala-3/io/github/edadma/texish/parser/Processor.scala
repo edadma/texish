@@ -118,7 +118,7 @@ class Processor(val handler: Handler):
   registerPrimitive(
     "space",
     new Primitive:
-      def execute(proc: Processor, pos: CharReader): Unit = proc.handler.space(),
+      def execute(proc: Processor, pos: CharReader): Unit = proc.handler.explicitSpace(),
   )
   registerPrimitive("oklch", OklchPrimitive)
   registerPrimitive("oklchof", OklchOfPrimitive)
@@ -275,6 +275,14 @@ class Processor(val handler: Handler):
     */
   private def dispatch(token: Token): Unit =
     try
+      // Anything but whitespace makes its source line non-blank, so the line break after it is not a paragraph
+      // break. A closing brace is the exception: a line holding only `}` still ends the paragraph, as it always
+      // has, because documents close a font or direction group on its own line and then switch back on the next
+      // (`}` then `\ltr`) — the paragraph must be broken before that switch, under the settings it was set in.
+      token match
+        case Token.Space(_, _) | Token.Newline(_) | Token.EOF(_) | Token.EndGroup(_) =>
+        case _                                                                       => handler.lineContent()
+
       token match
         case Token.Text(s, _)            => handler.text(s)
         case t if Token.isLayoutSpace(t) => // the layout of package code: it separated, and sets nothing
