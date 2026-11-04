@@ -146,3 +146,184 @@ class GeometryTests extends AnyFreeSpec with Matchers:
   "over-constrained margins that leave no text width are an error" in {
     a[TexishException] should be thrownBy geom("\\geometry margin:5in")
   }
+
+  private def err(src: String): String = (the[TexishException] thrownBy geom(src)).getMessage
+
+  private val a5 = (148 * mm, 210 * mm)
+  private val a6 = (105 * mm, 148 * mm)
+
+  "a paper alone keeps the current margins and resizes the text block" - {
+    "for every named sheet" in {
+      for name <- Typesetter.paperNames do
+        val (w, h) = Typesetter.paperSize(name).get
+        val g      = geom(s"\\geometry paper:$name")
+        withClue(name) {
+          g("paperwidth") shouldBe (w +- 1e-6)
+          g("hoffset") shouldBe (1 * in +- 1e-6)
+          g("hsize") shouldBe (w - 2 * in +- 1e-6)
+          g("voffset") shouldBe (1 * in +- 1e-6)
+          g("vsize") shouldBe (h - 2 * in +- 1e-6)
+        }
+    }
+
+    "for a width-by-height sheet in each unit" in {
+      for (spec, w, h) <- Seq(("6x9", 6 * in, 9 * in), ("148x210mm", a5._1, a5._2), ("15x20cm", 150 * mm, 200 * mm),
+          ("400x600pt", 400.0, 600.0)) do
+        val g = geom(s"\\geometry paper:$spec")
+        withClue(spec) {
+          g("hsize") shouldBe (w - 2 * in +- 1e-6)
+          g("vsize") shouldBe (h - 2 * in +- 1e-6)
+        }
+    }
+
+    "in landscape" in {
+      val g = geom("\\geometry paper:a5 landscape:on")
+      g("hsize") shouldBe (a5._2 - 2 * in +- 1e-6)
+      g("vsize") shouldBe (a5._1 - 2 * in +- 1e-6)
+    }
+
+    "keeping margins an earlier call set, however unequal" in {
+      val g = geom("\\geometry left:2in right:1in top:0.5in bottom:1.5in\n\\geometry paper:a5")
+      g("hoffset") shouldBe (2 * in +- 1e-6)
+      g("hsize") shouldBe (a5._1 - 3 * in +- 1e-6)
+      g("voffset") shouldBe (0.5 * in +- 1e-6)
+      g("vsize") shouldBe (a5._2 - 2 * in +- 1e-6)
+    }
+
+    "and a second paper call resizes again from the first" in {
+      val g = geom("\\geometry paper:a6 margin:10mm\n\\geometry paper:a4")
+      g("hoffset") shouldBe (10 * mm +- 1e-6)
+      g("hsize") shouldBe (190 * mm +- 1e-6)
+      g("vsize") shouldBe (277 * mm +- 1e-6)
+    }
+
+    "and centering re-centres it" in {
+      val g = geom("\\geometry left:2in right:1in\n\\geometry paper:a5 centering:on")
+      g("hsize") shouldBe (a5._1 - 3 * in +- 1e-6)
+      g("hoffset") shouldBe (1.5 * in +- 1e-6)
+    }
+
+    "after the book format, keeping it two-sided" in {
+      val t       = new HeadlessTypesetter
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      Console.withOut(new java.io.ByteArrayOutputStream)(proc.process("\\use{book}\n\\geometry paper:a5\n"))
+      t.getNumber("hsize") shouldBe (a5._1 - 2 * in +- 1e-6)
+      t.getNumber("twoside") shouldBe 1.0
+    }
+
+    "and the engine call the CLI's --paper uses does the same" in {
+      val t = new HeadlessTypesetter
+      t.resizePaper(a5._1, a5._2)
+      t.getNumber("paperwidth") shouldBe (a5._1 +- 1e-6)
+      t.getNumber("hsize") shouldBe (a5._1 - 2 * in +- 1e-6)
+      t.getNumber("vsize") shouldBe (a5._2 - 2 * in +- 1e-6)
+    }
+  }
+
+  "a lone margin keeps the opposite margin and the text takes the rest" - {
+    "left" in {
+      val g = geom("\\geometry paper:a5 left:2cm")
+      g("hoffset") shouldBe (20 * mm +- 1e-6)
+      g("hsize") shouldBe (a5._1 - 20 * mm - 1 * in +- 1e-6)
+    }
+    "right" in {
+      val g = geom("\\geometry paper:a5 right:2cm")
+      g("hoffset") shouldBe (1 * in +- 1e-6)
+      g("hsize") shouldBe (a5._1 - 20 * mm - 1 * in +- 1e-6)
+    }
+    "top" in {
+      val g = geom("\\geometry paper:a5 top:15mm")
+      g("voffset") shouldBe (15 * mm +- 1e-6)
+      g("vsize") shouldBe (a5._2 - 15 * mm - 1 * in +- 1e-6)
+    }
+    "bottom" in {
+      val g = geom("\\geometry paper:a5 bottom:0.5in")
+      g("voffset") shouldBe (1 * in +- 1e-6)
+      g("vsize") shouldBe (a5._2 - 1.5 * in +- 1e-6)
+    }
+    "on the unchanged sheet" in {
+      val g = geom("\\geometry left:2in")
+      g("hoffset") shouldBe (2 * in +- 1e-6)
+      g("hsize") shouldBe (5.5 * in +- 1e-6)
+    }
+  }
+
+  "a margin with a text size places the block and the far margin is the remainder" - {
+    "near edge" in {
+      val g = geom("\\geometry paper:a5 left:1cm textwidth:10cm")
+      g("hoffset") shouldBe (10 * mm +- 1e-6)
+      g("hsize") shouldBe (100 * mm +- 1e-6)
+    }
+    "far edge" in {
+      val g = geom("\\geometry paper:a5 bottom:2cm textheight:15cm")
+      g("vsize") shouldBe (150 * mm +- 1e-6)
+      g("voffset") shouldBe (a5._2 - 170 * mm +- 1e-6)
+    }
+    "text size alone centres" in {
+      val g = geom("\\geometry paper:a5 textwidth:4in")
+      g("hoffset") shouldBe ((a5._1 - 4 * in) / 2 +- 1e-6)
+    }
+  }
+
+  "all three lengths on an axis" - {
+    "are accepted when they sum to the sheet" in {
+      val g = geom("\\geometry paperwidth:500pt left:100pt textwidth:300pt right:100pt")
+      g("hoffset") shouldBe (100.0 +- 1e-6)
+      g("hsize") shouldBe (300.0 +- 1e-6)
+    }
+    "are an error naming the conflict when they do not" in {
+      val m = err("\\geometry paperwidth:500pt left:100pt textwidth:300pt right:50pt")
+      m should include("left 100pt + textwidth 300pt + right 50pt = 450pt")
+      m should include("paperwidth is 500pt")
+      m should include("at most two of the three")
+    }
+    "on the vertical axis too" in {
+      err("\\geometry paper:a6 top:10mm bottom:10mm textheight:10cm") should include("top")
+    }
+  }
+
+  "lengths in each unit" in {
+    for (spec, pts) <- Seq("1in" -> 72.0, "2.54cm" -> 72.0, "25.4mm" -> 72.0, "72pt" -> 72.0, "36" -> 36.0) do
+      val g = geom(s"\\geometry paper:a5 left:$spec right:$spec")
+      withClue(spec) { g("hsize") shouldBe (a5._1 - 2 * pts +- 1e-6) }
+  }
+
+  "a solution that does not fit the sheet is an error" - {
+    "a text size wider than the sheet" in {
+      err("\\geometry paper:a6 left:1cm textwidth:5in") should include("does not fit a paperwidth")
+    }
+    "a far margin that pushes the block off the near edge" in {
+      err("\\geometry paper:a6 right:1cm textwidth:5in") should include("does not fit a paperwidth")
+    }
+    "margins with no room between them" in {
+      err("\\geometry paper:a6 left:4in") should include("leave no room for text")
+    }
+  }
+
+  "an unknown option is an error naming it and listing the valid ones" in {
+    val m = err("\\geometry margins:3cm")
+    m should include("unknown option 'margins'")
+    for k <- Seq("paper", "margin", "left", "textwidth", "footskip", "twoside") do m should include(k)
+  }
+
+  "a length option given something other than a length is an error" in {
+    err("\\geometry left:wide") should include("left takes a length")
+  }
+
+  "the CEM booklet frame is unchanged: all four margins on an A6 page" in {
+    val g = geom("\\geometry paper:a6 top:10mm left:10mm right:10mm bottom:16mm footskip:5mm\n\\arrange two-up-booklet")
+    g("hoffset") shouldBe (10 * mm +- 1e-6)
+    g("hsize") shouldBe (85 * mm +- 1e-6)
+    g("voffset") shouldBe (10 * mm +- 1e-6)
+    g("vsize") shouldBe (122 * mm +- 1e-6)
+    val (sw, sh) = new TwoUpBookletArrangement(None).sheetSize(g("paperwidth"), g("paperheight"))
+    sw shouldBe (2 * a6._1 +- 1e-6)
+    sh shouldBe (a6._2 +- 1e-6)
+  }
+
+  "the paper cannot change once page content has begun, but margins can" in {
+    err("Text.\n\n\\geometry paper:a4") should include("cannot change after page content")
+    geom("Text.\n\n\\geometry paper:letter left:2in")("hsize") shouldBe (5.5 * in +- 1e-6)
+  }

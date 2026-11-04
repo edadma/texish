@@ -368,7 +368,10 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
   // list. It resolves the page frame and sets the underlying variables: the physical sheet (paper / paperwidth /
   // paperheight / landscape / portrait) and, on each axis independently, the margins and text size from whichever
   // of {margin, hmargin/vmargin, left/right, top/bottom, textwidth/textheight (or width/height), centering} were
-  // given. The settings are global, so a \geometry in the preamble holds for the whole document. Examples:
+  // given (see resolveGeometryAxis: margins not named keep their current values and the text size is solved, so
+  // a new paper alone keeps the margins and resizes the text block). An unknown option, or a combination that does
+  // not close (three lengths not summing to the sheet, a negative margin, no room for text), is an error. The
+  // settings are global, so a \geometry in the preamble holds for the whole document. Examples:
   //   \geometry paper:a4 margin:1in
   //   \geometry left:1.5in right:1in top:1in bottom:1in
   //   \geometry textwidth:6in centering:on
@@ -379,6 +382,14 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val opts = proc.readOptionalParams(pos)
+
+        // A misspelt option would otherwise be read and dropped, leaving the frame it meant to change untouched.
+        opts.keys.filterNot(geometryOptions.contains).toSeq.sorted.headOption.foreach { k =>
+          handler.error(s"\\geometry: unknown option '$k' (valid options: ${geometryOptions.mkString(", ")})", pos)
+        }
+        geometryLengths.filter(opts.contains).find(k => Value.number(opts(k)).isEmpty).foreach { k =>
+          handler.error(s"\\geometry: $k takes a length, not '${Value.display(opts(k))}'", pos)
+        }
 
         def dim(key: String): Option[Double]  = opts.get(key).flatMap(Value.number)
         def flag(key: String): Boolean = opts.get(key).exists { v =>
@@ -405,6 +416,11 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         if flag("landscape") && pw < ph then { val s = pw; pw = ph; ph = s }
         if flag("portrait") && pw > ph then { val s = pw; pw = ph; ph = s }
 
+        // The output surface is sized from the paper when the first content arrives, so a later change of sheet
+        // would re-frame the text for a page that is never printed at that size.
+        if t.contentStarted && (pw != t.getNumber("paperwidth") || ph != t.getNumber("paperheight")) then
+          handler.error("\\geometry: the paper size cannot change after page content has begun", pos)
+
         // Two-sided printing. `inner` and `outer` name the horizontal margins by their relation to the binding
         // instead of by hand, and resolve the *recto* frame; the verso mirrors it when the page is composed, so
         // the wide margin stays against the spine on both sides of the sheet (see DocumentMode.pageHoffset).
@@ -415,26 +431,29 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val twoside = if opts.contains("twoside") then flag("twoside") else sided
 
         val centerAll = flag("centering")
-        val (hoff, hs) = resolveGeometryAxis(pw, dim("margin").orElse(dim("hmargin")),
+        val horizontal = resolveGeometryAxis(horizontalAxis, pw, t.getNumber("paperwidth"),
+          dim("hmargin").orElse(dim("margin")),
           dim("left").orElse(dim("inner")), dim("right").orElse(dim("outer")),
           dim("textwidth").orElse(dim("width")),
           centerAll || flag("hcentering"), t.getNumber("hoffset"), t.getNumber("hsize"))
-        val (voff, vs) = resolveGeometryAxis(ph, dim("margin").orElse(dim("vmargin")),
+        val vertical = resolveGeometryAxis(verticalAxis, ph, t.getNumber("paperheight"),
+          dim("vmargin").orElse(dim("margin")),
           dim("top"), dim("bottom"), dim("textheight").orElse(dim("height")),
           centerAll || flag("vcentering"), t.getNumber("voffset"), t.getNumber("vsize"))
 
-        if hs <= 0 then handler.error(s"\\geometry: the horizontal margins leave no room for text", pos)
-        else if vs <= 0 then handler.error(s"\\geometry: the vertical margins leave no room for text", pos)
-        else
-          t.setGlobal("paperwidth", pw)
-          t.setGlobal("paperheight", ph)
-          t.setGlobal("hoffset", hoff)
-          t.setGlobal("hsize", hs)
-          t.setGlobal("voffset", voff)
-          t.setGlobal("vsize", vs)
-          if sided || opts.contains("twoside") then t.setGlobal("twoside", if twoside then 1.0 else 0.0)
-          dim("headsep").foreach(t.setGlobal("headsep", _))
-          dim("footskip").foreach(t.setGlobal("footskip", _))
+        (horizontal, vertical) match
+          case (Left(msg), _) => handler.error(s"\\geometry: $msg", pos)
+          case (_, Left(msg)) => handler.error(s"\\geometry: $msg", pos)
+          case (Right((hoff, hs)), Right((voff, vs))) =>
+            t.setGlobal("paperwidth", pw)
+            t.setGlobal("paperheight", ph)
+            t.setGlobal("hoffset", hoff)
+            t.setGlobal("hsize", hs)
+            t.setGlobal("voffset", voff)
+            t.setGlobal("vsize", vs)
+            if sided || opts.contains("twoside") then t.setGlobal("twoside", if twoside then 1.0 else 0.0)
+            dim("headsep").foreach(t.setGlobal("headsep", _))
+            dim("footskip").foreach(t.setGlobal("footskip", _))
     },
   )
 

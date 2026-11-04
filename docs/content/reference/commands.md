@@ -490,16 +490,35 @@ French sets tight as English does, are left alone.
 `name:value` options instead of a `key=value` list. It resolves the sheet, the text size,
 and the margins, then sets `paperwidth`/`paperheight`, `hsize`/`vsize` and `hoffset`/`voffset`
 globally — so a `\geometry` in the preamble holds for the whole document, and a later call
-re-frames the pages that follow it (as LaTeX's `\newgeometry` does). The far margin is always
-the remainder, so the frame closes by construction.
+re-frames the pages that follow it (as LaTeX's `\newgeometry` does).
+
+Each axis is three lengths that add up to the sheet — `left` + `textwidth` + `right` = `paperwidth`,
+`top` + `textheight` + `bottom` = `paperheight` — and `\geometry` solves for whichever were not given:
+
+- **Two given:** the third is the remainder. `\geometry left:2in right:1in` makes the text what is left.
+- **The text size alone:** the block is centred, as in LaTeX.
+- **One margin alone:** the opposite margin keeps its current value and the text takes the rest, so
+  `\geometry paper:a5 left:2cm` keeps the 1in right margin.
+- **Nothing on the axis:** both margins keep their current values and the text follows the sheet. So
+  `\geometry paper:a5` on its own keeps the default 1in margins and sets a 276pt text width, and a
+  frame set by an earlier `\geometry` or by a package survives a later change of paper.
+- **All three given:** they must add up to the sheet.
+
+`margin` fills in whichever margins of both axes are not named (`hmargin`/`vmargin` for one axis).
+`headsep` and `footskip` place the running head and foot within the top and bottom margins; they are
+not part of the solve. It is an error, naming the lengths involved, when the three lengths do not add
+up, when the solution leaves a negative margin or no room for text, when an option is not one listed
+below (the message lists the valid ones), when a length option is given something that is not a
+length, and when the paper changes after page content has begun — the output surface is sized from
+the paper at the first content.
 
 | Option | Effect |
 |--------|--------|
 | `paper:<name>` | a named sheet: `letter`, `legal`, `a3`, `a4`, `a5`, `a6`; the trade names `us-trade` (6x9), `digest` (5.5x8.5), `royal` (6.14x9.21), `crown-quarto` (7.44x9.69), `executive` (7x10); or any `<width>x<height>` in inches, with an optional unit suffix (`in`, `mm`, `cm`, `pt`) |
 | `paperwidth:<dim>` `paperheight:<dim>` | the sheet size explicitly |
 | `landscape:on` `portrait:on` | swap the sheet to its wider / taller orientation |
-| `margin:<dim>` | one length for all four margins (`hmargin`/`vmargin` for one axis) |
-| `left:` `right:` `top:` `bottom:<dim>` | the four margins individually |
+| `margin:<dim>` | one length for all four margins (`hmargin`/`vmargin` for one axis); a margin named individually wins |
+| `left:` `right:` `top:` `bottom:<dim>` | the four margins individually; one alone keeps the opposite margin |
 | `textwidth:` `textheight:<dim>` (or `width:`/`height:`) | the text-block size directly |
 | `centering:on` | centre the text block (`hcentering`/`vcentering` for one axis) |
 | `headsep:` `footskip:<dim>` | the running-head and running-foot gaps |

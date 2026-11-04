@@ -979,6 +979,14 @@ abstract class Typesetter:
   /** The paper sizes the engine knows, as `(width, height)` in point space: see [[Typesetter.paperSize]]. */
   def paperSize(name: String): Option[(Double, Double)] = Typesetter.paperSize(name)
 
+  /** Change the sheet to `w` by `h` keeping all four margins, so the text block grows or shrinks with the paper —
+    * what `\geometry paper:<name>` does when no margin or text size is given. */
+  def resizePaper(w: Double, h: Double): Unit =
+    set("hsize", getNumber("hsize") + w - getNumber("paperwidth"))
+    set("vsize", getNumber("vsize") + h - getNumber("paperheight"))
+    set("paperwidth", w)
+    set("paperheight", h)
+
   infix def get(name: String): Option[Value] = scopes.top.get(name)
 
   infix def getVar(name: String): Value =

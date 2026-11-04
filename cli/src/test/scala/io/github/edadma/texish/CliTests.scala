@@ -118,6 +118,20 @@ class CliTests extends AnyFreeSpec with Matchers:
       dir.delete()
   }
 
+  "--paper keeps the 1in margins, so the text block fits the sheet a later \\geometry margin is measured on" in {
+    val dir  = Files.createTempDirectory("texish-cli").toFile
+    val base = new File(dir, "fit").getAbsolutePath
+
+    try
+      // With a letter-width text block left on a 6in sheet the right margin would be negative, and keeping it
+      // would run the text off the sheet, so this \geometry call is an error unless --paper resized the block.
+      renderPng("\\geometry left:1in\nhello\n\n", base, "6x9", "72")
+      new File(dir, "fit.png").exists shouldBe true
+    finally
+      dir.listFiles.foreach(_.delete())
+      dir.delete()
+  }
+
   "a single-page PNG keeps the base name with a .png extension" in {
     val dir  = Files.createTempDirectory("texish-cli").toFile
     val base = new File(dir, "solo").getAbsolutePath

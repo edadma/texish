@@ -89,14 +89,43 @@ private[parser] def points(v: Value): Option[Double] = v match
   case Value.Num(n)   => Some(n.toDouble)
   case _              => None
 
-/** Resolve one axis of `\geometry`: given the sheet extent `P` and whichever of an equal margin, the two edge
-  * margins, and the text size were supplied, return the `(offset, textSize)` pair for that axis. The priority
-  * mirrors LaTeX's geometry package: an equal margin wins; then a fixed pair of edge margins makes the text the
-  * remainder; then a text size is positioned by whichever single edge margin is fixed, or centred if neither is;
-  * then a lone edge margin shifts the current text block; then a bare `centering` re-centres it; otherwise the
-  * axis is left unchanged. `P − offset − textSize` is the far margin, so the frame always closes. */
+/** The `\geometry` options that take a length. */
+private[parser] val geometryLengths: Seq[String] = Seq(
+  "paperwidth", "paperheight", "margin", "hmargin", "vmargin", "left", "right", "inner", "outer", "top", "bottom",
+  "textwidth", "width", "textheight", "height", "headsep", "footskip",
+)
+
+/** Every option `\geometry` accepts, in the order its unknown-option message lists them. */
+private[parser] val geometryOptions: Seq[String] =
+  Seq("paper") ++ geometryLengths ++ Seq("landscape", "portrait", "centering", "hcentering", "vcentering", "twoside")
+
+/** The option names of one `\geometry` axis, for the messages that name a conflict on it. */
+private[parser] final case class GeometryAxisNames(axis: String, low: String, high: String, text: String, paper: String)
+
+private[parser] val horizontalAxis = GeometryAxisNames("horizontal", "left", "right", "textwidth", "paperwidth")
+private[parser] val verticalAxis   = GeometryAxisNames("vertical", "top", "bottom", "textheight", "paperheight")
+
+private def pt(d: Double): String =
+  val r = math.round(d * 100) / 100.0
+  if r == r.floor then s"${r.toLong}pt" else s"${r}pt"
+
+/** Resolve one axis of `\geometry` into its `(offset, textSize)` pair. The axis is three lengths that sum to the
+  * sheet extent `P` — the near margin, the text size, the far margin — and the call solves for whichever were not
+  * given. An equal margin supplies whichever edge margin was not named. Then:
+  *
+  *   - both edge margins: the text is the remainder;
+  *   - one edge margin and the text size: the other margin is the remainder;
+  *   - the text size alone: centred, as in LaTeX;
+  *   - one edge margin alone: the other margin keeps its current value and the text is the remainder;
+  *   - nothing: both margins keep their current values and the text is the remainder (re-centred under
+  *     `centering`), so a new sheet keeps the margins the frame had and the text block follows the paper.
+  *
+  * The current margins are measured on the sheet as it was before the call (`oldP`). All three given and not
+  * summing to `P`, or a solution with a negative margin or no room for text, is `Left` naming the conflict. */
 private[parser] def resolveGeometryAxis(
+    names: GeometryAxisNames,
     P: Double,
+    oldP: Double,
     marginBoth: Option[Double],
     low: Option[Double],
     high: Option[Double],
@@ -104,18 +133,47 @@ private[parser] def resolveGeometryAxis(
     center: Boolean,
     curOffset: Double,
     curSize: Double,
-): (Double, Double) =
-  marginBoth match
-    case Some(m) => (m, P - 2 * m)
-    case None =>
-      (low, high, text) match
-        case (Some(l), Some(h), _)     => (l, P - l - h)        // both edges fixed → text is what's left
-        case (Some(l), None, Some(tw)) => (l, tw)               // near edge + width
-        case (None, Some(h), Some(tw)) => (P - h - tw, tw)      // far edge + width
-        case (None, None, Some(tw))    => ((P - tw) / 2, tw)    // width alone → centred (as in LaTeX)
-        case (Some(l), None, None)     => (l, curSize)          // near edge alone → shift, keep width
-        case (None, Some(h), None)     => (P - h - curSize, curSize) // far edge alone → keep width
-        case (None, None, None)        => if center then ((P - curSize) / 2, curSize) else (curOffset, curSize)
+): Either[String, (Double, Double)] =
+  val near = low.orElse(marginBoth)
+  val far  = high.orElse(marginBoth)
+
+  // An axis no option touches, on an unchanged sheet, is left exactly as it was — whatever was \set into it.
+  if near.isEmpty && far.isEmpty && text.isEmpty && !center && P == oldP then return Right((curOffset, curSize))
+
+  val near0 = curOffset
+  val far0  = oldP - curOffset - curSize
+
+  val solved: Either[String, (Double, Double)] = (near, far, text) match
+    case (Some(l), Some(h), Some(tw)) =>
+      if math.abs(l + tw + h - P) > 0.01 then
+        Left(
+          s"${names.low} ${pt(l)} + ${names.text} ${pt(tw)} + ${names.high} ${pt(h)} = ${pt(l + tw + h)}, " +
+            s"but ${names.paper} is ${pt(P)}; give at most two of the three",
+        )
+      else Right((l, tw))
+    case (Some(l), Some(h), None)  => Right((l, P - l - h))
+    case (Some(l), None, Some(tw)) => Right((l, tw))
+    case (None, Some(h), Some(tw)) => Right((P - h - tw, tw))
+    case (None, None, Some(tw))    => Right(((P - tw) / 2, tw))
+    case (Some(l), None, None)     => Right((l, P - l - far0))
+    case (None, Some(h), None)     => Right((near0, P - near0 - h))
+    case (None, None, None) =>
+      val tw = P - near0 - far0
+      Right(if center then ((P - tw) / 2, tw) else (near0, tw))
+
+  solved.flatMap { (off, size) =>
+    val farMargin = P - off - size
+    if size <= 0 then
+      Left(
+        s"the ${names.axis} margins leave no room for text: ${names.low} ${pt(off)} and ${names.high} " +
+          s"${pt(farMargin + size)} on a ${names.paper} of ${pt(P)}",
+      )
+    else if off < -1e-6 then
+      Left(s"${names.text} ${pt(size)} with ${names.high} ${pt(farMargin)} does not fit a ${names.paper} of ${pt(P)}")
+    else if farMargin < -1e-6 then
+      Left(s"${names.low} ${pt(off)} with ${names.text} ${pt(size)} does not fit a ${names.paper} of ${pt(P)}")
+    else Right((off, size))
+  }
 
 // Text script geometry (\textsub / \textsup): the body is set at scriptScale of the current font size and
 // its box shifted by a fraction of that size below (sub) or above (sup) the baseline.

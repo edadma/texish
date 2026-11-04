@@ -19,6 +19,7 @@ texish [options] [input-file]
 `--paper` takes every size `\geometry paper:` does: the named sheets (`letter`, `legal`, `a3`–`a6`,
 and the book trims `us-trade`, `digest`, `royal`, `crown-quarto`, `executive`) or any
 `<width>x<height>` in inches, with an optional `mm`, `cm` or `pt` suffix (`6x9`, `148x210mm`).
+Like `\geometry paper:` alone, it keeps the 1in margins and sizes the text block to the sheet.
 
 The resolution is either a named size — `sd` (96 dpi), `hd` (150 dpi) or `fhd` (300 dpi) —
 or a positive DPI number. Because the engine measures in points (72 per inch), **`-r 72`

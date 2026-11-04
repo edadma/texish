@@ -44,8 +44,8 @@ taller one).
 \item[margin] one length for all four margins. \mono{hmargin} sets left and right
 together, \mono{vmargin} top and bottom.
 \item[left, right, top, bottom] the four margins individually. Give two opposite margins
-and the text size between them is the remainder; give one and the text keeps its width and
-simply shifts.
+and the text size between them is the remainder; give one and the opposite margin keeps its
+value while the text takes up the rest.
 \item[textwidth, textheight] (also \mono{width}, \mono{height}) the text block size
 directly, rather than via the margins.
 \item[centering] centre the text block on the sheet --- equal margins on each axis.
@@ -67,7 +67,8 @@ Options combine left to right. A common book setup is a named sheet with a singl
 \noindent\mono{\\geometry paper:a5 margin:0.75in}
 \end{quote}
 
-\noindent and a slide-style page is a wide sheet turned on its side with a centred body,
+\noindent while a sheet named on its own keeps the margins the frame already had and lets
+the text block follow the paper. A slide-style page is a wide sheet turned on its side with a centred body,
 
 \begin{quote}
 \noindent\mono{\\geometry paper:a4 landscape:on textwidth:9in centering:on}

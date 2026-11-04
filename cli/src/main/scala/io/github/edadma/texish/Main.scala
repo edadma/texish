@@ -140,8 +140,7 @@ private[texish] def renderPdf(source: String, output: String, paper: String, bas
         // naming a family it would have supplied is told so rather than being left to guess.
         t.loadBundledCatalogue()
 
-        t.set("paperwidth", w)
-        t.set("paperheight", h)
+        t.resizePaper(w, h)
         t
       }(typeset(_, source, baseDir))
     catch
@@ -168,8 +167,7 @@ private[texish] def renderPng(source: String, base: String, paper: String, resol
 
     t.loadBundledCatalogue() // as in renderPdf: the tool offers every family the installation has
 
-    t.set("paperwidth", w)
-    t.set("paperheight", h)
+    t.resizePaper(w, h)
     t
   }(typeset(_, source, baseDir))
 
