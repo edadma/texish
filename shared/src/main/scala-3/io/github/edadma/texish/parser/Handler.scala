@@ -51,6 +51,11 @@ trait Handler:
   /** Called when a space should be output */
   def space(): Unit
 
+  /** Called for a tie — the active `~` — an interword space where a line may not break. A handler that only
+    * collects text writes it as U+00A0 NO-BREAK SPACE, the character a tie stands for.
+    */
+  def tie(): Unit = text(Handler.Tie)
+
   /** Called when a newline is encountered */
   def newline(): Unit
 
@@ -117,6 +122,12 @@ trait Handler:
   def warning(msg: String, pos: CharReader): Unit =
     if pos == null then System.err.println(s"Warning: $msg")
     else System.err.println(s"Warning: ${pos.longErrorText(msg)}")
+
+object Handler:
+  /** U+00A0 NO-BREAK SPACE: how a tie is written as text, and the character that, typed in a source, is read as
+    * a tie.
+    */
+  val Tie: String = " "
 
 /** A simple handler that collects output as a string. Useful for testing. */
 class StringHandler extends Handler:

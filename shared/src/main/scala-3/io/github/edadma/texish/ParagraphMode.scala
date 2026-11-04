@@ -214,6 +214,12 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       case g: Glue => !g.nobreak
       case _       => false
 
+  // Glue the line may not break at: a tie, or a French space before high punctuation.
+  private def isTie(b: Box): Boolean =
+    b match
+      case g: Glue => g.nobreak
+      case _       => false
+
   private def buildLinesGreedy(hsize: Double, base: Int, doBidi: Boolean): Unit =
     var first   = true
     var lineIdx = 0
@@ -299,14 +305,28 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
             // whole line and the only "space" before it is that leading margin — backing up past it would
             // empty the line and re-queue the same boxes. In that case keep the content here (an overfull line
             // that makes progress) rather than backing up.
-            if hbox.size == sizeBefore && !boxes.head.isSpace then
+            //
+            // A tie that does not fit is treated the same way: ending the line in front of it would break at the
+            // tie, so the run it binds is carried over too.
+            if hbox.size == sizeBefore && (!boxes.head.isSpace || isTie(boxes.head)) then
               val carry = ArrayBuffer[Box]()
               while hbox.nonEmpty && !isBreakSpace(hbox.last) do carry.prepend(hbox.removeLast())
               if hbox.nonEmpty && isBreakSpace(hbox.last) && carry.nonEmpty && hbox.list.dropRight(1).exists(!_.isSpace)
               then
                 hbox.removeLast()
                 boxes.insertAll(0, carry.toSeq)
-              else carry.foreach(hbox.add)
+              else
+                carry.foreach(hbox.add)
+                // Nothing to back up to. Where the line now ends against a tie — the box that did not fit is one,
+                // or is tied to what precedes it — ending it here would break at the tie, so instead the line
+                // overflows up to the next legal break, as TeX's would. (With an interword space just before
+                // it, nothing was carried and the line ends at that space; the tie then opens the next line and is
+                // discarded there, again as in TeX.)
+                if carry.nonEmpty && (isTie(boxes.head) || isTie(hbox.last)) then
+                  while boxes.nonEmpty && !isBreakSpace(boxes.head) do
+                    boxes.remove(0) match
+                      case m: MigratingBox => migrating += m
+                      case b               => hbox add b
 
       line()
 

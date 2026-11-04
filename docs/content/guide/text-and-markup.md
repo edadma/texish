@@ -15,7 +15,13 @@ so they fire in ordinary running text:
 | `--` | en&#8211;dash |
 | `---` | em&#8212;dash |
 | `...` | an ellipsis (`\dots` also works) |
-| `~` | a non-breaking space (a tie, as in `Figure~1`) |
+| `~` | a tie: an ordinary word space where the line may not break, as in `Figure~1` |
+
+A tie is the current font's interword space, so on a justified line it stretches and shrinks
+with every other space; it is never widened to a sentence space, so `Dr.~Smith` sets a plain
+space after the full stop. Where the only way to fit a line would be to break at a tie, the
+line breaks elsewhere or runs long. A no-break space character (U+00A0) typed in the source
+is read as a tie too.
 
 ## Commands and whitespace
 
