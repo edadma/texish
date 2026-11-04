@@ -48,3 +48,17 @@ class HyphenatedCompoundTests extends AnyFreeSpec with Matchers:
     segs.length should be > 1
     segs.mkString shouldBe "hyphenation"
   }
+
+  "a line broken at a hyphenation point ends with the hyphen set in the same run as the letters before it" in {
+    // Set in one run, the hyphen kerns against the last letter (a separate hyphen box could not), and the piece's
+    // kern to the letter now on the next line is dropped. "hyphenation" (hy-phen-ation) at a 42-unit measure
+    // breaks exactly after "hyphen-", seven six-unit characters.
+    val t = new HeadlessTypesetter
+    Hyphenation.enableEmbedded("en-us") shouldBe true
+    t.language = Some("en-us")
+    val Some(lines) = KnuthPlass.breakParagraph(Seq(t.charBox("hyphenation")), 42, t): @unchecked
+    lines.length should be > 1
+    val firstTexts = lines.head.collect { case c: CharBox => c.text }
+    firstTexts shouldBe List("hy", "phen-") // the last piece and its hyphen are one run
+    lines.flatten.collect { case c: CharBox => c.text }.mkString.replace("-", "") shouldBe "hyphenation"
+  }

@@ -383,13 +383,22 @@ object KnuthPlass:
       if breakPos < items.length then
         items(breakPos) match
           case PenaltyItem(_, true, _, idx) =>
-            // Breaking at a flagged (hyphenation) penalty: end the line with a hyphen in the run's font
+            // Breaking at a flagged (hyphenation) penalty: end the line with a hyphen in the run's font, set in
+            // the same box as the piece before it so the hyphen kerns against the last letter, and the kern the
+            // piece carried to the letter after the break (now on the next line) is dropped.
             lineBoxes.lastOption match
-              case Some(cb: CharBox) => lineBoxes += cb.newCharBox("-")
+              case Some(cb: CharBox) if cb.isPlain => lineBoxes(lineBoxes.length - 1) = cb.newCharBox(cb.text + "-")
+              case Some(cb: CharBox)               => lineBoxes += cb.newCharBox("-")
               case _ => // can't add hyphen without font info
           case DiscItem(pre, post, _, _, _) =>
-            // Breaking at a discretionary: `pre` ends this line, `post` opens the next
-            lineBoxes ++= pre
+            // Breaking at a discretionary: `pre` ends this line, `post` opens the next. A pre-break text in the
+            // same font and colour as the text before it joins that box, so the hyphen of a `\-` kerns against
+            // the last letter as an automatic hyphenation's does.
+            (lineBoxes.lastOption, pre) match
+              case (Some(l: CharBox), Seq(p: CharBox))
+                  if l.isPlain && p.isPlain && l.font == p.font && l.color == p.color =>
+                lineBoxes(lineBoxes.length - 1) = l.newCharBox(l.text + p.text)
+              case _ => lineBoxes ++= pre
             pendingPost = post
           case GlueItem(_, _) =>
             // Breaking at glue - remove trailing glue from line
@@ -447,10 +456,20 @@ object KnuthPlass:
                   val breakPos = before.length - 1  // Position in original word (without hyphen)
                   // Add the segment from pos to breakPos
                   val segmentText = cb.text.substring(pos, breakPos)
-                  if segmentText.nonEmpty then
-                    items += BoxItem(cb.newCharBox(segmentText), idx)
+                  // The piece carries the kern to the character after the break point, so the unbroken word
+                  // sets exactly as it would whole. Breaking here re-sets the piece with its hyphen (see the
+                  // flagged penalty above), which trades that kern for the one before the hyphen: the penalty's
+                  // width is the difference.
+                  val hyphenWidth =
+                    if segmentText.isEmpty then cb.newCharBox("-").width
+                    else if cb.isPlain then
+                      val piece = cb.newCharBoxBefore(segmentText, cb.text.substring(breakPos))
+                      items += BoxItem(piece, idx)
+                      cb.newCharBox(segmentText + "-").width - piece.width
+                    else
+                      items += BoxItem(cb.newCharBox(segmentText), idx)
+                      cb.newCharBox("-").width
                   // Add penalty (hyphen added if we break here)
-                  val hyphenWidth = cb.newCharBox("-").width
                   items += PenaltyItem(hyphenpenalty, true, hyphenWidth, idx)
                   pos = breakPos
                 // Add remaining text after last hyphen point

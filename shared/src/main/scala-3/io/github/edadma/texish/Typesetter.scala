@@ -3,7 +3,7 @@ package io.github.edadma.texish
 //import pprint.pprintln
 
 import io.github.edadma.path.Path
-import io.github.edadma.texish.opentype.{ByteCursor, Gpos, Gsub, IndicShaper, MathTable}
+import io.github.edadma.texish.opentype.{ByteCursor, Gpos, Gsub, IndicShaper, MathTable, PairKerning}
 import io.github.edadma.texish.parser.{PlatformEnv, Value}
 
 import scala.collection.mutable
@@ -313,6 +313,21 @@ abstract class Typesetter:
           case Some(b) if b.length >= 20 => ((b(18) & 0xff) << 8) | (b(19) & 0xff)
           case _                         => 1000
         Gpos.from(sfntTable(font, "GPOS"), sfntTable(font, "GDEF"), upem)
+      },
+    )
+
+  // Parsed pair kerning, one per render font. Read once and cached, since every word of a paragraph asks.
+  private val pairKerningCache = mutable.HashMap.empty[Any, Option[PairKerning]]
+
+  /** The pair kerning of `font` — its GPOS `kern` feature, or its legacy `kern` table — or None when the font
+    * kerns no pair. Text runs set in one font kern each adjacent pair of glyphs by it (see [[CharBox]]). */
+  def pairKerning(font: RenderFont): Option[PairKerning] =
+    pairKerningCache.getOrElseUpdate(
+      font, {
+        val upem = sfntTable(font, "head") match
+          case Some(b) if b.length >= 20 => ((b(18) & 0xff) << 8) | (b(19) & 0xff)
+          case _                         => 1000
+        PairKerning.from(sfntTable(font, "GPOS"), sfntTable(font, "kern"), upem)
       },
     )
 

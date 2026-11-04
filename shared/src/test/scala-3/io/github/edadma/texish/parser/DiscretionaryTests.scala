@@ -35,8 +35,10 @@ class DiscretionaryTests extends AnyFreeSpec with Matchers:
     val Some(lines) = KnuthPlass.breakParagraph(boxes, 24, t): @unchecked
 
     lines.length shouldBe 2
-    lineTexts(lines(0)) shouldBe List("aaa", "-") // pre (the hyphen) ends the first line
-    lineTexts(lines(1)) shouldBe List("bbbb")     // and no hyphen leaks onto the next line
+    // pre (the hyphen) ends the first line, set in the same run as the letters before it so it kerns against
+    // them as an automatic hyphenation's hyphen does
+    lineTexts(lines(0)) shouldBe List("aaa-")
+    lineTexts(lines(1)) shouldBe List("bbbb") // and no hyphen leaks onto the next line
   }
 
   "an unbroken discretionary shows its no-break material" in {
@@ -55,7 +57,7 @@ class DiscretionaryTests extends AnyFreeSpec with Matchers:
     val Some(lines) = KnuthPlass.breakParagraph(boxes, 24, t): @unchecked
 
     lines.length shouldBe 2
-    lineTexts(lines(0)) shouldBe List("aaa", "-")
+    lineTexts(lines(0)) shouldBe List("aaa-")
     lineTexts(lines(1)) shouldBe List("Z", "bbb") // post leads the next line, before the remaining text
   }
 
