@@ -234,19 +234,24 @@ private[parser] def buildBox(proc: Processor, t: Typesetter, vertical: Boolean, 
     case None    => null
   if toVal != null && spreadVal != null then proc.handler.error("a box takes either to: or spread:, not both", pos)
   if vertical then (if top then t.vtop(toVal, spreadVal) else t.vbox(toVal, spreadVal)) else t.hbox(toVal, spreadVal)
-  // TeX ends a box by breaking the paragraph (end_graf) and only then restoring the group (unsave), so a
-  // parameter set inside the box still governs the box's LAST paragraph. The body carries its own braces,
-  // so processing it whole would pop the scope first and break that paragraph under the enclosing values
-  // instead -- silently, with no error, and only for the last paragraph, since every earlier one is broken
-  // by a \par that arrives while the scope is still live. Split the closing brace off, break the paragraph
-  // while the scope still stands, then let the brace pop it. An unbraced body has no brace to split and is
-  // unaffected. Regression: BoxParagraphScopeTests.
-  val closesGroup = body.length >= 2 && body.last.isInstanceOf[Token.EndGroup]
-  val inner       = if closesGroup then body.dropRight(1) else body
-  proc.handler.uncaptured(proc.processTokenList(inner)) // scoping happens automatically from { } tokens
-  t.paragraph() // close any paragraph the body opened in vertical mode, so exit sees the box builder itself
-  if closesGroup then proc.handler.uncaptured(proc.processTokenList(body.takeRight(1)))
+  // closing any paragraph the body opened in vertical mode also lets exit see the box builder itself
+  proc.handler.uncaptured(processBodyBreakingInScope(proc, t, body))
   t.mode.exit
+
+// Process a braced body that may hold paragraphs, and break its last paragraph while the body's own scope still
+// stands. TeX ends a box by breaking the paragraph (end_graf) and only then restoring the group (unsave), so a
+// parameter set inside the body -- \centering's \leftskip/\rightskip/\parfillskip, a \hangindent -- still governs
+// the LAST paragraph. The body carries its own braces, so processing it whole would pop the scope first and break
+// that paragraph under the enclosing values instead: silently, with no error, and only for the last paragraph,
+// since every earlier one is broken by a \par that arrives while the scope is still live. So the closing brace is
+// split off, the paragraph broken, and only then the brace processed. An unbraced body has no brace to split and
+// is unaffected. Every primitive that sets a body as paragraphs (\vbox, \parbox, \footnote, \marginalnote, the
+// float inserts, \columns, \wrapbox) goes through here. Regression: BoxParagraphScopeTests.
+private[parser] def processBodyBreakingInScope(proc: Processor, t: Typesetter, body: Vector[Token]): Unit =
+  val closesGroup = body.length >= 2 && body.last.isInstanceOf[Token.EndGroup]
+  proc.processTokenList(if closesGroup then body.dropRight(1) else body) // scoping comes from the { } tokens
+  t.paragraph()
+  if closesGroup then proc.processTokenList(body.takeRight(1))
 
 // Read the <box> that follows \lower / \raise / \setbox — the next \hbox, \vbox, or \vtop, built and returned
 // without adding it to the current list, so the caller can wrap, shift, or store it. Returns null for

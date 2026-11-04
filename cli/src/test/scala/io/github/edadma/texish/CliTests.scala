@@ -27,6 +27,27 @@ class CliTests extends AnyFreeSpec with Matchers:
     finally out.delete()
   }
 
+  "a source error leaves no PDF behind, not even a stale one from an earlier render" in {
+    val out = File.createTempFile("texish-cli-error", ".pdf")
+
+    try
+      renderPdf(source, out.getAbsolutePath, "letter")
+      out.length should be > 0L // a good render first, so there is a stale PDF to be wrongly left in place
+
+      val e = intercept[TexishException](renderPdf("Text.\n\n\\nosuchcommand\n", out.getAbsolutePath, "letter"))
+      e.getMessage should include("nosuchcommand")
+      out.exists shouldBe false
+    finally out.delete()
+  }
+
+  "a source error is reported as the document's name and the positioned message" in {
+    val e   = intercept[TexishException](renderPdf("Text.\n\n\\nosuchcommand\n", "/tmp/texish-cli-msg.pdf", "letter"))
+    val msg = sourceErrorMessage(Some("booklet.script"), e)
+    msg should startWith("booklet.script: Unknown command: \\nosuchcommand (line 3, column 1)")
+    msg should not include "\tat " // no stack frames
+    sourceErrorMessage(None, e) should startWith("<stdin>: ")
+  }
+
   "renderPng writes one PNG per page with a PNG signature" in {
     val dir  = Files.createTempDirectory("texish-cli").toFile
     val base = new File(dir, "page").getAbsolutePath
@@ -129,6 +150,26 @@ class CliTests extends AnyFreeSpec with Matchers:
     stripExtension("doc.pdf") shouldBe "doc"
     stripExtension("doc") shouldBe "doc"
     stripExtension(".hidden") shouldBe ".hidden" // leading dot is not an extension separator
+  }
+
+  "stripExtension looks only at the file name, never at a dot in a directory" in {
+    stripExtension("/home/u/.cache/out") shouldBe "/home/u/.cache/out"
+    stripExtension("/home/u/.cache/out.png") shouldBe "/home/u/.cache/out"
+    stripExtension("docs.v2/page") shouldBe "docs.v2/page"
+    stripExtension("docs.v2/page.pdf") shouldBe "docs.v2/page"
+    stripExtension("dir/.hidden") shouldBe "dir/.hidden"
+  }
+
+  "a multi-page PNG render into a directory with a dot in its name stays in that directory" in {
+    val dir = Files.createTempDirectory("texish.cli").toFile // the dot in the directory is the point
+    val two = "first\n\n\\vfill\\eject second\n\n"
+
+    try
+      renderPng(two, new File(dir, "out").getPath, "letter", "72")
+      dir.list.sorted shouldBe Array("out_1.png", "out_2.png")
+    finally
+      dir.listFiles.foreach(_.delete())
+      dir.delete()
   }
 
   "the default output base lands beside the input file, not in the current directory" in {

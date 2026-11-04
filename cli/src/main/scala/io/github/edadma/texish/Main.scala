@@ -77,8 +77,17 @@ private def fail(msg: String): Nothing =
     )
 
   OParser.parse(parser, args, Config()) match
-    case Some(config) => render(config)
-    case None         => sys.exit(1)
+    case Some(config) =>
+      // A mistake in the document is reported as a message, not a stack trace; anything else is the engine's own
+      // failure and keeps its trace, which is what a bug report needs.
+      try render(config)
+      catch case e: TexishException => fail(sourceErrorMessage(config.input, e))
+    case None => sys.exit(1)
+
+/** How a source error reads on the command line: the document, then the engine's message, which already carries
+  * the line and column and the offending source line with a caret under the column. */
+private[texish] def sourceErrorMessage(input: Option[String], e: TexishException): String =
+  s"${input.getOrElse("<stdin>")}: ${e.getMessage}"
 
 private def render(config: Config): Unit =
   val source =
@@ -120,19 +129,27 @@ private def typeset(t: Typesetter, source: String, baseDir: String = "."): Unit 
   t.end()
 
 private[texish] def renderPdf(source: String, output: String, paper: String, baseDir: String = "."): Unit =
-  val t = Passes.untilStable() { () =>
-    val t      = new CairoPDFTypesetter(output)
-    val (w, h) = paperDimensions(paper, t)
+  val t =
+    try
+      Passes.untilStable() { () =>
+        val t      = new CairoPDFTypesetter(output)
+        val (w, h) = paperDimensions(paper, t)
 
-    // The command-line tool is the full texish: whatever families the installation's font tree has, a document
-    // can name. Where there is no tree this registers nothing and costs nothing, and a document naming a family
-    // it would have supplied is told so rather than being left to guess.
-    t.loadBundledCatalogue()
+        // The command-line tool is the full texish: whatever families the installation's font tree has, a
+        // document can name. Where there is no tree this registers nothing and costs nothing, and a document
+        // naming a family it would have supplied is told so rather than being left to guess.
+        t.loadBundledCatalogue()
 
-    t.set("paperwidth", w)
-    t.set("paperheight", h)
-    t
-  }(typeset(_, source, baseDir))
+        t.set("paperwidth", w)
+        t.set("paperheight", h)
+        t
+      }(typeset(_, source, baseDir))
+    catch
+      case e: TexishException =>
+        // The PDF surface opened the output file before the error; left behind, an empty or stale PDF beside
+        // the source passes for a rendered one.
+        new java.io.File(output).delete()
+        throw e
 
   t.destroy()
   println(s"wrote $output")
@@ -198,9 +215,13 @@ private[texish] def defaultOutputBase(input: Option[String], output: Option[Stri
     }.getOrElse("out"),
   )
 
+/** `name` without its file extension. Only the last path segment is looked at: a dot in a directory name
+  * (`~/.cache/out`) is not an extension, and treating it as one wrote the pages of `-o ~/.cache/out` to `~/_1.png`.
+  * A leading dot (`.hidden`) is a name, not an extension, as before. */
 private[texish] def stripExtension(name: String): String =
-  val dot = name.lastIndexOf('.')
-  if dot > 0 then name.substring(0, dot) else name
+  val slash = name.lastIndexOf('/')
+  val dot   = name.lastIndexOf('.')
+  if dot > slash + 1 then name.substring(0, dot) else name
 
 private[texish] def ensureExtension(name: String, ext: String): String =
   if name.toLowerCase.endsWith(s".$ext") then name else s"$name.$ext"

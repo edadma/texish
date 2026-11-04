@@ -360,6 +360,10 @@ abstract class Typesetter:
   def indicShaper(font: RenderFont): Option[IndicShaper] =
     indicShaperCache.getOrElseUpdate(font, IndicShaper.from(sfntTable(font, "GSUB"), sfntTable(font, "GDEF")))
 
+  /** Load the image at `path`, returning its handle and pixel size. A backend that cannot read it — no such file,
+    * or not an image it can decode — throws [[ImageLoadException]], which `\includegraphics` reports at the
+    * command's source position. (Returning an empty image instead once sized the box by dividing by its zero
+    * width, and the NaN that produced silently erased the rest of the document.) */
   def loadImage(path: String): (ImageHandle, Int, Int)
 
   // Paint the image with its top-left at (x, y), scaled from its source pixels to fill w × h points.

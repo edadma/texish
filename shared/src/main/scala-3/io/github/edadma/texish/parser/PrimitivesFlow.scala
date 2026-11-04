@@ -379,8 +379,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         t.enter()
         t.set("hsize", width)
         t.vbox()
-        proc.processTokenList(body)
-        t.paragraph()
+        processBodyBreakingInScope(proc, t, body)
 
         val content = t.mode.exit
 
@@ -461,8 +460,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         // a footstrut holds the first line to a full footnote-baselineskip height, so its baseline sits the same
         // distance below the separator rule (and below the note before it) whatever the note's opening glyphs are
         t.add(t.strut)
-        proc.processTokenList(body)
-        t.paragraph()
+        processBodyBreakingInScope(proc, t, body)
 
         val note = t.mode.exit
 
@@ -493,8 +491,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val savedIndent = t.indentParagraph
         t.enter()
         t.vbox()
-        proc.processTokenList(body)
-        t.paragraph()
+        processBodyBreakingInScope(proc, t, body)
 
         val content = t.mode.exit
 

@@ -114,6 +114,38 @@ class CairoSeamTests extends AnyFreeSpec with Matchers:
     t.destroy() // frees the cached surface exactly once — a double free would crash here
   }
 
+  // An unreadable image used to come back as Cairo's zero-size error surface; sizing the box divided by that zero
+  // width and the NaN silently erased the rest of the document. Each failure is now an ImageLoadException.
+  "a missing image file is an ImageLoadException naming the file" in {
+    val (t, _) = page()
+    val e      = intercept[ImageLoadException](t.loadImage("/tmp/texish-no-such-image.png"))
+    e.getMessage should include("/tmp/texish-no-such-image.png")
+    e.getMessage should include("not found")
+    t.destroy()
+  }
+
+  "a file that is not a PNG is an ImageLoadException, not a zero-size image" in {
+    val (t, _) = page()
+    val bad    = "/tmp/texish-not-a-png.png"
+    java.nio.file.Files.write(java.nio.file.Paths.get(bad), "plain text".getBytes)
+    intercept[ImageLoadException](t.loadImage(bad)).getMessage should include("could not be read")
+    t.destroy()
+  }
+
+  "a file that is not a JPEG is an ImageLoadException" in {
+    val (t, _) = page()
+    val bad    = "/tmp/texish-not-a-jpeg.jpg"
+    java.nio.file.Files.write(java.nio.file.Paths.get(bad), "plain text".getBytes)
+    intercept[ImageLoadException](t.loadImage(bad)).getMessage should include("JPEG")
+    t.destroy()
+  }
+
+  "a directory named like an image is an ImageLoadException" in {
+    val (t, _) = page()
+    intercept[ImageLoadException](t.loadImage("/tmp")).getMessage should include("not found")
+    t.destroy()
+  }
+
   // A full PictureBox replayed through the real backend: a rect drawn near the bottom of the box's own y-up
   // space must land near the bottom of the page, confirming the y-up→device flip points the right way.
   "a PictureBox draws its display list with y up, origin at the bottom" in {

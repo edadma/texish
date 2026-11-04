@@ -16,6 +16,37 @@ class Graphics2DSeamTests extends AnyFreeSpec with Matchers:
     t.init(100, 100)
     (t, t.createPageTarget.asInstanceOf[BufferedImage])
 
+  // An image the backend cannot read is an ImageLoadException naming the file, which \includegraphics reports at
+  // its source position, rather than a null image or an IOException escaping as an internal error.
+  "a missing image file is an ImageLoadException naming the file" in {
+    val (t, _) = page()
+    val e      = intercept[ImageLoadException](t.loadImage("/tmp/texish-no-such-image.png"))
+    e.getMessage should include("/tmp/texish-no-such-image.png")
+    e.getMessage should include("not found")
+  }
+
+  "a file that is not an image is an ImageLoadException" in {
+    val (t, _) = page()
+    val bad    = java.nio.file.Files.createTempFile("texish-not-an-image", ".png")
+    java.nio.file.Files.write(bad, "plain text".getBytes)
+    intercept[ImageLoadException](t.loadImage(bad.toString)).getMessage should include(bad.toString)
+  }
+
+  "a directory named like an image is an ImageLoadException" in {
+    val (t, _) = page()
+    intercept[ImageLoadException](t.loadImage(System.getProperty("java.io.tmpdir"))).getMessage should include(
+      "not found",
+    )
+  }
+
+  "a readable image still loads at its pixel size" in {
+    val (t, _) = page()
+    val good   = java.nio.file.Files.createTempFile("texish-image", ".png")
+    javax.imageio.ImageIO.write(new BufferedImage(8, 5, BufferedImage.TYPE_INT_ARGB), "png", good.toFile)
+    val (_, w, h) = t.loadImage(good.toString)
+    (w, h) shouldBe (8, 5)
+  }
+
   private def red(rgb: Int)   = (rgb >> 16) & 0xff
   private def green(rgb: Int) = (rgb >> 8) & 0xff
   private def blue(rgb: Int)  = rgb & 0xff

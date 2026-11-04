@@ -174,10 +174,19 @@ abstract class CairoTypesetter extends Typesetter:
   def loadImage(path: String): (ImageHandle, Int, Int) =
     imageCache.getOrElseUpdate(
       path, {
+        if !new File(path).isFile then throw new ImageLoadException(s"image file '$path' not found")
         val loaded =
-          if path.toLowerCase.endsWith(".jpg") || path.toLowerCase.endsWith(".jpeg") then loadJpeg(path)
+          if path.toLowerCase.endsWith(".jpg") || path.toLowerCase.endsWith(".jpeg") then
+            try loadJpeg(path)
+            catch
+              case scala.util.control.NonFatal(e) =>
+                throw new ImageLoadException(s"'$path' could not be read as a JPEG image: ${e.getMessage}")
           else imageSurfaceCreateFromPNG(path)
         ownedImages += loaded
+        // Cairo answers an unreadable PNG with an inert error surface rather than failing, and that surface
+        // reports a zero size
+        if loaded.getWidth <= 0 || loaded.getHeight <= 0 then
+          throw new ImageLoadException(s"'$path' could not be read as a PNG or JPEG image")
         (loaded, loaded.getWidth, loaded.getHeight)
       },
     )

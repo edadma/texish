@@ -178,7 +178,13 @@ class Graphics2DTypesetter(dpi: Double = 72) extends Typesetter:
     Sfnt(bytes).table(tag).map(r => bytes.slice(r.offset, r.offset + r.length))
 
   def loadImage(path: String): (ImageHandle, Int, Int) =
-    val image = ImageIO.read(new File(path))
+    val file = new File(path)
+    if !file.isFile then throw new ImageLoadException(s"image file '$path' not found")
+    // ImageIO answers a file in a format it has no reader for with null, and a damaged one with an IOException
+    val image =
+      try ImageIO.read(file)
+      catch case e: java.io.IOException => throw new ImageLoadException(s"'$path' could not be read: ${e.getMessage}")
+    if image == null then throw new ImageLoadException(s"'$path' is not an image format this backend can read")
 
     // image pixels are treated as big points (1px = 1pt), matching the PDF backend
     (image, image.getWidth, image.getHeight)

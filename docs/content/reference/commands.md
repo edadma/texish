@@ -560,7 +560,7 @@ the back, `duplexshift:<len>` pulls every front side that far left to bring the 
 
 | Command | Effect |
 |---------|--------|
-| `\includegraphics[width=,height=,scale=]{path}` | place a PNG or JPEG |
+| `\includegraphics[width=,height=,scale=]{path}` | place a PNG or JPEG; a missing or unreadable file is an error naming it |
 | `\image{path}` | place an image at its natural size |
 | `\defbitmap{name}{w}{h}{depth}{base64}` | define an inline bitmap from embedded data (so a package can carry a glyph) |
 | `\usebitmap[width:… height:…]{name}` | place a bitmap defined by `\defbitmap` |

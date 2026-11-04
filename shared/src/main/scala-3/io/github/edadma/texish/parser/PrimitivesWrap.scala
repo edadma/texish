@@ -81,8 +81,7 @@ private[parser] def registerWrapPrimitives(proc: Processor, handler: TypesetterH
         t.enter()
         t.vbox()
         if width > 0 then t.set("hsize", width)
-        proc.processTokenList(body)
-        t.paragraph()
+        processBodyBreakingInScope(proc, t, body)
 
         val content = t.mode.exit
 

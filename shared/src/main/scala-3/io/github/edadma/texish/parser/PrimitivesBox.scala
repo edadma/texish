@@ -174,8 +174,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val saved = t.getNumber("hsize")
         t.set("hsize", w)
         openFixedVbox(t, align, height, inner)
-        proc.processTokenList(body)
-        t.paragraph()
+        processBodyBreakingInScope(proc, t, body)
         closeFixedVbox(t, height, inner)
         val box = t.mode.exit
         t.set("hsize", saved)
@@ -321,8 +320,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         // typeset the body once into a vbox at the column width, then restore the page measure
         t.set("hsize", colWidth)
         t.vbox()
-        proc.processTokenList(body)
-        t.paragraph()
+        processBodyBreakingInScope(proc, t, body)
         val full = t.mode.exit
         t.set("hsize", hsize)
 

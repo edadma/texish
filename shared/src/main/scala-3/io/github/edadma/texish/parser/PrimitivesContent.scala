@@ -167,7 +167,9 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
       def execute(proc: Processor, pos: CharReader): Unit =
         val arg = evalArg(proc, pos)
         arg match
-          case Value.Text(path) => t.image(resolveImagePath(proc, path))
+          case Value.Text(path) =>
+            try t.image(resolveImagePath(proc, path))
+            catch case e: ImageLoadException => handler.error(s"\\image: ${e.getMessage}", pos)
           case _                => handler.error("\\image expects a path", pos)
     },
   )
@@ -182,7 +184,9 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
       def execute(proc: Processor, pos: CharReader): Unit =
         val (width, height, scale) = parseGraphicsOptions(proc, t, proc.readOptionalArg(pos), pos)
         evalArg(proc, pos) match
-          case Value.Text(path) => t.image(resolveImagePath(proc, path), width, height, scale)
+          case Value.Text(path) =>
+            try t.image(resolveImagePath(proc, path), width, height, scale)
+            catch case e: ImageLoadException => handler.error(s"\\includegraphics: ${e.getMessage}", pos)
           case _                => handler.error("\\includegraphics expects a path", pos)
     },
   )

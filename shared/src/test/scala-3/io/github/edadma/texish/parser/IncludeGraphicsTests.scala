@@ -1,6 +1,15 @@
 package io.github.edadma.texish.parser
 
-import io.github.edadma.texish.{Box, DocumentMode, HBox, HeadlessTypesetter, ImageBox, TexishException, VBox}
+import io.github.edadma.texish.{
+  Box,
+  DocumentMode,
+  HBox,
+  HeadlessTypesetter,
+  ImageBox,
+  ImageLoadException,
+  TexishException,
+  VBox,
+}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -103,4 +112,47 @@ class IncludeGraphicsTests extends AnyFreeSpec with Matchers:
   "a malformed length is an error" in {
     val (_, _, proc) = fixture()
     intercept[TexishException](proc.process("\\includegraphics[width=wide]{frog.png}"))
+  }
+
+  // ---- an image the backend cannot load ----
+  //
+  // A missing or unreadable file used to come back from Cairo as a zero-size image; sizing the box divided by
+  // that zero width, and the NaN erased everything after it on the page and the rest of the document, with exit
+  // status 0. The backend now throws ImageLoadException and the command reports it at its own position.
+
+  private def failingProcessor(): Processor =
+    val t = new HeadlessTypesetter:
+      override def loadImage(path: String) =
+        if path.endsWith("missing.png") then throw new ImageLoadException(s"image file '$path' not found")
+        else super.loadImage(path)
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    t.document = new DocumentMode(t)
+    proc
+
+  "\\includegraphics of an image the backend cannot load is a positioned error naming the file" in {
+    val e = intercept[TexishException](failingProcessor().process("Before.\n\n\\includegraphics[width=50pt]{missing.png}"))
+    e.getMessage should include("\\includegraphics: image file")
+    e.getMessage should include("missing.png' not found")
+    e.getMessage should include("line 3")
+  }
+
+  "\\image of an image the backend cannot load is a positioned error too" in {
+    val e = intercept[TexishException](failingProcessor().process("\\image{missing.png}"))
+    e.getMessage should include("\\image: image file")
+    e.getMessage should include("line 1")
+  }
+
+  "an unloadable image inside a picture is reported, not silently dropped" in {
+    val e = intercept[TexishException](
+      failingProcessor().process("\\picture width:60 height:40 {\n  \\at anchor:center {30 20}{\\includegraphics{missing.png}}\n}"),
+    )
+    e.getMessage should include("missing.png' not found")
+    e.getMessage should include("line 2")
+  }
+
+  "an image the backend can load is unaffected by the check" in {
+    val proc = failingProcessor()
+    noException should be thrownBy proc.process("\\includegraphics[width=50pt]{frog.png}")
   }
