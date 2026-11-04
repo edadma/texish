@@ -133,6 +133,95 @@ class LeaveVmodeTests extends AnyFreeSpec with Matchers:
     texts(lines.head) shouldBe List("before", "mid", "after")
   }
 
+  // The LR boxes are horizontal material, as LaTeX's are (each begins with \leavevmode): in vertical mode they
+  // open a paragraph instead of standing on the vertical list as a line of their own.
+  private val lrBoxes = Seq(
+    "\\mbox{B}",
+    "\\makebox{B}",
+    "\\makebox[40pt][c]{B}",
+    "\\fbox{B}",
+    "\\framebox{B}",
+    "\\colorbox{yellow}{B}",
+    "\\fcolorbox{red}{yellow}{B}",
+    "\\rotatebox{10}{B}",
+    "\\scalebox{2}{B}",
+    "\\reflectbox{B}",
+    "\\resizebox{20pt}{!}{B}",
+    "\\raisebox{2pt}{B}",
+    "\\underline{B}",
+  )
+
+  "an LR box that leads a paragraph opens it, on one line with the words after it" in {
+    for src <- lrBoxes do
+      withClue(src) {
+        val (t, proc) = fixture()
+
+        proc.process(s"$src word after")
+        t.paragraph()
+
+        // one paragraph line, holding the box (the line's first item after any indent) and the words, and
+        // nothing but lines and glue on the vertical list — the box did not land there on its own
+        val items = verticalList(t)
+        val lines = items.collect { case h: HBox => h }
+        lines.length shouldBe 1
+        items.filterNot(_.isInstanceOf[HBox]).filter(_.width > 0) shouldBe empty
+        texts(lines.head) should contain allOf ("word", "after")
+        lines.head.boxes.count(b => !b.isInstanceOf[CharBox] && b.width > 0 && !b.isInstanceOf[HSpaceBox]) should be >= 1
+      }
+  }
+
+  "the paragraph an LR box opens honours the indent state" in {
+    for src <- lrBoxes; indent <- Seq(true, false) do
+      withClue(s"$src indent=$indent") {
+        val (t, proc) = fixture()
+        t.indentParagraph = indent
+
+        proc.process(s"$src word")
+        t.paragraph()
+
+        hasIndentBox(verticalList(t).collect { case h: HBox => h }.head) shouldBe indent
+      }
+  }
+
+  "an LR box inside a paragraph stays in it" in {
+    for src <- lrBoxes do
+      withClue(src) {
+        val (t, proc) = fixture()
+
+        proc.process(s"before $src after")
+        t.paragraph()
+
+        val lines = verticalList(t).collect { case h: HBox => h }
+        lines.length shouldBe 1
+        texts(lines.head) should contain allOf ("before", "after")
+      }
+  }
+
+  "an LR box inside an \\hbox opens no paragraph" in {
+    for src <- lrBoxes do
+      withClue(src) {
+        val (t, proc) = fixture()
+        t.indentParagraph = true
+
+        proc.process(s"\\hbox{$src}")
+
+        val lines = verticalList(t).collect { case h: HBox => h }
+        lines.length shouldBe 1
+        hasIndentBox(lines.head) shouldBe false
+      }
+  }
+
+  "a bare \\hbox is still a vertical-list item, so a stack of them stays a stack" in {
+    val (t, proc) = fixture()
+    t.indentParagraph = true
+
+    proc.process("\\hbox{one}\\hbox{two}")
+
+    val lines = verticalList(t).collect { case h: HBox => h }
+    lines.map(texts) shouldBe List(List("one"), List("two"))
+    lines.foreach(b => hasIndentBox(b) shouldBe false)
+  }
+
   "the paragraph a superscript opens is flush when the indent state is off" in {
     val (t, proc) = fixture()
     t.indentParagraph = false

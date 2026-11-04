@@ -230,7 +230,8 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
             if inner ne null then parent.addNode(MathAtom(MathClass.Ord, parent.makeBar(inner, over = false)))
           case _ =>
             val body = proc.readArgument(pos)
-            // Create an hbox to capture the content
+            // horizontal material: in vertical mode it opens a paragraph (see captureHBox)
+            t.leaveVmode
             handler.flushPendingSpace()
             t.hbox(null)
             proc.processTokenList(body) // scoping happens automatically from { } tokens

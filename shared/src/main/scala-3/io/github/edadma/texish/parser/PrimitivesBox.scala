@@ -128,6 +128,8 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val alignSpec = proc.readOptionalArg(pos).map(tokensToSource).map(_.trim).filter(_.nonEmpty)
         val body      = proc.readArgument(pos)
 
+        // horizontal material, like \mbox: in vertical mode it opens a paragraph (see captureHBox)
+        t.leaveVmode
         handler.flushPendingSpace()
 
         widthSpec match

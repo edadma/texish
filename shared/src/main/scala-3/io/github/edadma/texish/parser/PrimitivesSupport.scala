@@ -265,11 +265,16 @@ private[parser] def readBoxArg(proc: Processor, handler: TypesetterHandler, t: T
       case _ => null
 
 // Typeset a braced `{…}` argument as a single LR-mode hbox and return it (null when empty) — the way the
-// wrapping boxes (\fbox, \colorbox, \rotatebox, \scalebox, \resizebox, \raisebox, …) capture their content,
+// wrapping boxes (\mbox, \fbox, \colorbox, \rotatebox, \scalebox, \resizebox, \raisebox, …) capture their content,
 // matching \underline. The body is read first, then the pending interword space is flushed before the hbox is
 // pushed, so a source newline before the command keeps its space.
+//
+// Every one of these is horizontal material, as in LaTeX, where each begins with \leavevmode: met in vertical mode
+// it opens a paragraph, honouring the indent state, rather than standing on the vertical list as a line of its own.
+// A box meant as a vertical-list item is a bare \hbox, which stays one.
 private[parser] def captureHBox(proc: Processor, t: Typesetter, handler: TypesetterHandler, pos: CharReader): Box | Null =
   val body = proc.readArgument(pos)
+  t.leaveVmode
   handler.flushPendingSpace()
   t.hbox(null)
   proc.handler.uncaptured(proc.processTokenList(body))

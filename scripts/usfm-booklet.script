@@ -35,15 +35,15 @@
   \vfil
   \centerline{\fbox{\vbox to:318 {
     \vfil
-    \makebox[197pt][c]{\color{#333333}\font lmroman 13 regular \smallcaps{The Gospel According to}}
+    \hbox to:197pt {\hfil\color{#333333}\font lmroman 13 regular \smallcaps{The Gospel According to}\hfil}
     \vskip 16pt
-    \makebox[197pt][c]{\font lmroman 64 regular John}
+    \hbox to:197pt {\hfil\font lmroman 64 regular John\hfil}
     \vskip 12pt
-    \makebox[197pt][c]{\hrule width:70 ascent:1.4}
+    \hbox to:197pt {\hfil\hrule width:70 ascent:1.4\hfil}
     \vfil
-    \makebox[197pt][c]{\color{#333333}\parbox{176pt}{\centering\font lmroman 10 italic but these are written that you may believe that Jesus is the Christ, the Son of God, and that by believing you may have life in His name.}}
+    \hbox to:197pt {\hfil\color{#333333}\parbox{176pt}{\centering\font lmroman 10 italic but these are written that you may believe that Jesus is the Christ, the Son of God, and that by believing you may have life in His name.}\hfil}
     \vskip 8pt
-    \makebox[197pt][c]{\color{#333333}\font lmroman 9 regular \smallcaps{John 20:31}}
+    \hbox to:197pt {\hfil\color{#333333}\font lmroman 9 regular \smallcaps{John 20:31}\hfil}
     \vfil
   }}}
   \vfil

@@ -362,8 +362,8 @@ Arabic harakat are all applied automatically from the text in logical order — 
 
 | Command | Effect |
 |---------|--------|
-| `\hbox` `\vbox` `\vtop` | explicit boxes |
-| `\mbox{…}` | an unbreakable horizontal box of its natural width |
+| `\hbox` `\vbox` `\vtop` | explicit boxes; a bare `\hbox` between paragraphs is a line of its own |
+| `\mbox{…}` | an unbreakable horizontal box of its natural width; like every LR box (`\makebox`, `\fbox`, `\colorbox`, `\rotatebox`, `\raisebox`, …) it is horizontal material, so between paragraphs it begins one, as in LaTeX |
 | `\makebox[width][l\|c\|r\|s]{…}` | a box of a set width, content aligned (width = a dimension or a `\linewidth` factor) |
 | `\parbox[t\|c\|b][height][t\|c\|b\|s]{width}{…}` | set text (one or more paragraphs) in a box of the given width, aligned on the baseline; the optional `[height]` fixes the box height and `[inner-pos]` places the content within it (top/centre/bottom/stretch, default = outer pos) |
 | `\begin{minipage}[t\|c\|b][height][t\|c\|b\|s]{width}…\end{minipage}` | the environment form of `\parbox`, same optional `[height]`/`[inner-pos]` (over the `\beginminipage`/`\endminipage` primitives) |
