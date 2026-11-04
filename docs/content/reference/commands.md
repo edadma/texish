@@ -112,6 +112,14 @@ the current face carries the OpenType `smcp` feature (EB Garamond and most moder
 `\smallcaps`/`\scshape` synthesise true small capitals from that feature rather than
 falling back to ordinary lowercase.
 
+Text is pair-kerned from the face's own kerning, as TeX kerns from a font's metrics: the OpenType
+`kern` feature (glyph-pair and class-pair adjustments), or the legacy `kern` table of a face without
+one. A kern applies between adjacent letters of one font, so "AV" and "To" close up as they do in
+pdfTeX; nothing kerns across a space or a change of font, size or colour. A hyphenation point or a
+`\-` that is not taken leaves the pair across it kerned as if it were not there; one that is taken
+sets the hyphen kerned against the letter before it. Arabic, Hebrew and the Indic scripts are placed by
+their own shapers and take no pair kerning.
+
 Bold is synthesised the same way when a face has none. Asking `bold` — or `semibold`, `demibold`,
 `extrabold` or `black` — of a face with no such cut (a one-weight face such as the music font
 `bravura`) draws its glyphs emboldened, filled and outlined, instead of setting them at regular

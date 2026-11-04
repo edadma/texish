@@ -74,7 +74,7 @@ final class Gpos(data: Array[Byte], gdefData: Option[Array[Byte]], val unitsPerE
     gdefData match
       case Some(g) if g.length >= 6 =>
         val classDefOff = ByteCursor(g, 4).u16 // GlyphClassDef offset
-        if classDefOff != 0 then parseClassDef(g, classDefOff) else (_ => 0)
+        if classDefOff != 0 then ClassDef.parse(g, classDefOff) else (_ => 0)
       case _ => (_ => 0)
 
   /** Whether a glyph is a combining mark — by GDEF class 3 when the font says so, otherwise by appearing
@@ -236,27 +236,3 @@ final class Gpos(data: Array[Byte], gdefData: Option[Array[Byte]], val unitsPerE
       val subs   = Array.fill(subCnt)(lo + l.u16)
       if lookupType == 4 || lookupType == 6 || lookupType == 9 then
         for so <- subs do parseSubtable(lookupType, so)
-
-  // An OpenType ClassDef, as a glyph → class function defaulting to 0.
-  private def parseClassDef(d: Array[Byte], off: Int): Int => Int =
-    val c = ByteCursor(d, off)
-    c.u16 match
-      case 1 =>
-        val start = c.u16
-        val n     = c.u16
-        val m     = scala.collection.mutable.HashMap.empty[Int, Int]
-        for i <- 0 until n do
-          val v = c.u16
-          if v != 0 then m(start + i) = v
-        (g: Int) => m.getOrElse(g, 0)
-      case 2 =>
-        val n = c.u16
-        val m = scala.collection.mutable.HashMap.empty[Int, Int]
-        for _ <- 0 until n do
-          val s   = c.u16
-          val e   = c.u16
-          val cls = c.u16
-          var g   = s
-          while g <= e do { if cls != 0 then m(g) = cls; g += 1 }
-        (g: Int) => m.getOrElse(g, 0)
-      case _ => (_ => 0)
