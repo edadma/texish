@@ -127,9 +127,24 @@ object Hyphenation:
   def apply(language: Option[String], word: String): Option[Iterator[(String, String)]] =
     for
       lang   <- language
-      hyph   <- hyphenators.get(lang)
+      hyph   <- hyphenators.get(lang).orElse(loadDefault(lang, word))
       result <- hyph(word)
     yield result
+
+  /** The language every document starts in, as in TeX, whose formats hyphenate US English until told
+    * otherwise. Its patterns are compiled in, so a bare binary hyphenates it. */
+  val DefaultLanguage = "en-us"
+
+  /** The tag `\usehyphenation` and `\language` take to turn hyphenation off. */
+  val Off = "none"
+
+  /** The default language's patterns, loaded the first time a word that could use them is set. A document that
+    * never sets a Latin-script word — one written entirely in Arabic, say — never parses them. Any other
+    * language is loaded by the command that selects it, so only the default is looked up here. */
+  private def loadDefault(lang: String, word: String): Option[LiangHyphenation] =
+    if lang == DefaultLanguage && word.exists(c => c < 'ɐ' && c.isLetter) && enable(lang) then
+      hyphenators.get(lang)
+    else None
 
   // Load patterns under the conventional "default" name, for callers that do not name a language.
   def loadPatterns(path: String): Unit              = loadPatterns("default", path)

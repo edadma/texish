@@ -464,13 +464,13 @@ was built with. The search is the one `\usehyphenation` makes for a pattern file
 ## Language
 
 These set the document's language, which decides both the hyphenation patterns the line breaker uses
-and the typography the language sets its punctuation by.
+and the typography the language sets its punctuation by. A document starts in `en-us`, as in TeX.
 
 | Command | Effect |
 |---------|--------|
-| `\usehyphenation{tag}` | load the patterns texish bundles for a language tag (`en-us`, `de-1996`, `hi`, …) and make it the document language |
+| `\usehyphenation{tag}` | load the patterns texish bundles for a language tag (`en-us`, `de-1996`, `hi`, …) and make it the document language; `\usehyphenation{none}` turns hyphenation off |
 | `\loadhyphenation{lang}{path}` | load Liang patterns from a `.tex` file and make `lang` the document language |
-| `\language{lang}` | switch to an already-loaded language |
+| `\language{lang}` | switch to an already-loaded language (`en-us` always is); `\language{none}` turns hyphenation off |
 
 texish bundles 78 languages. Five — `en-us`, `es`, `fr`, `it`, `pt` — are compiled into the binary
 and the rest are files in the installation's `hyphenation/` folder; `\usehyphenation` reaches both

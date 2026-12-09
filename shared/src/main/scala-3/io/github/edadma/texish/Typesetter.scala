@@ -1449,13 +1449,14 @@ abstract class Typesetter:
 
   // ---- Hyphenation ----
 
-  /** The language this document is written in, or `None` when it is not declared. It decides two things: the
+  /** The language this document is written in — US English until the document says otherwise, as in TeX — or
+    * `None` once it has turned hyphenation off (`\usehyphenation{none}`). It decides two things: the
     * hyphenation patterns the line breaker uses, and the typography a language sets its punctuation by —
     * French, for one, spaces its high punctuation differently from English (see [[FrenchSpacing]]). This is
     * per-document state — `\usehyphenation` / `\loadhyphenation` / `\language` set it on the typesetter — so
     * two documents (or two concurrent test suites) never affect each other. The hyphenation pattern tables
     * themselves are a shared, append-only cache in the [[Hyphenation]] object; only the *selection* is here. */
-  var language: Option[String] = None
+  var language: Option[String] = Some(Hyphenation.DefaultLanguage)
 
   // ---- Math mode ----
 
