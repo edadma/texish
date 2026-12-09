@@ -149,3 +149,45 @@ class ForcedBreakTests extends AnyFreeSpec with Matchers:
     hit should not be empty
     words(hit.head).map(_._2) shouldBe natural("one two three")
   }
+
+  // A negative \tolerance admits no line, so the optimal breaker finds no solution and the greedy fallback
+  // sets the paragraph.
+  private val greedy = ("tolerance", -1.0)
+
+  "the greedy fallback breaks at a forced break and leaves an \\hfil line ragged" in {
+    val ls = lines(s"\\noindent one two three\\hfil\\penalty -10000 $rest\\par", greedy)
+    text(ls.head) shouldBe "one two three"
+    words(ls.head).map(_._2) shouldBe natural("one two three")
+    words(ls(1)).head shouldBe ("four", 0.0)
+  }
+
+  "the greedy fallback justifies a line ended by a forced break with no fil before it" in {
+    val ls = lines(s"\\noindent one two three\\penalty -10000 $rest\\par", greedy)
+    text(ls.head) shouldBe "one two three"
+    rightEdge(ls.head) shouldBe hsize +- 0.01
+  }
+
+  "the greedy fallback keeps an interword space before a forced break in the line" in {
+    val ls   = lines(s"\\noindent one two three \\penalty -10000 $rest\\par", greedy)
+    val gaps = words(ls.head).sliding(2).map { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
+    rightEdge(ls.head) shouldBe (hsize - gaps.head) +- 0.01
+  }
+
+  "the greedy fallback sets an empty line between two consecutive forced breaks" in {
+    val ls = lines(s"\\noindent one two three\\hfil\\penalty -10000\\penalty -10000 $rest\\par", greedy)
+    text(ls.head) shouldBe "one two three"
+    text(ls(1)) shouldBe ""
+    words(ls(2)).head._1 shouldBe "four"
+  }
+
+  "a space before a mark that migrated out of the line stays in the line, as in TeX" in {
+    val ls   = lines("\\noindent one two three \\label{a}\\penalty -10000 four five\\par")
+    val gaps = words(ls.head).sliding(2).map { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
+    text(ls.head) shouldBe "one two three"
+    rightEdge(ls.head) shouldBe (hsize - gaps.head) +- 0.01
+  }
+
+  "a space before a mark does not change a line with no space before the mark" in {
+    val ls = lines("\\noindent one two three\\label{a}\\penalty -10000 four five\\par")
+    rightEdge(ls.head) shouldBe hsize +- 0.01
+  }
