@@ -182,9 +182,12 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       // marks and inserts migrate out of the line to the vertical list, where the page builder can see them
       val migrating = lineBoxes.collect { case m: MigratingBox => m }
 
-      // the line's own content, trailing interword space trimmed before the margins are applied
+      // The line's own content. Glue that ends the line as the breaker handed it over stays, as in TeX: a
+      // break at glue already dropped that glue, and a break at a penalty keeps everything before the
+      // penalty — so an \hfil before a forced break takes the line's stretch and leaves it ragged, and the
+      // line is set exactly as the breaker measured it. A space left trailing because a mark or an insert
+      // migrated out from after it stays too: TeX discards glue only after a break.
       val content = ArrayBuffer.from(lineBoxes.iterator.filterNot(_.isInstanceOf[MigratingBox]))
-      if content.nonEmpty && content.last.isSpace then content.remove(content.length - 1)
 
       val newLine = emitLine(content, lineIdx, isLast, base, doBidi, hsize)
       t.modeStack(1) add newLine
@@ -220,6 +223,12 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       case g: Glue => g.nobreak
       case _       => false
 
+  // A penalty of -10000 or less ends the line wherever it stands, in every breaker.
+  private def isForcedBreak(b: Box): Boolean =
+    b match
+      case p: Penalty => p.penalty <= -10000
+      case _          => false
+
   private def buildLinesGreedy(hsize: Double, base: Int, doBidi: Boolean): Unit =
     var first   = true
     var lineIdx = 0
@@ -234,10 +243,17 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       val migrating  = scala.collection.mutable.ArrayBuffer[MigratingBox]()
       hbox add leftMargin
 
+      // set when the line ended at a forcing penalty, so the glue before it stays in the line
+      var forced = false
+
       @tailrec
       def line(): Unit =
         if boxes.nonEmpty then
-          if boxes.head.isInstanceOf[DiscretionaryBox] then
+          if isForcedBreak(boxes.head) then
+            // a forced break ends the line here in every breaker; the penalty itself is consumed
+            boxes.remove(0)
+            forced = true
+          else if boxes.head.isInstanceOf[DiscretionaryBox] then
             // The greedy fallback does not break at author discretionaries; it lays down their unbroken form
             // and carries on. (The optimal path handles the break opportunities.)
             val d = boxes.remove(0).asInstanceOf[DiscretionaryBox]
@@ -330,10 +346,11 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
 
       line()
 
-      if hbox.nonEmpty && hbox.last.isSpace then hbox.removeLast()
+      if !forced && hbox.nonEmpty && hbox.last.isSpace then hbox.removeLast()
       // discard everything discardable after the break — a run of spaces (an explicit \hskip after the
       // interword space, say) must not open the next line, exactly as on the optimal path
-      while boxes.nonEmpty && boxes.head.isSpace do boxes.remove(0)
+      // (a following forced break is not discarded: it still ends a line, which is empty, as on the optimal path)
+      while boxes.nonEmpty && boxes.head.isSpace && !isForcedBreak(boxes.head) do boxes.remove(0)
 
       // Harvest the content the fit loop laid down — everything after the leading \leftskip — and set the
       // line through the shared emitter, so a right-to-left or mixed line is reordered and \parfillskip

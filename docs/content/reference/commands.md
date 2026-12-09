@@ -399,7 +399,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\leaders` `\cleaders` `\xleaders` | fill space by tiling a box |
 | `\dotfill` `\hrulefill` | a dotted / ruled leader (e.g. contents lines) |
 | `\discretionary{pre}{post}{no}` `\softhyphen` | author-controlled break points |
-| `\penalty` `\nobreak` `\eject` | page-break control (breaks are chosen by cost) |
+| `\penalty` `\nobreak` `\eject` | page- and line-break control (breaks are chosen by cost); in a paragraph `\penalty -10000` ends the line there, keeping the glue before it, so `\hfil\penalty -10000` leaves the line ragged |
 | `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these) |
 | `\mark{…}` | drop a mark for running heads (`topmark`/`firstmark`/`botmark`) |
 | `\submark{…}` | the same in a second, independent stream (`topsubmark`/`firstsubmark`/`botsubmark`), so a two-sided head can name a division on one side of an opening and a subdivision on the other |
