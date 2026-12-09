@@ -109,6 +109,27 @@ class ProcessorTests extends AnyFreeSpec with Matchers:
       process("\\def g [o:d] {(\\o)}\\g\nwords") shouldBe "(d)\nwords"
     }
 
+    "a line break before a bare word is not skipped: the next line is text, not an argument" in {
+      // An unbraced argument never reaches across a line break; the line break is the argument, as it always was
+      process("\\def one a {[\\a]}\\one\nword") should not be "[w]ord"
+      process("\\def one a {[\\a]}\\one\nword") should endWith("word")
+    }
+
+    "\\font at the end of a line does not take the next line's first word as its style" in {
+      // newfonts-demo and smallcaps-demo end a line with `{\font ebgaramond 12` and start the next with "EB"
+      process("{\\font lmroman 12\nEB Garamond}") should include("EB Garamond")
+    }
+
+    "a line break before a star flag is skipped only when a star follows" in {
+      process("\\def s * t {(\\star|\\t)}\\s\n*{x}") shouldBe "(1|x)"
+      process("\\def s * t {(\\star|\\t)}\\s\n{x}") shouldBe "(0|x)"
+    }
+
+    "a line break before an optional argument is skipped only when a bracket follows" in {
+      process("\\def g [o:d] {(\\o)}\\g\n[note] is text") shouldBe "(note) is text"
+      process("\\def g [o:d] {(\\o)}\\g\nnote") shouldBe "(d)\nnote"
+    }
+
     "\\ignorespaces drops a run of spaces and a single line break together" in {
       process("a\\ignorespaces  \n  b") shouldBe "ab"
     }
