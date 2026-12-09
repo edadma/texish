@@ -404,7 +404,7 @@ class Processor(val handler: Handler):
     * tail after `]`. A `]` inside a braced group does not close the argument, so `[{a]b}]` reads `{a]b}`.
     */
   def readOptionalArg(pos: CharReader): Option[Vector[Token]] =
-    val skipped = skipArgumentSpaces()
+    val skipped = skipArgumentSpaces(startsWith("["))
     peekToken() match
       case Token.Text(s, sp) if s.startsWith("[") =>
         nextToken()
@@ -441,7 +441,7 @@ class Processor(val handler: Handler):
     * nothing and return `0`. The `*` is ordinary text, so it may sit at the head of a longer text token; the tail
     * after it is pushed back to be read as the next argument. */
   def readStarFlag(pos: CharReader): Vector[Token] =
-    val skipped = skipArgumentSpaces()
+    val skipped = skipArgumentSpaces(startsWith("*"))
     peekToken() match
       case Token.Text(s, sp) if s.startsWith("*") =>
         nextToken()
@@ -643,11 +643,14 @@ class Processor(val handler: Handler):
       )
     do nextToken()
 
-  /** Skip what TeX skips before an argument: spaces and at most one line break, with the indentation after it. A blank
-    * line is a paragraph break and is not skipped. The line break that was skipped is returned so a caller that ends
-    * up not taking an argument can put it back.
+  /** Skip what TeX skips before an argument: spaces and at most one line break, with the indentation after it, so a
+    * braced argument may sit on the next line. The line break is skipped only when what follows it opens an argument
+    * (`opens`): a bare word on the next line is the document's text, not a word argument, so `\font ebgaramond 12`
+    * at the end of a line does not take the next line's first word as its style. A blank line is a paragraph break
+    * and is never skipped. The line break that was skipped is returned so a caller that ends up not taking an
+    * argument can put it back.
     */
-  def skipArgumentSpaces(): Option[Token] =
+  def skipArgumentSpaces(opens: Token => Boolean = isBeginGroup): Option[Token] =
     skipSpaces()
     if !hasMoreTokens then None
     else
@@ -655,11 +658,17 @@ class Processor(val handler: Handler):
         case nl @ Token.Newline(_) =>
           nextToken()
           skipSpaces()
-          if hasMoreTokens && peekToken().isInstanceOf[Token.Newline] then
+          if hasMoreTokens && opens(peekToken()) then Some(nl)
+          else
             pushBack(Vector(nl))
             None
-          else Some(nl)
         case _ => None
+
+  private def isBeginGroup(tok: Token): Boolean = tok.isInstanceOf[Token.BeginGroup]
+
+  private def startsWith(prefix: String)(tok: Token): Boolean = tok match
+    case Token.Text(s, _) => s.startsWith(prefix)
+    case _                => false
 
   /** If the next token is a control sequence or active character bound to a macro, consume it and expand it in
     * place — its arguments read and its body pushed as the next token source — and answer true; otherwise leave the

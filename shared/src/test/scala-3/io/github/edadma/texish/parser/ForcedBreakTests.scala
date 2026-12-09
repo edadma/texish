@@ -94,7 +94,7 @@ class ForcedBreakTests extends AnyFreeSpec with Matchers:
   "an interword space before a forced break stays in the line and takes its share of the stretch" in {
     val ls = lines(s"\\noindent one two three \\penalty -10000 $rest\\par")
     text(ls.head) shouldBe "one two three"
-    val gaps = words(ls.head).sliding(2).map { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
+    val gaps = words(ls.head).sliding(2).collect { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
     // the trailing space stretched like the two between the words, so the last word ends short of the margin
     // by exactly one stretched space
     rightEdge(ls.head) shouldBe (hsize - gaps.head) +- 0.01
@@ -169,7 +169,7 @@ class ForcedBreakTests extends AnyFreeSpec with Matchers:
 
   "the greedy fallback keeps an interword space before a forced break in the line" in {
     val ls   = lines(s"\\noindent one two three \\penalty -10000 $rest\\par", greedy)
-    val gaps = words(ls.head).sliding(2).map { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
+    val gaps = words(ls.head).sliding(2).collect { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
     rightEdge(ls.head) shouldBe (hsize - gaps.head) +- 0.01
   }
 
@@ -182,7 +182,7 @@ class ForcedBreakTests extends AnyFreeSpec with Matchers:
 
   "a space before a mark that migrated out of the line stays in the line, as in TeX" in {
     val ls   = lines("\\noindent one two three \\label{a}\\penalty -10000 four five\\par")
-    val gaps = words(ls.head).sliding(2).map { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
+    val gaps = words(ls.head).sliding(2).collect { case List((w, x), (_, nx)) => nx - (x + w.length * 6.0) }.toList
     text(ls.head) shouldBe "one two three"
     rightEdge(ls.head) shouldBe (hsize - gaps.head) +- 0.01
   }
