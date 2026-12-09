@@ -1,15 +1,24 @@
 package io.github.edadma.texish
 
-class HBox(rawBoxes: Seq[Box]) extends ContentBox:
+/** A horizontal list packaged as a box. `extent`, when given, is a height and depth the box is packaged to — at
+  * least its content's — as TeX packages each cell of an alignment row to the row's height and depth; a running
+  * `\vrule` in the box then spans that, not just the box's own content.
+  */
+class HBox(rawBoxes: Seq[Box], extent: Option[(Double, Double)] = None) extends ContentBox:
 
   // The line's height comes from its real content; a \vrule then runs to that height. Computing ascent/descent
   // from the non-vrule boxes first means a vrule never inflates the line — it spans whatever the content sets.
   // Spaces and glue are excluded too: in a horizontal list they contribute width only, as in TeX. (Glue reports
   // its natural size as `descent` so that vertical stacking advances by it; that must not leak into a line's
   // depth — inter-atom math glue inflating a numerator's descent was exactly that leak.)
-  private val sizing   = rawBoxes.filterNot(b => b.isInstanceOf[VRule] || b.isSpace)
-  val ascent: Double   = if sizing.isEmpty then 0 else sizing.map(_.ascent).max
-  val descent: Double  = if sizing.isEmpty then 0 else sizing.map(_.descent).max
+  private val sizing          = rawBoxes.filterNot(b => b.isInstanceOf[VRule] || b.isSpace)
+  private val naturalAscent   = if sizing.isEmpty then 0d else sizing.map(_.ascent).max
+  private val naturalDescent  = if sizing.isEmpty then 0d else sizing.map(_.descent).max
+  val ascent: Double          = extent.fold(naturalAscent)(naturalAscent max _._1)
+  val descent: Double         = extent.fold(naturalDescent)(naturalDescent max _._2)
+
+  /** This box packaged to (at least) the given height and depth, its running rules re-resolved to them. */
+  def packagedTo(height: Double, depth: Double): HBox = new HBox(rawBoxes, Some((height, depth)))
   val boxes: Seq[Box]  = rawBoxes.map { case v: VRule => v.sized(ascent, descent); case b => b }
   val width: Double    = boxes.map(_.width).sum
   val xAdvance: Double = boxes.map(_.xAdvance).sum

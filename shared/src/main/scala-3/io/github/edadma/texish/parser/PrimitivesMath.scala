@@ -631,15 +631,13 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
   // as in TeX. Only meaningful inside a row.
   proc.registerPrimitive("omit", SimplePrimitive(() => t.op("omit")))
 
-  // halign - 1 body arg (no scoping - table inherits outer context)
+  // halign - 1 body arg: a template line, then rows. The body's braces are a group, as in TeX; each cell is a
+  // group of its own inside it.
   proc.registerPrimitive(
     "halign",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val body = proc.readArgument(pos)
-        t.halign
-        proc.processTokenList(body)
-        t.done()
+        runAlignment(proc, t, stripOuterBraces(proc.readArgument(pos)))
     },
   )
 
@@ -653,11 +651,49 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
       def execute(proc: Processor, pos: CharReader): Unit =
         val spec = stripOuterBraces(proc.readArgument(pos)).collect { case Token.Text(s, _) => s }.mkString
         val body = stripOuterBraces(proc.readArgument(pos))
-        t.halign
-        proc.processTokenList(tabularPreamble(proc, spec, pos) ++ (Token.ControlSeq("cr", pos) +: tabularBody(body)))
-        t.done()
+        runAlignment(proc, t, tabularPreamble(proc, spec, pos) ++ (Token.ControlSeq("cr", pos) +: tabularBody(body)))
     },
   )
+
+/** Set an alignment from its body, without the braces: the template line up to the first `\cr` at brace level
+  * zero, then the rows. The templates are kept as tokens — split at `&` into columns and at `#` into the u-part and
+  * v-part — and set around each entry inside the cell's own group by [[HAlignMode]]. Blanks at the start of a
+  * template are dropped, as TeX drops them. The whole body is set in a group, as TeX sets it. */
+private[parser] def runAlignment(proc: Processor, t: Typesetter, body: Vector[Token]): Unit =
+  var depth = 0
+  val crAt = body.indexWhere {
+    case Token.BeginGroup(_)       => depth += 1; false
+    case Token.EndGroup(_)         => depth -= 1; false
+    case Token.ControlSeq("cr", _) => depth == 0
+    case _                         => false
+  }
+  val (preamble, rows) = if crAt < 0 then (body, Vector.empty) else (body.take(crAt), body.drop(crAt + 1))
+
+  val columns = Vector.newBuilder[Vector[Token]]
+  var column  = Vector.newBuilder[Token]
+  depth = 0
+  for tok <- preamble do
+    tok match
+      case Token.BeginGroup(_)               => depth += 1; column += tok
+      case Token.EndGroup(_)                 => depth -= 1; column += tok
+      case Token.Active('&', _) if depth == 0 => columns += column.result(); column = Vector.newBuilder[Token]
+      case _                                 => column += tok
+  columns += column.result()
+
+  val templates = columns.result().map { col =>
+    col.count { case Token.Active('#', _) => true; case _ => false } match
+      case 0 => throw TexishException("missing # in column format")
+      case 1 =>
+        val at = col.indexWhere { case Token.Active('#', _) => true; case _ => false }
+        val u  = col.take(at).dropWhile { case Token.Space(_, _) | Token.Newline(_) => true; case _ => false }
+        HAlignMode.Template(u, col.drop(at + 1))
+      case _ => throw TexishException("only one # in column format")
+  }
+
+  t.enter()
+  proc.processTokenListFrom(rows)(floor => t.halign(proc, templates, floor).startRow())
+  t.done()
+  t.exit()
 
 /** Translate a `\tabular` column spec (l/c/r columns, | rules) into an \halign template line. Each column letter
   * becomes a `#` placeholder with the alignment glue TeX uses — l = `#\hfil`, r = `\hfil#`, c = `\hfil#\hfil` — and
