@@ -34,7 +34,7 @@ jobs:
           # macOS Intel (macos-13) is omitted: that runner pool is so scarce the job
           # would sit unassigned for the whole run, leaving the action stuck "queued"
           # and never attaching the other binaries. Intel Macs fall back to the JVM build.
-          - { runner: macos-14,         os: macos, arch: arm64  }
+          - { runner: macos-15,         os: macos, arch: arm64  }
     steps:
       - name: Checkout texish
         uses: actions/checkout@v7
