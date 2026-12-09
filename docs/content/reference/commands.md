@@ -382,7 +382,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\newlength{name}` `\setlength{name}{d}` `\addtolength{name}{d}` | declare / set / adjust a length (a dimension variable, read back as `\name`) |
 | `\centerline` `\leftline` `\rightline` `\centering` | alignment |
 | `\rlap` `\llap` | zero-width overlap boxes |
-| `\kern` `\hskip` `\vskip` | rigid / glue spacing |
+| `\kern` `\hskip` `\vskip` | rigid / glue spacing; `\kern` is horizontal in a paragraph or `\hbox` and vertical on the page or in a `\vbox`/`\vtop` |
 | `\strut` | an invisible zero-width box one baselineskip tall, so a line keeps a regular height and depth whatever its glyphs |
 | `\smallskip` `\medskip` `\bigskip` | named vertical gaps |
 | `\par` | end the current paragraph (the explicit form of a blank line; useful inside a macro) |
@@ -412,7 +412,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\hrule` `\vrule` | a horizontal / vertical rule (`[width:…]`, `[height:…]`, `[depth:…]` size it) |
+| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it. As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and `\vrule` is 0.4pt wide and runs to the height and depth of its line |
 | `\fbox{…}` `\framebox{…}` | frame the content (padding `fboxsep`, rule `fboxrule`, current pen colour) |
 | `\colorbox[alpha]{color}{…}` | fill the content's background with a colour, no frame (translucent via `[alpha]` or `#RRGGBBAA`) |
 | `\fcolorbox{frame}{bg}{…}` | frame in one colour around a body filled with another (either may be `#RRGGBBAA`) |

@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import scala.collection.mutable.ArrayBuffer
 
-import io.github.edadma.texish.{Box, CharBox, HBox, HSpaceBox, HeadlessTypesetter, TexishException, Typesetter, VBox, VerticalBox}
+import io.github.edadma.texish.{Box, CharBox, HBox, HSpaceBox, HeadlessTypesetter, TexishException, Typesetter, VBox, VSpaceBox, VerticalBox}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -81,8 +81,8 @@ class BoxRegisterTests extends AnyFreeSpec with Matchers:
     val (t, proc) = fixture()
     proc.process("\\setbox a \\hbox{ABCD} \\kern\\wd a")
     val space = t.added.last
-    space shouldBe a[HSpaceBox]
-    space.width shouldBe 24.0 // four chars × 6
+    space shouldBe a[VSpaceBox] // on a vertical list \kern is vertical space
+    space.height shouldBe 24.0 // four chars × 6
   }
 
   "\\hbox to:{\\wd ref} stretches a box to another box's width" in {

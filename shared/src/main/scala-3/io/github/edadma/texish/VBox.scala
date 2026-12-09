@@ -4,7 +4,16 @@ package io.github.edadma.texish
   * reference point — the baseline by which the box aligns with its neighbours — falls. Total height and the drawing
   * are identical; only the height/depth split differs. See [[VBox]] and [[VTop]].
   */
-abstract class VerticalBox(val boxes: Seq[Box]) extends ContentBox:
+abstract class VerticalBox(rawBoxes: Seq[Box]) extends ContentBox:
+
+  // As in TeX, a rule with no width of its own runs to the width of the box it sits in: the widest of the other
+  // items. With nothing else to set the width it keeps its fallback.
+  private val fixedWidth: Option[Double] =
+    rawBoxes.filter { case r: RuleBox => !r.running; case _ => true }.map(_.width).filter(_ > 0).maxOption
+  val boxes: Seq[Box] = rawBoxes.map {
+    case r: RuleBox if r.running && fixedWidth.isDefined => r.withWidth(fixedWidth.get)
+    case b                                               => b
+  }
 
   val width: Double          = if boxes.isEmpty then 0 else boxes.map(_.width).max
   override val height: Double = boxes.map(_.height).sum
@@ -31,7 +40,7 @@ abstract class VerticalBox(val boxes: Seq[Box]) extends ContentBox:
 /** A \vbox: the reference point sits on the last line's baseline, so the box's depth is that last line's depth. This
   * is the usual vertical box, the one the page builder ships.
   */
-class VBox(boxes: Seq[Box]) extends VerticalBox(boxes):
+class VBox(rawBoxes: Seq[Box]) extends VerticalBox(rawBoxes):
 
   // TeX's rule for a vbox's depth: it is the depth of the last box, but zero when the list ends in glue or a
   // kern — the reference point is then the very bottom of the box. So a vbox ending in \vss (the lifted "A" of
@@ -44,7 +53,7 @@ class VBox(boxes: Seq[Box]) extends VerticalBox(boxes):
 /** A \vtop: the reference point sits on the first line's baseline, so the box's height is just that first line's
   * height and everything below it counts as depth — useful for top-aligning material against surrounding text.
   */
-class VTop(boxes: Seq[Box]) extends VerticalBox(boxes):
+class VTop(rawBoxes: Seq[Box]) extends VerticalBox(rawBoxes):
 
   val ascent: Double  = if boxes.isEmpty then 0 else boxes.head.ascent
   val descent: Double = height - ascent
