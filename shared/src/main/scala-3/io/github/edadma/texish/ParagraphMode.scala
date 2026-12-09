@@ -182,9 +182,14 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       // marks and inserts migrate out of the line to the vertical list, where the page builder can see them
       val migrating = lineBoxes.collect { case m: MigratingBox => m }
 
-      // the line's own content, trailing interword space trimmed before the margins are applied
+      // The line's own content. Glue that ends the line as the breaker handed it over stays, as in TeX: a
+      // break at glue already dropped that glue, and a break at a penalty keeps everything before the
+      // penalty — so an \hfil before a forced break takes the line's stretch and leaves it ragged, and the
+      // line is set exactly as the breaker measured it. A space left trailing only because a mark or an
+      // insert migrated out from after it is trimmed before the margins are applied.
       val content = ArrayBuffer.from(lineBoxes.iterator.filterNot(_.isInstanceOf[MigratingBox]))
-      if content.nonEmpty && content.last.isSpace then content.remove(content.length - 1)
+      val endsInGlue = lineBoxes.lastOption.exists(_.isInstanceOf[Glue])
+      if !endsInGlue && content.nonEmpty && content.last.isSpace then content.remove(content.length - 1)
 
       val newLine = emitLine(content, lineIdx, isLast, base, doBidi, hsize)
       t.modeStack(1) add newLine

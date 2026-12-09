@@ -223,6 +223,12 @@ positive `\penalty` steers a break away from a spot that would strand material a
 page. On an ordinary page (rigid interline glue) this comes to the same thing as filling each page
 as far as it will go.
 
+Inside a paragraph `\penalty` steers line breaks the same way, and `\penalty -10000` forces one. As
+in TeX, the line ends at the penalty and the glue before it stays in the line: a line ended by a
+forced break alone is justified like any other, while `\hfil\penalty -10000` lets the `\hfil` take
+all the stretch, so the line is left ragged at its natural spacing. Glue after the break is
+discarded, so the next line starts flush.
+
 ## Multiple columns
 
 `\columns{n}{…}` sets its body as *n* balanced columns — typeset once at the column measure, then
