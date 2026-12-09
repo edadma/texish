@@ -39,16 +39,17 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     },
   )
 
-  // hrule - 0 args but optional params. With no width: it runs to the width of the box it lands in (the table
-  // width inside an \halign's \noalign; otherwise the hsize fallback). With width: that exact width.
+  // hrule - 0 args but optional params. As in TeX the rule is 0.4pt high and 0pt deep unless height:/depth: say
+  // otherwise (ascent:/descent: are accepted as synonyms). With no width: it runs to the width of the box it lands
+  // in (the table width inside an \halign's \noalign; otherwise the hsize fallback). With width: that exact width.
   proc.registerPrimitive(
     "hrule",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val opts          = proc.readOptionalParams(pos)
         val explicitWidth = opts.get("width").flatMap(points)
-        val ascent        = opts.get("ascent").flatMap(points).getOrElse(3.0)
-        val descent       = opts.get("descent").flatMap(points).getOrElse(0.0)
+        val ascent        = opts.get("height").orElse(opts.get("ascent")).flatMap(points).getOrElse(0.4)
+        val descent       = opts.get("depth").orElse(opts.get("descent")).flatMap(points).getOrElse(0.0)
         t.add(
           new RuleBox(t, explicitWidth.getOrElse(t.getNumber("hsize")), ascent, descent, t.currentColor,
             running = explicitWidth.isEmpty),
@@ -56,20 +57,19 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     },
   )
 
-  // vrule - 0 args but optional params. With no height/depth: a vertical rule that runs to the height of the line
-  // it sits in (so a \vrule in a table cell spans that cell). With height:/depth:: a rule of exactly that size.
-  // width: sets the rule's thickness (default 0.4pt, as in TeX).
+  // vrule - 0 args but optional params. Each of height: and depth: that is not given is running, as in TeX: the
+  // rule takes it from the line it sits in (so a \vrule in a table cell spans that cell). One that is given fixes
+  // that dimension. width: sets the rule's thickness (default 0.4pt). ascent:/descent: are synonyms of
+  // height:/depth:.
   proc.registerPrimitive(
     "vrule",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val opts      = proc.readOptionalParams(pos)
         val thickness = opts.get("width").flatMap(points).getOrElse(0.4)
-        val height    = opts.get("height").flatMap(points)
-        val depth     = opts.get("depth").flatMap(points)
-        if height.isDefined || depth.isDefined then
-          t.add(new RuleBox(t, thickness, height.getOrElse(0.0), depth.getOrElse(0.0)))
-        else t.add(new VRule(t, thickness))
+        val height    = opts.get("height").orElse(opts.get("ascent")).flatMap(points)
+        val depth     = opts.get("depth").orElse(opts.get("descent")).flatMap(points)
+        t.add(new VRule(t, thickness, t.currentColor, height, depth))
     },
   )
 

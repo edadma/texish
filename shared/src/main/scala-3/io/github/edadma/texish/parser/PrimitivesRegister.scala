@@ -129,14 +129,19 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     },
   )
 
-  // kern - a rigid horizontal space of the given dimension (may be negative), e.g. \kern-.1667em
+  // kern - a rigid space of the given dimension (may be negative), e.g. \kern-.1667em. As in TeX it takes the
+  // direction of the list it lands in: horizontal in a paragraph or \hbox, vertical on a vertical list (the page or
+  // a \vbox/\vtop). Interline glue still follows the last box, since a kern does not change \prevdepth.
   proc.registerPrimitive(
     "kern",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val argPos = argumentPos(proc, pos)
         points(proc.evalArgumentExpr(pos)) match
-          case Some(d) => t.add(HSpaceBox(d))
+          case Some(d) =>
+            t.mode match
+              case _: VerticalMode => t.add(VSpaceBox(d))
+              case _               => t.add(HSpaceBox(d))
           case None    => handler.error("\\kern expects a dimension", argPos)
     },
   )

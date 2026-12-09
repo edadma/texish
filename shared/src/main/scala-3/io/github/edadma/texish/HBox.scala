@@ -7,11 +7,12 @@ package io.github.edadma.texish
 class HBox(rawBoxes: Seq[Box], extent: Option[(Double, Double)] = None) extends ContentBox:
 
   // The line's height comes from its real content; a \vrule then runs to that height. Computing ascent/descent
-  // from the non-vrule boxes first means a vrule never inflates the line — it spans whatever the content sets.
-  // Spaces and glue are excluded too: in a horizontal list they contribute width only, as in TeX. (Glue reports
+  // from the boxes first means a running vrule never inflates the line — it spans whatever the content sets — while
+  // a vrule with an explicit height or depth contributes exactly that, as in TeX.
+  // Spaces and glue are excluded: in a horizontal list they contribute width only, as in TeX. (Glue reports
   // its natural size as `descent` so that vertical stacking advances by it; that must not leak into a line's
   // depth — inter-atom math glue inflating a numerator's descent was exactly that leak.)
-  private val sizing          = rawBoxes.filterNot(b => b.isInstanceOf[VRule] || b.isSpace)
+  private val sizing          = rawBoxes.filterNot(_.isSpace)
   private val naturalAscent   = if sizing.isEmpty then 0d else sizing.map(_.ascent).max
   private val naturalDescent  = if sizing.isEmpty then 0d else sizing.map(_.descent).max
   val ascent: Double          = extent.fold(naturalAscent)(naturalAscent max _._1)
