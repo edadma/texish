@@ -1458,6 +1458,44 @@ abstract class Typesetter:
     * themselves are a shared, append-only cache in the [[Hyphenation]] object; only the *selection* is here. */
   var language: Option[String] = Some(Hyphenation.DefaultLanguage)
 
+  /** The pattern sets this document has bound to language tags — by `\usehyphenation`, which binds what the
+    * search finds from the document asking, and by `\loadhyphenation`. Per document, so a pattern file beside one
+    * document never changes how another is hyphenated. */
+  var hyphenationBindings: Map[String, LiangHyphenation] = Map.empty
+
+  /** Hyphenation points for `word` in the document's language, or `None` when hyphenation is off or the word has
+    * none. A tag the document bound is looked up there; the default language, if unbound, is bound to the
+    * patterns the search finds the first time a word that could use them is set; any other tag falls back to the
+    * shared table in [[Hyphenation]]. */
+  def hyphenate(word: String): Option[Iterator[(String, String)]] =
+    language.flatMap { lang =>
+      hyphenationBindings
+        .get(lang)
+        .orElse {
+          if lang == Hyphenation.DefaultLanguage && Hyphenation.wantsDefault(word) then
+            val h = Hyphenation.resolve(lang)
+            h.foreach(p => hyphenationBindings += (lang -> p))
+            h
+          else Hyphenation.loaded(lang)
+        }
+        .flatMap(_(word))
+    }
+
+  // Whether each render font is fixed-pitch, by its `post` table. Read once per font.
+  private val fixedPitchCache = mutable.HashMap.empty[Any, Boolean]
+
+  /** Whether `font` is a monospace (typewriter) face: a cut chosen as the `mono` member of its family, or any
+    * face whose `post` table declares it fixed-pitch (JetBrains Mono, LM Mono). Its words are never hyphenated,
+    * as TeX sets `\hyphenchar` to -1 for its typewriter fonts. */
+  def isMonospace(font: Font): Boolean =
+    font.style.contains("mono") ||
+      fixedPitchCache.getOrElseUpdate(
+        font.renderFont,
+        sfntTable(font.renderFont.asInstanceOf[RenderFont], "post") match
+          case Some(b) if b.length >= 16 => (b(12) | b(13) | b(14) | b(15)) != 0
+          case _                         => false,
+      )
+
   // ---- Math mode ----
 
   /** The typeface math mode sets symbols in. Defaults to Latin Modern Math; an application can point it at

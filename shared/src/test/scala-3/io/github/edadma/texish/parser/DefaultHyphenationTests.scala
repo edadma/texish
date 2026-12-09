@@ -1,5 +1,6 @@
 package io.github.edadma.texish.parser
 
+import io.github.edadma.path.Path
 import io.github.edadma.texish.{Builder, CharBox, HBox, HSpaceBox, HeadlessTypesetter, Hyphenation}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,12 @@ import java.io.ByteArrayOutputStream
   */
 class DefaultHyphenationTests extends AnyFreeSpec with Matchers:
 
-  private def run(src: String, hsize: Double = 200, tolerance: Double = 0): (HeadlessTypesetter, List[HBox]) =
+  private def run(
+      src: String,
+      hsize: Double = 200,
+      tolerance: Double = 0,
+      dir: Option[Path] = None,
+  ): (HeadlessTypesetter, List[HBox]) =
     val t = new HeadlessTypesetter
     t.set("vsize", 1.0e9) // one page, so the set lines stay on the page list
     t.set("hsize", hsize)
@@ -21,6 +27,7 @@ class DefaultHyphenationTests extends AnyFreeSpec with Matchers:
     val handler = new TypesetterHandler(t)
     val proc    = new Processor(handler)
     registerTypesettingPrimitives(proc, handler)
+    dir.foreach(d => proc.setBaseDir(d.toPlatformString))
     Console.withOut(new ByteArrayOutputStream) {
       proc.process(src)
       t.paragraph()
@@ -103,11 +110,83 @@ class DefaultHyphenationTests extends AnyFreeSpec with Matchers:
     taken.toSet.subsetOf(points("de-1996", "Silbentrennung")) shouldBe true
   }
 
-  "a monospace word is hyphenated like any other" in {
-    // No font is exempt from hyphenation: \mono sets its words in the document's language, as it did whenever a
-    // language was named.
-    val (_, lines) = run("\\noindent\\mono{" + Seq.fill(12)("hyphenation").mkString(" ") + "}\n")
-    breaks(lines) should not be empty
+  private def words(n: Int): String = Seq.fill(n)("hyphenation").mkString(" ")
+
+  // Every text run set in the paragraph.
+  private def runs(lines: List[HBox]): List[CharBox] = lines.flatMap(_.boxes.collect { case c: CharBox => c })
+
+  "a monospace word is not hyphenated, as in TeX" in {
+    // TeX's typewriter fonts carry \hyphenchar -1, so their words are never broken by the patterns.
+    val (_, lines) = run("\\noindent\\mono{" + words(12) + "}\n")
+    lines.length should be > 1
+    runs(lines).forall(_.monospace) shouldBe true
+    runs(lines).map(_.text).toSet shouldBe Set("hyphenation")
+  }
+
+  "a word in {\\ttfamily …} is not hyphenated either" in {
+    val (_, lines) = run("\\noindent{\\ttfamily " + words(12) + "}\n")
+    lines.length should be > 1
+    runs(lines).forall(_.monospace) shouldBe true
+    runs(lines).map(_.text).toSet shouldBe Set("hyphenation")
+  }
+
+  "a monospace word inside a paragraph that hyphenates is left whole while the roman words break" in {
+    val src            = "\\noindent " + Seq.fill(8)("hyphenation \\mono{hyphenation}").mkString(" ") + "\n"
+    val (_, lines)     = run(src)
+    val (mono, roman)  = runs(lines).partition(_.monospace)
+    mono.map(_.text).toSet shouldBe Set("hyphenation")
+    roman.exists(_.text.endsWith("-")) shouldBe true
+  }
+
+  "a roman word after a monospace span still hyphenates" in {
+    val (_, lines) = run("\\noindent\\mono{hyphenation hyphenation} " + words(12) + "\n")
+    val taken      = breaks(lines)
+    taken should not be empty
+    taken.toSet.subsetOf(points("en-us", "hyphenation")) shouldBe true
+    runs(lines).filter(_.monospace).map(_.text).toSet shouldBe Set("hyphenation")
+  }
+
+  "\\softhyphen in a monospace word still breaks, drawing no hyphen, as TeX's \\- does with \\hyphenchar -1" in {
+    val (_, lines) =
+      run("\\noindent\\mono{" + Seq.fill(12)("hyphen\\softhyphen{}ation").mkString(" ") + "}\n", hsize = 120,
+        tolerance = 10000)
+    // An unbroken word is set whole; a broken one ends its line with no hyphen.
+    runs(lines).map(_.text).toSet.subsetOf(Set("hyphenation", "hyphen", "ation")) shouldBe true
+    lines.map(lastWord).exists(_ == "hyphen") shouldBe true
+  }
+
+  "an explicit \\usehyphenation{en-us} reads a pattern file beside the document, even after the default loaded" in {
+    // The file breaks "hyphenation" only as hyphe-nation, which the real en-us patterns never do. The first paragraph
+    // is set before the command, so the default patterns are already bound when it runs.
+    val dir  = Path.createTempDirectory("texish-hyph-")
+    val file = dir / "hyph-en-us.tex"
+    file.writeText("\\patterns{}\n\\hyphenation{hyphe-nation}\n")
+    try
+      val (t, lines) = run(para("hyphenation") + "\n\\usehyphenation{en-us}\n" + para("hyphenation"), dir = Some(dir))
+      t.language shouldBe Some("en-us")
+      val taken = breaks(lines).toSet
+      taken should contain("hyphe")
+      (taken - "hyphe").subsetOf(points("en-us", "hyphenation")) shouldBe true
+      (taken - "hyphe") should not be empty
+
+      // Another document, with no such file beside it, still gets the real patterns.
+      val (_, other) = run(para("hyphenation"))
+      breaks(other) should not contain "hyphe"
+    finally
+      try file.delete() catch { case _: Exception => () }
+      try dir.delete() catch { case _: Exception => () }
+  }
+
+  "an explicit hyphen in a roman word is a break opportunity" in {
+    // Two 12-character compounds and a space do not fit a 20-character measure; "self-evident self-" does.
+    val (_, lines) = run("\\usehyphenation{none}" + para("self-evident"), hsize = 120, tolerance = 10000)
+    lines.map(lastWord).exists(_ == "self-") shouldBe true
+  }
+
+  "an explicit hyphen in a monospace word is not a break, as TeX's \\hyphenchar -1 has it" in {
+    val (_, lines) =
+      run("\\noindent\\mono{" + Seq.fill(12)("self-evident").mkString(" ") + "}\n", hsize = 120, tolerance = 10000)
+    runs(lines).map(_.text).toSet shouldBe Set("self-evident")
   }
 
   "an explicit discretionary still breaks with hyphenation off, as in TeX" in {

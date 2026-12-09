@@ -47,6 +47,9 @@ class CharBox(
   def this(t: Typesetter, text: String, font: Font, color: Color) = this(t, text, font, color, null)
   def this(t: Typesetter, text: String) = this(t, text, t.currentFont, t.currentColor, null)
 
+  /** Whether this run is set in a monospace face, and so is never hyphenated (see [[Typesetter.isMonospace]]). */
+  def monospace: Boolean = t.isMonospace(font)
+
   private val rf = font.renderFont.asInstanceOf[t.RenderFont]
 
   // The shaped glyph run — the glyphs to draw after the script's substitutions — when the box needs the

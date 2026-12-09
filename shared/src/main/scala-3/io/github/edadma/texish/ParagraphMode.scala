@@ -256,10 +256,12 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
           else
             val sizeBefore = hbox.size
             boxes.head match
-              case b: CharBox =>
+              // A monospace run is neither hyphenated nor broken at a hyphen it already has: TeX's typewriter
+              // fonts carry \hyphenchar -1, which turns off both.
+              case b: CharBox if !b.monospace =>
                 b.text.indexOf('-') match
                   case -1 =>
-                    Hyphenation(t.language, b.text) match
+                    t.hyphenate(b.text) match
                       case None =>
                       case Some(hyphenation) =>
                         var lastBefore: CharBox = null

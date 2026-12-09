@@ -26,6 +26,11 @@ useful in a document that quotes one language inside another. `en-us` is always 
 break points — a `\softhyphen`, a `\discretionary`, a hyphen already in a word — break a word, and
 `\language{en-us}` or any other tag turns it back on.
 
+Text set in a monospace face — `\mono`, `\ttfamily`, `\code`, or any face whose font declares itself
+fixed-pitch — is never hyphenated, as TeX never hyphenates its typewriter fonts: a command name in
+running text stays whole. A hyphen already in a monospace word is not a break either, and a
+`\softhyphen` there breaks without drawing a hyphen.
+
 ## Where the patterns live
 
 **Five languages are compiled into the texish binary** — `en-us`, `es`, `fr`, `it` and `pt` — so
