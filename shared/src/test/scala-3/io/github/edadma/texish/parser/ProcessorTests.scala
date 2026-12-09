@@ -66,6 +66,49 @@ class ProcessorTests extends AnyFreeSpec with Matchers:
       process("\\def f t {[\\ignorespaces\\t]}\\f{\nwords\nmore}") shouldBe "[words\nmore]"
     }
 
+    "a line break between two braced arguments is skipped, as a space is" in {
+      process("\\def two a b {[\\a|\\b]}\\two{x}\n{y}") shouldBe "[x|y]"
+      process("\\def two a b {[\\a|\\b]}\\two{x} {y}") shouldBe "[x|y]"
+    }
+
+    "a line break and the indentation after it are skipped before an argument" in {
+      process("\\def two a b {[\\a|\\b]}\\two{x}\n    {y}") shouldBe "[x|y]"
+      process("\\def two a b {[\\a|\\b]}\\two{x}  \n \t {y}") shouldBe "[x|y]"
+    }
+
+    "a line break between the macro name and its first argument is skipped" in {
+      process("\\def two a b {[\\a|\\b]}\\two\n{x}\n{y}") shouldBe "[x|y]"
+    }
+
+    "a blank line before an argument is not skipped: the paragraph break stays in place" in {
+      process("\\def two a b {[\\a|\\b]}\\two{x}\n\n{y}") should not be "[x|y]"
+      process("\\def two a b {[\\a|\\b]}\\two{x}\n  \n{y}") should not be "[x|y]"
+    }
+
+    "CRLF line endings between arguments are skipped" in {
+      process("\\def two a b {[\\a|\\b]}\\two{x}\r\n  {y}") shouldBe "[x|y]"
+    }
+
+    "a line break inside an argument still sets a space" in {
+      process("\\def one a {[\\a]}\\one{x\ny}") shouldBe "[x\ny]"
+    }
+
+    "a line break before a primitive's braced argument is skipped" in {
+      process("\\upcase{ab}") shouldBe "AB"
+      process("\\upcase\n{ab}") shouldBe "AB"
+      process("\\upcase\n   {ab}") shouldBe "AB"
+    }
+
+    "a line break before an optional [..] argument is skipped" in {
+      process("\\def f [o:d] a {(\\o|\\a)}\\f\n[1]{x}") shouldBe "(1|x)"
+      process("\\def f [o:d] a {(\\o|\\a)}\\f\n  [1]\n{x}") shouldBe "(1|x)"
+    }
+
+    "a line break not followed by an optional argument is kept" in {
+      process("\\def f [o:d] a {(\\o|\\a)}\\f\n{x}") shouldBe "(d|x)"
+      process("\\def g [o:d] {(\\o)}\\g\nwords") shouldBe "(d)\nwords"
+    }
+
     "\\ignorespaces drops a run of spaces and a single line break together" in {
       process("a\\ignorespaces  \n  b") shouldBe "ab"
     }

@@ -266,7 +266,9 @@ passes.
 \def literal <raw> {\code{\raw}}
 ```
 
-- **named** parameters are read as braced arguments in order — `\greet{Ada}`;
+- **named** parameters are read as braced arguments in order — `\greet{Ada}`. As in TeX, spaces and
+  one line break (with the indentation after it) are skipped before each argument, so the arguments
+  may sit on separate lines; a blank line is a paragraph break and is not skipped;
 - **`[name:default]`** declares an optional parameter, supplied at the call site **positionally, in
   brackets**: `\emph{word}` takes the default, `\emph[light]{word}` overrides it, and a macro with
   two of them is called `\dropcap[3][6]{L}{orem}`;

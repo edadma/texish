@@ -404,7 +404,7 @@ class Processor(val handler: Handler):
     * tail after `]`. A `]` inside a braced group does not close the argument, so `[{a]b}]` reads `{a]b}`.
     */
   def readOptionalArg(pos: CharReader): Option[Vector[Token]] =
-    skipSpaces()
+    val skipped = skipArgumentSpaces()
     peekToken() match
       case Token.Text(s, sp) if s.startsWith("[") =>
         nextToken()
@@ -433,20 +433,24 @@ class Processor(val handler: Handler):
             case Token.EOF(_)            => closed = true
             case other                   => out += other
         Some(out.result())
-      case _ => None
+      case _ =>
+        skipped.foreach(nl => pushBack(Vector(nl)))
+        None
 
   /** Read a `\section*`-style star flag: consume a leading `*` if one follows and return `1`, otherwise consume
     * nothing and return `0`. The `*` is ordinary text, so it may sit at the head of a longer text token; the tail
     * after it is pushed back to be read as the next argument. */
   def readStarFlag(pos: CharReader): Vector[Token] =
-    skipSpaces()
+    val skipped = skipArgumentSpaces()
     peekToken() match
       case Token.Text(s, sp) if s.startsWith("*") =>
         nextToken()
         val rest = s.substring(1)
         if rest.nonEmpty then pushBack(Vector(Token.Text(rest, sp)))
         Vector(Token.Text("1", sp))
-      case _ => Vector(Token.Text("0", pos))
+      case _ =>
+        skipped.foreach(nl => pushBack(Vector(nl)))
+        Vector(Token.Text("0", pos))
 
   /** Read a brace-delimited argument verbatim — the literal characters, with no comment, escape, active-char or
     * macro processing. For URL-like arguments that must survive `//` (otherwise a comment) and other specials.
@@ -483,7 +487,7 @@ class Processor(val handler: Handler):
 
   /** Read a single macro argument (brace-delimited or single token) */
   def readArgument(pos: CharReader): Vector[Token] =
-    skipSpaces()
+    skipArgumentSpaces()
     if !hasMoreTokens then
       handler.error("Unexpected end of input while reading argument", pos)
 
@@ -638,6 +642,24 @@ class Processor(val handler: Handler):
         case _                 => false
       )
     do nextToken()
+
+  /** Skip what TeX skips before an argument: spaces and at most one line break, with the indentation after it. A blank
+    * line is a paragraph break and is not skipped. The line break that was skipped is returned so a caller that ends
+    * up not taking an argument can put it back.
+    */
+  def skipArgumentSpaces(): Option[Token] =
+    skipSpaces()
+    if !hasMoreTokens then None
+    else
+      peekToken() match
+        case nl @ Token.Newline(_) =>
+          nextToken()
+          skipSpaces()
+          if hasMoreTokens && peekToken().isInstanceOf[Token.Newline] then
+            pushBack(Vector(nl))
+            None
+          else Some(nl)
+        case _ => None
 
   /** If the next token is a control sequence or active character bound to a macro, consume it and expand it in
     * place — its arguments read and its body pushed as the next token source — and answer true; otherwise leave the
