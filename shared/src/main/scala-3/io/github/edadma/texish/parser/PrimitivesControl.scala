@@ -110,7 +110,9 @@ object IncludePrimitive extends Primitive:
     // Read the file and push its tokens onto the source stack
     try
       val fileReader = CharReader.fromFile(resolved)
-      val tokenizer = Tokenizer(fileReader)
+      // An included file is read with the document's own active characters, so `&` and `#` mean in it what they
+      // mean in the document — an \halign template in an included file needs both.
+      val tokenizer = Tokenizer(fileReader, proc.activeChars)
       proc.pushTokenizer(tokenizer)
     catch
       case e: Exception =>

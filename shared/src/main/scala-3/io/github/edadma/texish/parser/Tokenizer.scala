@@ -253,8 +253,7 @@ object Tokenizer:
   def apply(input: String, activeChars: Set[Char] = Set('~')): Tokenizer =
     new Tokenizer(CharReader.fromString(input), activeChars)
 
+  // A reader of a file always comes with the document's active characters: an \include read with the defaults
+  // alone lost `&` and `#`, so no \halign template in an included file could find its `#`.
   def apply(reader: CharReader, activeChars: Set[Char]): Tokenizer =
     new Tokenizer(reader, activeChars)
-
-  def apply(reader: CharReader): Tokenizer =
-    new Tokenizer(reader)

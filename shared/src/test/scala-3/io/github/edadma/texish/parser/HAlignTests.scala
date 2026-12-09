@@ -163,6 +163,16 @@ class HAlignTests extends AnyFreeSpec with Matchers:
     case h: HBox    => h.boxes.toList.flatMap(rules)
     case _          => Nil
 
+  "an \\halign in an included file reads its # and & as the document does" in {
+    val rows = hrows(run("\\include{shared/src/test/resources/test-include-halign.parser}"))
+    rows.map(text) shouldBe Seq("[left](right)")
+  }
+
+  "a macro defined in an included file keeps its \\halign template when called from the document" in {
+    val rows = hrows(run("\\include{shared/src/test/resources/test-include-halign-macro.parser}\\cells{x}{y}"))
+    rows.map(text) shouldBe Seq("<x>y")
+  }
+
   "a declaration in a cell ends with the cell, not leaking into later cells or rows" in {
     val rows = run("\\halign{#&#\\cr \\bfseries A&B\\cr C&D\\cr}")
     bold(rows, "A") shouldBe true

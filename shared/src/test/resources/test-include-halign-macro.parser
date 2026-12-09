@@ -1,0 +1,1 @@
+\def cells a b {\halign{<#>&#\cr \a&\b\cr}}

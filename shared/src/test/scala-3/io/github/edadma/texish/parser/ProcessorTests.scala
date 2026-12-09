@@ -549,7 +549,6 @@ class ProcessorTests extends AnyFreeSpec with Matchers:
     "should handle \\include" in {
       process("\\include{shared/src/test/resources/test-include.parser}\\greeting") shouldBe "Hello from included file!"
     }
-
     // ============ TEMPLATE TESTS ============
 
     "Template.render should substitute variables" in {
