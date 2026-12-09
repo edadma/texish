@@ -68,3 +68,6 @@ rule); rows are separated by `\\` and a horizontal rule by `\hline`:
   \hline
 }
 ```
+
+Each cell is a group, as in TeX: a `\bfseries` in one cell sets only that cell. A `|` rule runs the
+full height and depth of its row, however tall the row's tallest cell.

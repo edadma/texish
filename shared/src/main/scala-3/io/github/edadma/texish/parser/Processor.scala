@@ -807,6 +807,24 @@ class Processor(val handler: Handler):
     tokenSources.push(TokenListSource(tokens))
     processTokensUntilDepth(minDepth)
 
+  /** Process a list of tokens as [[processTokenList]] does, first running `start` with the list pushed and the
+    * depth below it — the floor [[peekTokenAbove]] must not read past, so a primitive that looks ahead into its
+    * own body (an alignment looking for `\omit` or `\noalign`) never reads the document after the body. */
+  def processTokenListFrom(tokens: Vector[Token])(start: Int => Unit): Unit =
+    val minDepth = tokenSources.size
+    tokenSources.push(TokenListSource(tokens))
+    start(minDepth)
+    processTokensUntilDepth(minDepth)
+
+  /** The next token without consuming it, reading no source at or below `floor`: at the end of everything above
+    * the floor it answers EOF. A following [[nextToken]] consumes exactly the token this answered. */
+  def peekTokenAbove(floor: Int): Token =
+    if hasMoreTokensAtDepth(floor) then tokenSources.top.peek else Token.EOF(null)
+
+  /** Expand the next token if it is a macro, as [[expandNextMacro]] does, but only when it lies above `floor`. */
+  def expandNextMacroAbove(floor: Int): Boolean =
+    hasMoreTokensAtDepth(floor) && expandNextMacro()
+
   /** Typeset a freshly built source string as part of the current document — re-entrant, so a primitive can
     * synthesize content (a table of contents replaying its entries) and have it processed in place, returning to
     * the enclosing document at the same stack depth. Unlike [[loadModule]] output is not suppressed. */

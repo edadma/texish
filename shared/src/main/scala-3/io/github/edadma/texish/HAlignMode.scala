@@ -1,12 +1,27 @@
 package io.github.edadma.texish
 
-import io.github.edadma.texish.parser.Value
+import io.github.edadma.texish.parser.{Processor, Token, Value}
 
 import scala.collection.mutable.{ArrayBuffer, ListBuffer}
 
-//import pprint.pprintln
+object HAlignMode:
 
-class HAlignMode(val t: Typesetter) extends Mode:
+  /** One column's template, split at its `#`: the u-part set before each entry and the v-part set after it. They
+    * are token lists, not boxes, because they are set with the entry inside the cell's group — so a group the
+    * template opens before `#` and closes after it (`{\ttfamily#}`) encloses the entry, as in TeX.
+    */
+  case class Template(u: Vector[Token], v: Vector[Token])
+
+/** An `\halign` in progress, set as TeX sets one. Each cell — its column's u-part, the entry, the v-part — is set
+  * inside a group of its own, so a declaration or assignment in a cell ends with it (a `\global` one survives).
+  * At the start of each cell, after blanks and macros, a leading `\omit` drops that cell's template; at the start
+  * of each row a `\noalign` interposes vertical material instead. When the table is done every cell is packaged
+  * to its row's height and depth, so a running `\vrule` in any cell spans the whole row.
+  *
+  * `floor` is the token-source depth below the alignment's body: looking ahead never reads past the body.
+  */
+class HAlignMode(val t: Typesetter, proc: Processor, templates: IndexedSeq[HAlignMode.Template], floor: Int)
+    extends Mode:
 
   /** The inter-column glue (TeX's \tabskip), placed before the first column, between columns, and after the last.
     * Read from the `tabskip` variable; absent or zero means columns simply abut, as before.
@@ -18,135 +33,143 @@ class HAlignMode(val t: Typesetter) extends Mode:
       case Some(Value.Dimen(p))                  => Glue(p)
       case Some(Value.Num(n))                    => Glue(n)
       case _                                     => Glue(0)
-  private var state: "START" | "FORMAT_LEFT" | "FORMAT_RIGHT" | "ROW" | "NOALIGN" = "START"
 
-  // `started` flips once the cell receives its first real (non-space) content, so a space at the very start of a
-  // cell entry — e.g. the space after the \cr that ends the previous row — can be dropped, as in TeX.
-  case class Cell(var format: Boolean, material: HBoxBuilder, var started: Boolean = false)
-  case class Format(left: ListBuffer[Box], right: ListBuffer[Box])
-  // `filled` records whether the row received any typeset content; a row opened by a trailing \cr but never
-  // filled is dropped at done() rather than emitted as a blank line (as in TeX).
-  case class Line(var noalign: ListBuffer[Box], row: ArrayBuffer[Cell], var filled: Boolean = false)
+  // BETWEEN: between rows (no cell open); ROW: a cell is open; NOALIGN: inside a \noalign body.
+  private var state: "BETWEEN" | "ROW" | "NOALIGN" = "BETWEEN"
 
-  val format      = new ArrayBuffer[Format]
+  // `templated` is false for an \omit cell. `started` flips once the cell receives its first real (non-space)
+  // content, so a space at the very start of a cell is dropped, as in TeX.
+  case class Cell(templated: Boolean, material: HBoxBuilder, var started: Boolean = false)
+  // A line is either a row of cells or, with `noalign` non-null, the material of one \noalign.
+  case class Line(noalign: ListBuffer[Box], row: ArrayBuffer[Cell])
+
   val content     = new ArrayBuffer[Line]
   var column: Int = 0
 
-  newColumn()
+  if templates.isEmpty then throw TexishException("need at least one column")
 
   override def op(operation: String): Unit =
     operation match
       case "noalign-begin" =>
+        if state != "BETWEEN" then throw TexishException("\\noalign must come at the start of a row")
+        content += Line(new ListBuffer, new ArrayBuffer)
         state = "NOALIGN"
       case "noalign-end" =>
-        newLine()
-        state = "ROW"
-      case "omit" => omit()
+        state = "BETWEEN"
+        startRow()
+      case "omit" =>
+        throw TexishException("\\omit must come first in a cell")
       case "newColumn" =>
-        if state == "NOALIGN" then throw TexishException("can't add a new column in 'noalign'")
-        newColumn()
-      case "newLine"     => newLine()
-      case "placeholder" => placeholder()
-      case _             => throw TexishException(s"illegal operation '$operation'")
+        state match
+          case "ROW" =>
+            endCell()
+            startCell()
+          case "NOALIGN" => throw TexishException("can't add a new column in 'noalign'")
+          case "BETWEEN" => throw TexishException("misplaced & between rows")
+      case "newLine" =>
+        state match
+          case "ROW" =>
+            endCell()
+            if column < templates.length then throw TexishException("too few columns")
+            state = "BETWEEN"
+            startRow()
+          case "NOALIGN" => throw TexishException("misplaced \\cr in 'noalign'")
+          case "BETWEEN" => throw TexishException("misplaced \\cr between rows")
+      case "placeholder" =>
+        state match
+          case "NOALIGN" => throw TexishException("no # in 'noalign'")
+          case _         => throw TexishException("no # in content cell")
+      case _ => throw TexishException(s"illegal operation '$operation'")
 
-  def newColumn(): Unit =
-    state match
-      case "FORMAT_LEFT" => throw TexishException("missing # in column format")
-      case "START" | "FORMAT_RIGHT" =>
-        format += Format(new ListBuffer, new ListBuffer)
-        state = "FORMAT_LEFT"
-      case "ROW" | "NOALIGN" =>
-        if column == format.length then throw TexishException("too many columns")
-        if content.last.row.nonEmpty && content.last.row.last.format then
-          content.last.row.last.material addSeq format(column - 1).right
+  /** Skip the blanks ahead, expanding macros as they are met, and answer the first token that is neither — left
+    * in place. That is how TeX finds an `\omit` or a `\noalign` a macro stands for. */
+  private def lookahead(): Token =
+    var tok = proc.peekTokenAbove(floor)
+    while
+      tok match
+        case Token.Space(_, _) | Token.Newline(_) =>
+          proc.nextToken()
+          true
+        case _ => proc.expandNextMacroAbove(floor)
+    do tok = proc.peekTokenAbove(floor)
+    tok
 
-        content.last.row += Cell(true, new HBoxBuilder(t))
-        content.last.row.last.material addSeq format(column).left
-        column += 1
-
-  def newLine(): Unit =
-    state match
-      case "START"       => throw TexishException("empty format line")
-      case "FORMAT_LEFT" => throw TexishException("missing # in column format")
-      case "FORMAT_RIGHT" =>
-        if format.isEmpty then throw TexishException("need at least one column")
-        state = "ROW"
-      case "ROW" =>
-        if column < format.length then throw TexishException("too few columns")
-        if content.last.row.last.format then content.last.row.last.material addSeq format(column - 1).right
+  /** Begin the next row, unless the body has ended or a `\noalign` comes first. */
+  def startRow(): Unit =
+    lookahead() match
+      case Token.EOF(_)                  =>
+      case Token.ControlSeq("noalign", _) =>
+      case _ =>
+        content += Line(null, new ArrayBuffer)
         column = 0
-      case "NOALIGN" =>
-        column = 0
+        startCell()
 
-    content += Line(null, new ArrayBuffer)
-    newColumn()
+  /** Open the next cell's group and set its u-part — or, for a leading `\omit`, nothing. */
+  private def startCell(): Unit =
+    if column == templates.length then throw TexishException("too many columns")
 
-  def omit(): Unit =
-    state match
-      case "ROW" =>
-        content.last.row.last.material.clear()
-        content.last.row.last.format = false
-        content.last.row.last.started = false // a fresh cell entry: its leading space is dropped too
-      case "NOALIGN" => throw TexishException("\\omit cannot be used in 'noalign'")
-      case _         => throw TexishException("\\omit cannot be used in the format line")
+    val omitted =
+      lookahead() match
+        case Token.ControlSeq("omit", _) =>
+          proc.nextToken()
+          true
+        case _ => false
 
-  def placeholder(): Unit =
-    state match
-      case "START" | "FORMAT_LEFT" => state = "FORMAT_RIGHT"
-      case "FORMAT_RIGHT"          => throw TexishException("only one # in column format")
-      case "ROW"                   => throw TexishException("no # in content cell")
-      case "NOALIGN"               => throw TexishException("no # in 'noalign'")
+    t.enter()
+    cellDepth = t.scopeDepth
+    content.last.row += Cell(!omitted, new HBoxBuilder(t))
+    column += 1
+    state = "ROW"
+    if !omitted then proc.processTokenList(templates(column - 1).u)
+
+  // the group depth inside the open cell's own group: a cell must end where its groups balance
+  private var cellDepth = 0
+
+  /** Set the open cell's v-part and close its group. */
+  private def endCell(): Unit =
+    if content.last.row.last.templated then proc.processTokenList(templates(column - 1).v)
+    if t.scopeDepth != cellDepth then
+      throw TexishException("a cell of an \\halign ends inside a group its template or entry opened")
+    t.exit()
 
   def init(): Unit = ()
 
   def add(box: Box): Unit =
     state match
-      case "START"        => throw TexishException("can't add a box in the START state")
-      case "FORMAT_LEFT"  => format.last.left += box
-      case "FORMAT_RIGHT" => format.last.right += box
+      case "BETWEEN" =>
+        box match
+          case c: CharBox if c.text.forall(_.isWhitespace) => // a space between rows sets nothing
+          case _ => throw TexishException("material between the rows of an \\halign belongs in \\noalign")
       case "ROW" =>
         val cell = content.last.row.last
         box match
           case c: CharBox if !cell.started =>
-            // drop leading whitespace at the start of the cell entry (a pure-space box vanishes entirely)
+            // drop leading whitespace at the start of the cell (a pure-space box vanishes entirely)
             val trimmed = c.text.dropWhile(_.isWhitespace)
             if trimmed.nonEmpty then
               cell.material add (if trimmed.length == c.text.length then c else c.newCharBox(trimmed))
               cell.started = true
-              content.last.filled = true
           case _ =>
             cell.material add box
             cell.started = true
-            content.last.filled = true
       case "NOALIGN" =>
-        if content.last.noalign eq null then content.last.noalign = new ListBuffer
-
         content.last.noalign += box
 
   override def done(): Unit =
-    // A trailing \cr opens a row that never receives content. Drop that empty final row (TeX does the same);
-    // it also has too few cells to take part in the column-width pass, so leaving it would crash.
-    val droppedTrailing =
-      if content.nonEmpty && content.last.noalign == null && !content.last.filled then
-        content.remove(content.length - 1)
-        true
-      else false
+    // A table whose last row has no closing \cr: close that row's open cell now.
+    if state == "ROW" then
+      endCell()
+      if column < templates.length then throw TexishException("too few columns in the last row (missing \\cr?)")
+      state = "BETWEEN"
 
     if content.isEmpty then
       super.done()
       return
 
-    // If the table did not end with \cr, its last row was never closed by newLine; close its final cell's right
-    // template now. (When a trailing \cr was dropped, the real last row is already closed — don't double-add.)
-    if !droppedTrailing && content.last.noalign == null then
-      if content.last.row.length < format.length then
-        throw TexishException("too few columns in the last row (missing \\cr?)")
-      if content.last.row.last.format then content.last.row.last.material addSeq format.last.right
-
     val hboxes   = ArrayBuffer.fill[ArrayBuffer[HBox]](content.length)(new ArrayBuffer[HBox])
-    val colWidth = new Array[Double](format.length)
+    val colWidth = new Array[Double](templates.length)
 
-    for column <- format.indices do
+    for column <- templates.indices do
       val width = content.map(line => if line.noalign ne null then 0 else line.row(column).material.size).max
       colWidth(column) = width
 
@@ -157,12 +180,20 @@ class HAlignMode(val t: Typesetter) extends Mode:
           builder.toSize = width
           hboxes(line) += builder.result.asInstanceOf[HBox]
 
+    // Package every cell to its row's height and depth, as TeX packages the unset boxes of a row: a running \vrule
+    // in a short cell then spans the whole row, not just its own cell's content.
+    for line <- content.indices if content(line).noalign eq null do
+      val cells  = hboxes(line)
+      val height = cells.map(_.ascent).max
+      val depth  = cells.map(_.descent).max
+      for i <- cells.indices do cells(i) = cells(i).packagedTo(height, depth)
+
     val skip = tabskip
     val gap  = skip.naturalSize != 0 || skip.stretch != 0 || skip.shrink != 0
 
     // the assembled table width — every column plus the tabskip glue around and between them — so a running \hrule
     // in a \noalign spans exactly the table
-    val tableWidth = colWidth.sum + (if gap then (format.length + 1) * skip.naturalSize else 0)
+    val tableWidth = colWidth.sum + (if gap then (templates.length + 1) * skip.naturalSize else 0)
 
     for line <- content.indices do
       if content(line).noalign eq null then

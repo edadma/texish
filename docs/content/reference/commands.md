@@ -426,7 +426,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\halign{template \cr rows}` | a column-aligned table; `#` marks the cell slot in the template, `&` separates cells, `\cr` ends a row |
+| `\halign{template \cr rows}` | a column-aligned table; `#` marks the cell slot in the template, `&` separates cells, `\cr` ends a row. Each cell — its template around the entry — is set in a group of its own, so a declaration in a cell ends with it and `{\ttfamily#}` sets the entry in mono; a `\vrule` with no height runs the full height and depth of its row |
 | `\noalign{…}` | between rows of an `\halign`, insert material (often an `\hrule`) outside the column alignment |
 | `\omit` | at the start of a cell, skip its template and set the cell plain |
 | `\tabular{cols}{body}` | the LaTeX form: `cols` is `l`/`c`/`r` columns and `\|` rules; the body uses `&`, `\\` and `\hline` |

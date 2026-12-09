@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import scala.collection.mutable.ArrayBuffer
 
-import io.github.edadma.texish.{Box, CharBox, HBox, Mode, RuleBox, HeadlessTypesetter, Typesetter}
+import io.github.edadma.texish.{Box, CharBox, HBox, Mode, RuleBox, HeadlessTypesetter, TexishException, Typesetter}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -134,6 +134,169 @@ class HAlignTests extends AnyFreeSpec with Matchers:
     val rule = cell.boxes.collectFirst { case r: RuleBox => r }.get
     rule.ascent shouldBe 8.0  // the line's ascent in the stub font
     rule.descent shouldBe 2.0 // and its descent
+  }
+
+  // --- each cell is a group: its u-part, entry and v-part are set inside it, as in TeX ---
+
+  private def runWithHandler(src: String): (Seq[Box], TypesetterHandler) =
+    val t       = new HeadlessTypesetter
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    val cap = new CaptureMode(t)
+    t.push(cap)
+    Console.withOut(new java.io.ByteArrayOutputStream)(proc.process(src))
+    (cap.rows.toSeq, handler)
+
+  private def chars(box: Box): List[CharBox] = box match
+    case c: CharBox => List(c)
+    case h: HBox    => h.boxes.toList.flatMap(chars)
+    case _          => Nil
+
+  private def bold(rows: Seq[Box], mark: String): Boolean =
+    rows.toList.flatMap(chars).collectFirst { case c if c.text.contains(mark) => c.font.style }.get.contains("bold")
+
+  private def cells(row: Box): Seq[HBox] = row.asInstanceOf[HBox].boxes.collect { case h: HBox => h }
+
+  private def rules(box: Box): List[RuleBox] = box match
+    case r: RuleBox => List(r)
+    case h: HBox    => h.boxes.toList.flatMap(rules)
+    case _          => Nil
+
+  "a declaration in a cell ends with the cell, not leaking into later cells or rows" in {
+    val rows = run("\\halign{#&#\\cr \\bfseries A&B\\cr C&D\\cr}")
+    bold(rows, "A") shouldBe true
+    bold(rows, "B") shouldBe false
+    bold(rows, "C") shouldBe false
+    bold(rows, "D") shouldBe false
+  }
+
+  "a declaration in the last cell of a row does not leak into the next row" in {
+    val rows = run("\\halign{#&#\\cr A&\\bfseries B\\cr C&D\\cr}")
+    bold(rows, "B") shouldBe true
+    bold(rows, "C") shouldBe false
+    bold(rows, "D") shouldBe false
+  }
+
+  "a group in the template around # encloses the entry" in {
+    val rows = run("\\halign{{\\bfseries#}&#\\cr A&B\\cr C&D\\cr}")
+    bold(rows, "A") shouldBe true
+    bold(rows, "C") shouldBe true
+    bold(rows, "B") shouldBe false
+    bold(rows, "D") shouldBe false
+  }
+
+  "a template group around # with text before and after it sets all three inside it" in {
+    val rows = run("\\halign{P{\\bfseries X#Y}Q&#\\cr A&B\\cr}")
+    bold(rows, "X") shouldBe true
+    bold(rows, "A") shouldBe true
+    bold(rows, "Y") shouldBe true
+    bold(rows, "P") shouldBe false
+    bold(rows, "Q") shouldBe false
+    bold(rows, "B") shouldBe false
+  }
+
+  "a declaration in a u-part governs its entry and ends with the cell" in {
+    val rows = run("\\halign{\\bfseries#&#\\cr A&B\\cr}")
+    bold(rows, "A") shouldBe true
+    bold(rows, "B") shouldBe false
+  }
+
+  "a \\set in a cell is scoped to the cell" in {
+    val (rows, handler) = runWithHandler("\\set v {old}\\halign{#&#\\cr \\set v {new}A&[\\v]\\cr}")
+    text(hrows(rows).head) should include("[old]")
+    handler.get("v") shouldBe Value.Text("old")
+  }
+
+  "a \\global\\set in a cell survives the cell and the table" in {
+    val (rows, handler) = runWithHandler("\\set v {old}\\halign{#&#\\cr \\global\\set v {new}A&[\\v]\\cr}")
+    text(hrows(rows).head) should include("[new]")
+    handler.get("v") shouldBe Value.Text("new")
+  }
+
+  "\\omit drops the template's group as well as its material" in {
+    val rows = run("\\halign{{\\bfseries Z#}&#\\cr A&B\\cr\\omit C&D\\cr}")
+    bold(rows, "A") shouldBe true
+    bold(rows, "C") shouldBe false
+    text(hrows(rows)(1)) should not include "Z"
+  }
+
+  "a declaration in an \\omit cell is still scoped to the cell" in {
+    val rows = run("\\halign{#&#\\cr \\omit\\bfseries A&B\\cr C&D\\cr}")
+    bold(rows, "A") shouldBe true
+    bold(rows, "B") shouldBe false
+    bold(rows, "C") shouldBe false
+  }
+
+  "a macro that stands for \\omit or \\noalign is recognised at the start of a cell or row" in {
+    val rows = run("\\def o {\\omit}\\def hl {\\noalign{\\hrule}}\\halign{Z#\\cr\\hl A\\cr\\hl \\o B\\cr\\hl}")
+    hrows(rows) should have size 2
+    rows.count(_.isInstanceOf[RuleBox]) shouldBe 3
+    text(hrows(rows)(0)) should include("Z")
+    text(hrows(rows)(1)) should not include "Z"
+  }
+
+  "a declaration in a \\noalign does not leak into the following row" in {
+    val rows = run("\\halign{#\\cr A\\cr\\noalign{\\bfseries X}B\\cr}")
+    bold(rows, "X") shouldBe true
+    bold(rows, "B") shouldBe false
+  }
+
+  "a cell that ends inside a group it opened is an error, not a scope leak" in {
+    val e = the[TexishException] thrownBy run("\\halign{#&#\\cr {A&B}\\cr}")
+    e.getMessage should include("ends inside a group")
+  }
+
+  // --- a running \vrule spans its row, as TeX packages each cell to the row's height and depth ---
+
+  "a running \\vrule in a short cell runs the full height and depth of its row" in {
+    val row  = hrows(run("\\halign{\\vrule#&#\\cr A&\\vbox{\\hbox{B}\\hbox{C}\\hbox{D}}\\cr}")).head
+    val rule = rules(cells(row).head).head
+    row.height should be > 10.0 // taller than one line of the stub font
+    rule.ascent shouldBe row.ascent
+    rule.descent shouldBe row.descent
+  }
+
+  "every running \\vrule in a row, in every column, spans the row" in {
+    val row = hrows(run("\\halign{\\vrule#&\\vrule\\hfil#\\hfil\\vrule\\cr A&\\vbox{\\hbox{B}\\hbox{C}}\\cr}")).head
+    val all = rules(row)
+    all should have size 3
+    all.foreach { r =>
+      r.ascent shouldBe row.ascent
+      r.descent shouldBe row.descent
+    }
+  }
+
+  "a cell packaged to its row keeps the row's own height and depth" in {
+    val row = hrows(run("\\halign{#&#\\cr A&\\vbox{\\hbox{B}\\hbox{C}}\\cr}")).head
+    cells(row).foreach { c =>
+      c.ascent shouldBe row.ascent
+      c.descent shouldBe row.descent
+    }
+  }
+
+  "a \\vrule with an explicit height and depth in a cell keeps them" in {
+    val row  = hrows(run("\\halign{\\vrule height:3 depth:1 #&#\\cr A&\\vbox{\\hbox{B}\\hbox{C}}\\cr}")).head
+    val rule = rules(cells(row).head).head
+    rule.ascent shouldBe 3.0
+    rule.descent shouldBe 1.0
+  }
+
+  "a row whose tallest thing is a rule sets the height a running rule spans" in {
+    val row = hrows(run("\\halign{\\vrule#&#\\cr A&\\vrule height:20 depth:5\\cr}")).head
+    row.ascent shouldBe 20.0
+    row.descent shouldBe 5.0
+    val running = rules(cells(row).head).head
+    running.ascent shouldBe 20.0
+    running.descent shouldBe 5.0
+  }
+
+  "each row's running rules span that row only" in {
+    val rs = hrows(run("\\halign{\\vrule#\\cr A\\cr\\vbox{\\hbox{B}\\hbox{C}}\\cr}"))
+    rules(rs(0)).head.ascent shouldBe 8.0
+    rules(rs(0)).head.descent shouldBe 2.0
+    rules(rs(1)).head.ascent shouldBe rs(1).ascent
+    rules(rs(1)).head.descent shouldBe rs(1).descent
   }
 
   "& and # are literal characters outside a table" in {

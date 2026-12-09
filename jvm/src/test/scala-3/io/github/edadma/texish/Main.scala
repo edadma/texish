@@ -66,13 +66,10 @@ object Main extends SimpleSwingApplication:
         //        t.paragraph()
         //        t.fil
 
-        t.halign
-          .add("(").op("placeholder").add(")").add(" ").fil
-          .op("newColumn").add("[").op("placeholder").add("]").fil
-          .op("newLine")
-          .add("asdf").op("newColumn").add("zxcv")
-          .op("newLine").op("noalign-begin").add("noalign").op("noalign-end")
-          .add("asdf").add(" ").add("1").op("newColumn").add("zxcv 1")
+        val handler = new parser.TypesetterHandler(t)
+        val proc    = new parser.Processor(handler)
+        parser.registerTypesettingPrimitives(proc, handler)
+        proc.process("\\halign{(#) \\hfil&[#]\\hfil\\cr asdf&zxcv\\cr\\noalign{noalign}asdf 1&zxcv 1\\cr}")
 
 //        t.hbox().add("[one]").done()
 //        t.hbox().add("[two]").done()

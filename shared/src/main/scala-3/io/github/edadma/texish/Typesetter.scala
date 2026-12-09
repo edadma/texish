@@ -1031,6 +1031,9 @@ abstract class Typesetter:
   def set(pairs: Seq[(String, Any)]): Unit =
     scopes(0) ++= pairs.map((k, v) => (k, Value.from(v)))
 
+  /** How many groups are open — what a construct that opens a group checks to find it still innermost. */
+  def scopeDepth: Int = scopes.length
+
   def enter(): Unit =
     scopes push scopes.top
     set("saved_font", currentFont)
@@ -1443,9 +1446,11 @@ abstract class Typesetter:
 
   def pop: Mode = modeStack.pop()
 
-  def halign: Typesetter =
-    push(new HAlignMode(this))
-    this
+  /** Begin an `\halign` with these column templates, whose body's tokens lie above source depth `floor`. */
+  def halign(proc: parser.Processor, templates: IndexedSeq[HAlignMode.Template], floor: Int): HAlignMode =
+    val mode = new HAlignMode(this, proc, templates, floor)
+    push(mode)
+    mode
 
   // ---- Hyphenation ----
 
