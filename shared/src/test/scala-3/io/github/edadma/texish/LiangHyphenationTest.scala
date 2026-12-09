@@ -166,15 +166,18 @@ class LiangHyphenationTest extends AnyFlatSpec with Matchers:
   }
 
   it should "select a hyphenation language per document, not globally" in {
-    Hyphenation.enableEmbedded("en-us")
+    Hyphenation.enableEmbedded("fr")
     val withLang = new HeadlessTypesetter
-    withLang.language = Some("en-us")
+    withLang.language = Some("fr")
     val without = new HeadlessTypesetter
-    // the document that selected a language hyphenates; a fresh document does not, no matter what any other
-    // document or concurrently-running suite has loaded or selected
+    without.language = None
+    val fresh = new HeadlessTypesetter
+    // each document hyphenates in the language it selected, or not at all once it turned hyphenation off, and a
+    // fresh document is in the default language, no matter what any other document or concurrently-running suite
+    // has loaded or selected
     Hyphenation(withLang.language, "pneumonoultramicroscopicsilicovolcanoconiosis") should not be None
-    without.language shouldBe None
     Hyphenation(without.language, "pneumonoultramicroscopicsilicovolcanoconiosis") shouldBe None
+    fresh.language shouldBe Some("en-us")
   }
 
   // Real English word hyphenation tests

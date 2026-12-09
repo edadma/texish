@@ -9,15 +9,27 @@ moment leaves a line full of gaps — and the narrower the measure, the worse it
 breaker has a break inside almost every long word and can choose the one that costs least.
 
 texish breaks words with Liang's algorithm, the one TeX uses, reading the same pattern files a TeX
-installation reads. Nothing is hyphenated until a document says which language it is written in:
+installation reads. As in TeX, a document is in US English until it says otherwise: with no command
+at all, English is hyphenated by the `en-us` patterns compiled into texish. A document in another
+language names it:
 
 ```texish
-\usehyphenation{en-us}
+\usehyphenation{fr}
 ```
 
 That loads the patterns for a language tag and makes it the document's language. Everything set
 afterwards is hyphenated by it, and `\language{tag}` switches back to a language already loaded —
-useful in a document that quotes one language inside another.
+useful in a document that quotes one language inside another. `en-us` is always available to
+`\language`.
+
+`none` turns hyphenation off: after `\usehyphenation{none}` (or `\language{none}`) only explicit
+break points — a `\softhyphen`, a `\discretionary`, a hyphen already in a word — break a word, and
+`\language{en-us}` or any other tag turns it back on.
+
+Text set in a monospace face — `\mono`, `\ttfamily`, `\code`, or any face whose font declares itself
+fixed-pitch — is never hyphenated, as TeX never hyphenates its typewriter fonts: a command name in
+running text stays whole. A hyphen already in a monospace word is not a break either, and a
+`\softhyphen` there breaks without drawing a hyphen.
 
 ## Where the patterns live
 

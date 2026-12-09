@@ -111,7 +111,7 @@ object KnuthPlass:
     // Convert boxes to items, expanding hyphenation points. Trailing discardables are dropped, as TeX drops
     // a paragraph's final glue before appending \parfillskip — otherwise a break at that last glue would
     // offer a legal empty final line.
-    val allItems = buildItems(boxes, hyphenpenalty, t.language)
+    val allItems = buildItems(boxes, hyphenpenalty, (word: String) => t.hyphenate(word))
     val items    = allItems.take(allItems.lastIndexWhere(it => !isDiscardable(it)) + 1)
 
     if items.isEmpty then return Some(Seq.empty)
@@ -421,6 +421,15 @@ object KnuthPlass:
     Some(lines.toSeq)
 
   private[texish] def buildItems(boxes: Seq[Box], hyphenpenalty: Double, hyphLang: Option[String]): Seq[Item] =
+    buildItems(boxes, hyphenpenalty, (word: String) => Hyphenation(hyphLang, word))
+
+  /** The breaker's items for `boxes`, offering the hyphenation points `hyphenate` gives each word — except a word
+    * set in a monospace face, which TeX never hyphenates. */
+  private[texish] def buildItems(
+      boxes: Seq[Box],
+      hyphenpenalty: Double,
+      hyphenate: String => Option[Iterator[(String, String)]],
+  ): Seq[Item] =
     val items = ArrayBuffer[Item]()
 
     for (box, idx) <- boxes.zipWithIndex do
@@ -438,7 +447,7 @@ object KnuthPlass:
           appendCharacterBreaks(items, cb, idx)
         case cb: CharBox =>
           // Check for hyphenation opportunities, in the document's active language
-          Hyphenation(hyphLang, cb.text) match
+          (if cb.monospace then None else hyphenate(cb.text)) match
             case Some(hyphenation) =>
               // A word already carrying a hyphen — `Croyez-vous`, `self-evident` — must not be offered a
               // break beside it: the line would end with the hyphen it already has and the one added for the

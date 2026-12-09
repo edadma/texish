@@ -24,8 +24,9 @@ class UseHyphenationTests extends AnyFreeSpec with Matchers:
   }
 
   "a language that is a file in the tree is loaded the same way" in {
-    run("\\usehyphenation{de-1996}").language shouldBe Some("de-1996")
-    Hyphenation.isLoaded("de-1996") shouldBe true
+    val t = run("\\usehyphenation{de-1996}")
+    t.language shouldBe Some("de-1996")
+    t.hyphenationBindings.contains("de-1996") shouldBe true
   }
 
   "a tag texish ships no patterns for says so, and says where to get some" in {

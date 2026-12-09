@@ -30,21 +30,27 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
         val path = evalArg(proc, pos)
         (lang, path) match
           case (Value.Text(l), Value.Text(p)) =>
-            Hyphenation.loadPatterns(l, p)
-            handler.typesetter.language = Some(l)
+            val t = handler.typesetter
+            t.hyphenationBindings += (l -> LiangHyphenation.fromFile(p))
+            t.language = Some(l)
           case _ => handler.error("\\loadhyphenation expects {language}{path}", pos)
     },
   )
 
-  // language - 1 braced arg: switch active hyphenation language
+  // language - 1 braced arg: switch active hyphenation language among those loaded; the default language is
+  // always available, and `none` turns hyphenation off
   proc.registerPrimitive(
     "language",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val arg = evalArg(proc, pos)
         arg match
+          case Value.Text(Hyphenation.Off) => handler.typesetter.language = None
           case Value.Text(lang) =>
-            if Hyphenation.isLoaded(lang) then handler.typesetter.language = Some(lang)
+            val t = handler.typesetter
+            if t.hyphenationBindings.contains(lang) || Hyphenation.isLoaded(lang) || lang == Hyphenation.DefaultLanguage
+            then
+              handler.typesetter.language = Some(lang)
             else handler.error(s"\\language: no hyphenation patterns loaded for '$lang'", pos)
           case _ => handler.error("\\language expects a language name", pos)
     },
@@ -55,14 +61,21 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
   // pattern file -- the TeX-format equivalent of loading hyphen.tex. Five languages are compiled into the
   // binary and the rest are files in the installation's hyphenation/ folder; the two are one command here,
   // because which tier a language is in is a packaging detail and not something a document should know.
+  // A document starts in en-us; `none` turns hyphenation off. Every call searches from the document asking, so
+  // a pattern file beside it wins even for a language the document was already hyphenating, the default included.
   proc.registerPrimitive(
     "usehyphenation",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         evalArg(proc, pos) match
+          case Value.Text(Hyphenation.Off) => handler.typesetter.language = None
           case Value.Text(lang) =>
-            if Hyphenation.enable(lang, proc.currentDir) then handler.typesetter.language = Some(lang)
-            else handler.error(s"\\usehyphenation: ${Hyphenation.unavailableNote(lang)}", pos)
+            Hyphenation.resolve(lang, proc.currentDir) match
+              case Some(patterns) =>
+                val t = handler.typesetter
+                t.hyphenationBindings += (lang -> patterns)
+                t.language = Some(lang)
+              case None => handler.error(s"\\usehyphenation: ${Hyphenation.unavailableNote(lang)}", pos)
           case _ => handler.error("\\usehyphenation expects a language tag, e.g. \\usehyphenation{en-us}", pos)
     },
   )

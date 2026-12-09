@@ -162,12 +162,14 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
 
   // \softhyphen — a discretionary hyphen: a break point that, if taken, ends the line with a hyphen in the
   // current font and nothing on the next line. It is \discretionary{-}{}{} with the hyphen drawn from the active
-  // face. (TeX spells this \-, but texish reserves \- for subtraction, so the command is named in full.)
+  // face. (TeX spells this \-, but texish reserves \- for subtraction, so the command is named in full.) In a
+  // monospace face the break stays but draws no hyphen, as TeX's \- does in a font whose \hyphenchar is -1.
   proc.registerPrimitive(
     "softhyphen",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        t.add(new DiscretionaryBox(Seq(new CharBox(t, "-")), Seq.empty, Seq.empty))
+        val pre = if t.isMonospace(t.currentFont) then Seq.empty else Seq(new CharBox(t, "-"))
+        t.add(new DiscretionaryBox(pre, Seq.empty, Seq.empty))
     },
   )
 
