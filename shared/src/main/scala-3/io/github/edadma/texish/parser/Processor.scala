@@ -761,8 +761,8 @@ class Processor(val handler: Handler):
               // signs alone after the colon apply to the argument that follows (`to:-\w`), as before a literal
               if isSignRun(rest) then applySigns(rest, evalSignedArgumentExpr(pos), pos)
               else if rest.nonEmpty then
-                // Value is in the same token after the colon (e.g., "to:100")
-                parseSimpleValue(rest)
+                // Value is in the same token after the colon (e.g., "to:100"), possibly a factor of a length
+                applyFactor(Vector(Token.Text(rest, pos)), parseSimpleValue(rest), pos)
               else
                 // Value is in the next argument (e.g., "to:" followed by "{...}" or "\var")
                 evalSignedArgumentExpr(pos)
@@ -1003,7 +1003,63 @@ class Processor(val handler: Handler):
         stripOuterBraces(arg) match
           case Token.Text(s, _) +: rest if isSignRun(s) && rest.exists(!_.isInstanceOf[Token.Space]) =>
             applySigns(s, quantity(evalTokensExpr(rest.dropWhile(_.isInstanceOf[Token.Space]), pos)), pos)
-          case ts => quantity(evalTokensExpr(ts, pos))
+          case ts @ Vector(Token.Text(s, _), Token.ControlSeq(_, _)) if numberToken(s) =>
+            applyFactor(ts, Value.Num(s.toDouble), pos)
+          case ts => applyFactor(ts, quantity(evalTokensExpr(ts, pos)), pos)
+
+  /** The names of the built-in length parameters, which hold their value as a bare number of points. */
+  private val lengthParameters = Set(
+    "parindent", "hsize", "vsize", "lineskiplimit", "emergencystretch", "hoffset", "voffset", "hangindent",
+  )
+
+  /** TeX's `<factor><dimen>` (TeXbook ch. 10): a number written directly before a length — `0.48\hsize`, `.5\wd a`,
+    * `-1.5\baselineskip` — is that multiple of the length. The length may be a length parameter, a user length,
+    * a glue parameter (its natural width) or a box dimension (`\wd`, `\ht`, `\dp`). It is read from the tokens
+    * that follow a factor read as a lone number (`ts`), from the stream when unbraced and from the braces when
+    * braced. A number followed by a control sequence that is not a quantity (`2\par`) stays a number; one followed
+    * by a number variable (`0.5\pageno`) or by something undefined (`0.5\nosuch`) is an error, since the factor
+    * can only have been meant for a length.
+    */
+  private[parser] def applyFactor(ts: Vector[Token], v: Value, pos: CharReader): Value =
+    def lengthValue(name: String, csPos: CharReader): Option[Double] =
+      handler.get(name) match
+        case Value.Dimen(p)                  => Some(p.toDouble)
+        case Value.Glue(n, _, _, _, _)       => Some(n.toDouble)
+        case Value.Native(g: io.github.edadma.texish.Glue) => Some(g.naturalSize)
+        case Value.Num(n) if lengthParameters(name) => Some(n.toDouble)
+        case Value.Num(_) =>
+          handler.error(s"a factor needs a length after it, but \\$name is a number, not a length", csPos)
+        case Value.Undefined if name == "wd" || name == "ht" || name == "dp" =>
+          lastResult = None
+          primitives(name).execute(this, csPos)
+          takeResult.flatMap(points)
+        case Value.Undefined if !primitives.contains(name) =>
+          handler.error(s"a factor needs a length after it, but \\$name is not defined", csPos)
+        case _ => None
+    def scale(f: Double, len: Double): Value = Value.Dimen(f * len)
+    v match
+      case Value.Num(f) =>
+        ts match
+          case Vector(Token.Text(s, _)) if numberToken(s) =>
+            skipSpaces()
+            if hasMoreTokens then
+              peekToken() match
+                case Token.ControlSeq(name, csPos) =>
+                  // look before consuming: a quantity-free control sequence belongs to what follows
+                  val consumed = nextToken()
+                  lengthValue(name, csPos) match
+                    case Some(len) => scale(f.toDouble, len)
+                    case None =>
+                      pushBack(Vector(consumed))
+                      v
+                case _ => v
+            else v
+          case Vector(Token.Text(s, _), Token.ControlSeq(name, csPos)) if numberToken(s) && name != "wd" && name != "ht" && name != "dp" =>
+            lengthValue(name, csPos).fold(v)(len => scale(f.toDouble, len))
+          case _ => v
+      case _ => v
+
+  private def numberToken(s: String): Boolean = s.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)")
 
   /** Text that reads as a dimension or a number — what a macro's body evaluates to — as that quantity. */
   private def quantity(v: Value): Value = v match

@@ -85,6 +85,25 @@ so `\set`, `\the\name` and a bare `\name` inside an expression (`\hbox to:\hsize
 last until the enclosing group closes, and are read when the paragraph breaks, so end the paragraph
 inside the group.
 
+### A factor times a length
+
+Wherever a dimension is read (`\hsize`, `\kern`, `\hskip`, `\hbox to:`, `\hrule width:`, `\raise`,
+`\setlength`, ...) a number written directly before a length is that multiple of it, as in TeX:
+
+```texish
+\hsize 0.48\hsize
+\hbox to:0.5\hsize{left\hfil}
+\kern 2\parindent
+\parindent -1.5\baselineskip
+\setlength gap {.25\wd title}
+```
+
+The length may be a length parameter, a user length, a glue parameter (its natural width) or a box
+dimension (`\wd`, `\ht`, `\dp`); it is read at the moment of use. The factor is a signed integer or
+decimal (`.5`, `0.48`, `2`). A number before something that is not a length is an error: `0.5\nosuch` and
+`0.5\pageno` (an integer, not a length) both report that a factor needs a length. A number before a
+unit (`0.5in`) is unchanged.
+
 ## Inter-line and inter-word spacing
 
 | Variable | Default | Meaning |

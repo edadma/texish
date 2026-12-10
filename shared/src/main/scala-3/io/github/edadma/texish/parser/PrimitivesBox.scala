@@ -257,7 +257,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = Value.display(evalArg(proc, pos))
-        lengthAssign(proc, name, proc.evalArgumentExpr(pos))
+        lengthAssign(proc, name, proc.evalSignedArgumentExpr(pos))
     },
   )
   proc.registerPrimitive(
