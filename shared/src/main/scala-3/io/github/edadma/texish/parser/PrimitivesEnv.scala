@@ -141,6 +141,12 @@ object EndPrimitive extends Primitive:
 
 // ============ ESCAPE SEQUENCES ============
 
-class LiteralPrimitive(val literal: String) extends Primitive:
+/** A command that stands for a fixed string wherever the text it sets is read as a value (a string function's
+  * argument, a `\set`). */
+trait FixedText:
+  def text: String
+
+class LiteralPrimitive(val literal: String) extends Primitive with FixedText:
+  def text = literal
   def execute(proc: Processor, pos: CharReader): Unit =
     proc.handler.text(literal)

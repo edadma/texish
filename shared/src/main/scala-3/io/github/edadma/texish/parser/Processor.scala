@@ -1059,6 +1059,8 @@ class Processor(val handler: Handler):
       depth == 0 && !closedEarly && tokens.last.isInstanceOf[Token.EndGroup]
     }
 
+  private def isBlank(t: Token): Boolean = t.isInstanceOf[Token.Space] || t.isInstanceOf[Token.Newline]
+
   /** Replace every command that stands for a fixed string — `\textendash`, `\S`, `\&` — and every parameterless
     * macro whose body does, by that text, so a value built from tokens contains the characters the command sets on
     * the page. A name that a variable or a macro with parameters has taken over is left alone. */
@@ -1081,8 +1083,13 @@ class Processor(val handler: Handler):
                   if inlined.exists(_.isInstanceOf[Token.ControlSeq]) then None else Some(inlined)
                 case Value.Undefined =>
                   primitives.get(name) match
-                    case Some(l: LiteralPrimitive) => Some(Vector(Token.Text(l.literal, csPos)))
-                    case _                         => None
+                    case Some(l: FixedText) => Some(Vector(Token.Text(l.text, csPos)))
+                    case Some(_)            => None
+                    // a name nothing defines is an error in a value as it is in a document
+                    case None =>
+                      handler.command(name, Seq.empty, csPos) match
+                        case Value.Nil | Value.Undefined => Some(Vector.empty)
+                        case v                           => Some(Vector(Token.Text(Value.display(v), csPos)))
                 case _ => None
             replacement match
               case Some(ts) =>
@@ -1112,7 +1119,7 @@ class Processor(val handler: Handler):
           case Value.Undefined =>
             // Try executing as primitive that sets a result
             primitives.get(name) match
-              case Some(l: LiteralPrimitive) => Value.Text(l.literal)
+              case Some(l: FixedText) => Value.Text(l.text)
               case Some(prim) =>
                 lastResult = None
                 val savedSuppress = handler.outputSuppressed
@@ -1138,10 +1145,20 @@ class Processor(val handler: Handler):
         handler.get(name) match
           // A macro overrides a same-named primitive: read its arguments from the remaining tokens, expand, and
           // evaluate the body as an expression so a value-yielding macro composes inside other expressions.
+          // A macro with no parameters reads nothing from what follows it, so the tokens after it are more of the
+          // value: its text, then theirs (less the space that ended its name).
+          case Value.Macro(params, body, _) if params.isEmpty && tokens.tail.exists(!isBlank(_)) =>
+            val rest = tokens.tail match
+              case Token.Space(_, _) +: r if name.forall(_.isLetter) => r
+              case r                                                 => r
+            val tail = rest match
+              case Vector(Token.Text(s, _)) => s
+              case r                        => Value.display(evalTokensExpr(r, pos))
+            Value.Text(Value.display(evalMacroExpr(params, body, Vector.empty, csPos)) + tail)
           case Value.Macro(params, body, _) => evalMacroExpr(params, body, tokens.tail, csPos)
           case _ =>
             primitives.get(name) match
-              case Some(_: LiteralPrimitive) => evalTokens(inlineLiterals(tokens), handler)
+              case Some(_: FixedText) => evalTokens(inlineLiterals(tokens), handler)
               case Some(prim) =>
                 // Run the WHOLE token run as content and take its value, exactly as a macro body is taken.
                 // Reading the arguments off a pushed source and calling the primitive once is not enough for a

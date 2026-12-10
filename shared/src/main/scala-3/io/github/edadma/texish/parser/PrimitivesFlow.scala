@@ -90,7 +90,8 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
   proc.registerPrimitive(
     "ldots",
-    new Primitive {
+    new Primitive with FixedText {
+      def text = "…" // in text; math mode builds its own atom and is not a value
       def execute(proc: Processor, pos: CharReader): Unit =
         t.mode match
           case m: MathMode => addLowDots(m)
@@ -99,7 +100,8 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   )
   proc.registerPrimitive(
     "dots",
-    new Primitive {
+    new Primitive with FixedText {
+      def text = "…"
       def execute(proc: Processor, pos: CharReader): Unit =
         t.mode match
           case m: MathMode => if nextIsBinOrRel(proc, m) then m.addCommand("cdots") else addLowDots(m)

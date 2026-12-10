@@ -97,7 +97,57 @@ class StringFunctionValueTests extends AnyFreeSpec with Matchers:
     "a variable named like a literal command wins" in {
       value("\\set S {q}\\set x {\\upcase{a\\S b}}") shouldBe "AQ B"
     }
-    "an unknown command contributes nothing, as before" in {
-      value("\\set x {\\upcase{a\\nosuchcommand b}}") shouldBe "A B"
+    "a parameterless macro at the head, middle and tail of the argument" in {
+      value("\\def d {\\textendash}\\set x {\\upcase{\\d b}}") shouldBe "–B"
+      value("\\def d {\\textendash}\\set x {\\upcase{a\\d b}}") shouldBe "A–B"
+      value("\\def d {\\textendash}\\set x {\\upcase{ab\\d}}") shouldBe "AB–"
+      value("\\def d {\\textendash}\\set x {\\upcase{\\d}}") shouldBe "–"
+    }
+    "a head macro whose body holds a group" in {
+      value("\\def d {{q\\textendash}}\\set x {\\upcase{\\d b}}") shouldBe "Q–B"
+    }
+    "a head macro followed by digits keeps them as written" in {
+      value("\\def d {a}\\set x {\\upcase{\\d 1.e4}}") shouldBe "A1.E4"
+    }
+    "a head macro that sets a variable still evaluates" in {
+      value("\\def n {\\calc{2 + 3}}\\set x {\\n}") shouldBe "5"
+    }
+  }
+
+  "mode-sensitive text commands are their character in a value" - {
+    def typeset(src: String): String =
+      val t       = new io.github.edadma.texish.HeadlessTypesetter
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      proc.process(src)
+      Value.display(handler.get("x"))
+
+    "\\ldots" in {
+      typeset("\\set x {\\upcase{a\\ldots b}}") shouldBe "A…B"
+      typeset("\\set x {\\size{\\ldots}}") shouldBe "1"
+    }
+    "\\dots" in { typeset("\\set x {\\upcase{a\\dots b}}") shouldBe "A…B" }
+    "\\textendash under the typesetting handler" in {
+      typeset("\\set x {\\downcase{A\\textendash B}}") shouldBe "a–b"
+    }
+  }
+
+  "an unknown command in a value is an error, as in a document" - {
+    def typesetError(src: String): String =
+      val t       = new io.github.edadma.texish.HeadlessTypesetter
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      (the[io.github.edadma.texish.TexishException] thrownBy proc.process(src)).getMessage
+
+    "inside a string function's argument" in {
+      typesetError("\\set x {\\upcase{a\\nosuchcommand b}}") should include("Unknown command: \\nosuchcommand")
+    }
+    "at the head of the argument" in {
+      typesetError("\\set x {\\upcase{\\nosuchcommand b}}") should include("Unknown command: \\nosuchcommand")
+    }
+    "typeset directly" in {
+      typesetError("\\upcase{a\\nosuchcommand b}") should include("Unknown command: \\nosuchcommand")
     }
   }
