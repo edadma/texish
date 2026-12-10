@@ -177,3 +177,56 @@ class BoxRegisterTests extends AnyFreeSpec with Matchers:
     proc.process("\\def measure t {\\setbox a \\hbox{\\t}\\wd a}\\set w {\\measure{ABCD}}")
     proc.handler.get("w") shouldBe Value.Dimen(24)
   }
+
+  /** The text a source writes, read back through \error (which stops with its expanded argument as the message). */
+  private def written(src: String): String =
+    val (_, proc) = fixture()
+    val e         = intercept[TexishException](proc.process("\\setbox a \\hbox{AB}" + src))
+    e.getMessage
+
+  "a box dimension in a text context is written, not dropped (\\message, \\error)" in {
+    written("\\error{w=\\wd a}") should include("w=12pt")
+    written("\\error{h=\\ht a}") should include("h=8pt")
+    written("\\error{d=\\dp a}") should include("d=2pt")
+  }
+
+  "\\the accepts \\wd, \\ht and \\dp" in {
+    written("\\error{w=\\the\\wd a h=\\the\\ht a d=\\the\\dp a}") should include("w=12pt h=8pt d=2pt")
+    val (_, proc) = fixture()
+    proc.process("\\setbox a \\hbox{AB} \\set w {\\the\\wd a}")
+    proc.handler.get("w") shouldBe Value.Dimen(12.0)
+  }
+
+  "\\the of an unset box register is the \\wd error, not text" in {
+    val (_, proc) = fixture()
+    an[TexishException] should be thrownBy proc.process("\\the\\wd nobox")
+  }
+
+  "\\the of a name that is not a variable is an error naming it" in {
+    val (_, proc) = fixture()
+    val e         = intercept[TexishException](proc.process("\\the\\nosuchthing"))
+    e.getMessage should include("nosuchthing")
+    e.getMessage should not include "<undefined>"
+  }
+
+  "\\the of a variable still writes its value" in {
+    val (_, proc) = fixture()
+    val e         = intercept[TexishException](proc.process("\\set k {7}\\error{\\the\\k}"))
+    e.getMessage should include("7")
+  }
+
+  "dimensions print rounded to five decimals with trailing zeros dropped" in {
+    Value.display(Value.Dimen(22.500000000000004)) shouldBe "22.5pt"
+    Value.display(Value.Dimen(22.5)) shouldBe "22.5pt"
+    Value.display(Value.Dimen(10)) shouldBe "10pt"
+    Value.display(Value.Dimen(1.0 / 3)) shouldBe "0.33333pt"
+    Value.display(Value.Dimen(2.0 / 3)) shouldBe "0.66667pt"
+    Value.display(Value.Dimen(-0.000001)) shouldBe "0pt"
+    Value.display(Value.Dimen(-1.25)) shouldBe "-1.25pt"
+    Value.display(Value.Dimen(0.1 + 0.2)) shouldBe "0.3pt"
+    Value.display(Value.Dimen(1e7)) shouldBe "10000000pt"
+  }
+
+  "a glue's parts print rounded the same way" in {
+    Value.display(Value.Glue(0.1 + 0.2, 1.0 / 3, 0, 0, 0)) shouldBe "0.3pt plus 0.33333pt"
+  }

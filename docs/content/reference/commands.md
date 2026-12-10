@@ -807,7 +807,7 @@ linework and the run-time overlay cannot drift out of register.
 | `\= \!= \< \> \<= \>=` | comparisons (each yields a capturable boolean); `\=` compares sequences and maps by contents, and counts an unset name and an empty value as alike |
 | `\for … \done` | iteration over a known sequence; in a value position it is worth the text it wrote |
 | `\while {condition} {body}` | iteration until a condition goes false, re-read each time |
-| `\the\name` | output a variable's value (`\the\pageno`, `\the\hsize`, …) |
+| `\the\name` | output a variable's value (`\the\pageno`, `\the\hsize`, …), or a box's size (`\the\wd box`, `\the\ht box`, `\the\dp box`); any other name is an error. Dimensions print as TeX prints them: up to five decimals of `pt`, trailing zeros dropped (`22.5pt`) |
 | `\seq{…}` `\words{s}` `\head` `\tail` `\last` `\size` `\cat` `\range{a}{b}` | sequences; `\words` splits on whitespace, `\range` counts `a`–`b`, `\last` is the final element |
 | `\upcase{…}` `\downcase{…}` `\trim{…}` | uppercase / lowercase / strip surrounding whitespace; a symbol command in the argument (`\textendash`, `\S`, `\&`, …) counts as its character, so `\upcase{a\textendash b}` is `A– B`: the value is the text typesetting would set, and a command does not swallow the space after it (write `\textendash{}` for none) |
 | `\map{…}` `\mapset` `\mapget` `\maphas` `\mapdel` | keyed maps |

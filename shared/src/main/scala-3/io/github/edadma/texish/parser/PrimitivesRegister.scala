@@ -94,7 +94,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = proc.readIdentifier(pos)
-        proc.setResult(Value.Dimen(boxRegister(proc, handler, name, "wd", pos).width))
+        valueResult(proc, Value.Dimen(boxRegister(proc, handler, name, "wd", pos).width))
     },
   )
   proc.registerPrimitive(
@@ -102,7 +102,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = proc.readIdentifier(pos)
-        proc.setResult(Value.Dimen(boxRegister(proc, handler, name, "ht", pos).ascent))
+        valueResult(proc, Value.Dimen(boxRegister(proc, handler, name, "ht", pos).ascent))
     },
   )
   proc.registerPrimitive(
@@ -110,7 +110,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = proc.readIdentifier(pos)
-        proc.setResult(Value.Dimen(boxRegister(proc, handler, name, "dp", pos).descent))
+        valueResult(proc, Value.Dimen(boxRegister(proc, handler, name, "dp", pos).descent))
     },
   )
 

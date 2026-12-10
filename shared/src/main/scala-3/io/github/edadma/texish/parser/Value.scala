@@ -95,6 +95,15 @@ object Value:
     case Native(g: io.github.edadma.texish.Glue) => Some(g.naturalSize)
     case _        => None
 
+  /** A length in points as TeX prints it: rounded to five decimal places (TeX's own precision, so accumulated
+    * floating-point error such as 22.500000000000004 disappears), trailing zeros dropped, whole values bare. */
+  def points(d: Double): String =
+    if d.isNaN || d.isInfinite then d.toString
+    else
+      val r = BigDecimal(d).setScale(5, BigDecimal.RoundingMode.HALF_EVEN)
+      val s = r.bigDecimal.stripTrailingZeros.toPlainString
+      if s == "-0" then "0" else s
+
   /** Convert a value to its display string */
   def display(v: Value): String = v match
     case Text(s)       => s
@@ -103,13 +112,13 @@ object Value:
     case Seq(items)    => items.map(display).mkString("[", ", ", "]")
     case Map(entries)  => entries.map((k, v) => s"$k: ${display(v)}").mkString("{", ", ", "}")
     case Macro(_, _, _) => "<macro>"
-    case Dimen(pts)    => (if pts.isWhole then pts.toLong.toString else pts.toString) + "pt"
+    case Dimen(pts)    => points(pts) + "pt"
     case Point(x, y)   =>
       def n(d: Double) = if d.isWhole then d.toLong.toString else d.toString
       s"(${n(x)}, ${n(y)})"
     case Glue(n, st, sh, sto, sho) =>
       // renders back into the glue syntax the parser accepts, so \the output is re-readable
-      def num(d: Double)  = if d.isWhole then d.toLong.toString else d.toString
+      def num(d: Double)  = points(d)
       def unit(ord: Int)  = if ord == 0 then "pt" else "fi" + "l" * ord
       val plus            = if st != 0 then s" plus ${num(st)}${unit(sto)}" else ""
       val minus           = if sh != 0 then s" minus ${num(sh)}${unit(sho)}" else ""

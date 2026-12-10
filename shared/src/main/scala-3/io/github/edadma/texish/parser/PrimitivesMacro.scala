@@ -228,9 +228,16 @@ object ThePrimitive extends Primitive:
     // \the outputs the value of a variable, and sets it as the result so it composes in an expression
     // (`\set x {\the\pageno}` stores the value, not Nil)
     val name = proc.readControlSeqName(pos)
-    val value = proc.handler.get(name)
-    proc.setResult(value)
-    proc.handler.text(Value.display(value))
+    proc.handler.get(name) match
+      case Value.Undefined =>
+        // A box dimension is a value too (`\the\wd card`); anything else that is not a variable is an error
+        // rather than the text "<undefined>".
+        name match
+          case "wd" | "ht" | "dp" => proc.lookupPrimitive(name).get.execute(proc, pos)
+          case _                  => proc.handler.error(s"\\the: '$name' is not a variable", pos)
+      case value =>
+        proc.setResult(value)
+        proc.handler.text(Value.display(value))
 
 /** Strip the outer brace pair that readArgument preserves for scoping. Value
   * evaluation wants the inner content only.
