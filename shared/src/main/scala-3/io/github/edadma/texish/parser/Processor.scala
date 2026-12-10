@@ -997,6 +997,8 @@ class Processor(val handler: Handler):
     * (`\def d {5pt}`) stands for that quantity, as its expansion would in TeX.
     */
   def evalSignedArgumentExpr(pos: CharReader, factor: Boolean = true): Value =
+    hasMoreTokens // drops finished sources, so the depth below is that of the source the argument is read from
+    val depth = tokenSources.size
     readArgument(pos) match
       case Vector(Token.Text(s, _)) if isSignRun(s) => applySigns(s, evalSignedArgumentExpr(pos, factor), pos)
       case arg =>
@@ -1004,10 +1006,10 @@ class Processor(val handler: Handler):
           case Token.Text(s, _) +: rest if isSignRun(s) && rest.exists(!_.isInstanceOf[Token.Space]) =>
             applySigns(s, quantity(evalTokensExpr(rest.dropWhile(_.isInstanceOf[Token.Space]), pos)), pos)
           case ts @ Vector(Token.Text(s, _), Token.ControlSeq(_, _)) if factor && numberToken(s) =>
-            applyFactor(ts, Value.Num(s.toDouble), pos)
+            applyFactor(ts, Value.Num(s.toDouble), pos, depth)
           case ts =>
             val v = quantity(evalTokensExpr(ts, pos))
-            if factor then applyFactor(ts, v, pos) else v
+            if factor then applyFactor(ts, v, pos, depth) else v
 
   /** The names of the built-in length parameters, which hold their value as a bare number of points. */
   private val lengthParameters = Set(
@@ -1022,10 +1024,11 @@ class Processor(val handler: Handler):
     * by a number variable (`0.5\pageno`) or by something undefined (`0.5\nosuch`) is an error, since the factor
     * can only have been meant for a length.
     */
-  private[parser] def applyFactor(ts: Vector[Token], v: Value, pos: CharReader): Value =
+  private[parser] def applyFactor(ts: Vector[Token], v: Value, pos: CharReader, depth: Int = tokenSources.size): Value =
     def lengthValue(name: String, csPos: CharReader): Option[Double] =
       handler.get(name) match
-        case Value.Dimen(p)                  => Some(p.toDouble)
+        case _ if commandWins(name)          => None
+        case Value.Dimen(p)                 => Some(p.toDouble)
         case Value.Glue(n, _, _, _, _)       => Some(n.toDouble)
         case Value.Native(g: io.github.edadma.texish.Glue) => Some(g.naturalSize)
         case Value.Num(n) if lengthParameters(name) => Some(n.toDouble)
@@ -1043,18 +1046,29 @@ class Processor(val handler: Handler):
       case Value.Num(f) =>
         ts match
           case Vector(Token.Text(s, _)) if numberToken(s) =>
-            skipSpaces()
-            if hasMoreTokens then
-              peekToken() match
-                case Token.ControlSeq(name, csPos) if isLengthName(name) =>
-                  nextToken()
-                  lengthValue(name, csPos).fold(v)(len => scale(f.toDouble, len))
-                case Token.ControlSeq(name, csPos) if handler.get(name) == Value.Undefined && !primitives.contains(name) =>
-                  handler.error(s"a factor needs a length after it, but \\$name is not defined", csPos)
-                case Token.ControlSeq(name, csPos) if handler.get(name).isInstanceOf[Value.Num] =>
-                  handler.error(s"a factor needs a length after it, but \\$name is a number, not a length", csPos)
-                case _ => v
-            else v
+            // The length must follow in the source the number was read from: a number ending a group body or a
+            // macro body is just a number, and what comes after that source is not looked at. Spaces skipped
+            // while looking are put back when no length follows.
+            val skipped = Vector.newBuilder[Token]
+            def here = tokenSources.size == depth && !tokenSources.top.atEnd
+            while here && tokenSources.top.peek.isInstanceOf[Token.Space] do skipped += tokenSources.top.next()
+            var consumed = false
+            val result =
+              if !here then v
+              else
+                tokenSources.top.peek match
+                  case Token.ControlSeq(name, csPos) if isLengthName(name) =>
+                    nextToken()
+                    consumed = true
+                    lengthValue(name, csPos).fold(v)(len => scale(f.toDouble, len))
+                  case Token.ControlSeq(name, csPos) if !commandWins(name) && handler.get(name) == Value.Undefined =>
+                    handler.error(s"a factor needs a length after it, but \\$name is not defined", csPos)
+                  case Token.ControlSeq(name, csPos) if !commandWins(name) && handler.get(name).isInstanceOf[Value.Num] =>
+                    handler.error(s"a factor needs a length after it, but \\$name is a number, not a length", csPos)
+                  case _ => v
+            val back = skipped.result()
+            if back.nonEmpty && !consumed then pushBack(back)
+            result
           case Vector(Token.Text(s, _), Token.ControlSeq(name, csPos)) if numberToken(s) && name != "wd" && name != "ht" && name != "dp" =>
             lengthValue(name, csPos).fold(v)(len => scale(f.toDouble, len))
           case _ => v
@@ -1062,12 +1076,26 @@ class Processor(val handler: Handler):
 
   /** Whether a control sequence stands for a length: a length variable of any kind or a box dimension. */
   private def isLengthName(name: String): Boolean =
-    handler.get(name) match
+    !commandWins(name) && (handler.get(name) match
       case _: Value.Dimen | _: Value.Glue => true
       case Value.Native(_: io.github.edadma.texish.Glue) => true
       case Value.Num(_) => lengthParameters(name)
       case Value.Undefined => name == "wd" || name == "ht" || name == "dp"
-      case _ => false
+      case _ => false)
+
+  /** Whether a control sequence is a command rather than a quantity, resolved in the order [[handleControlSeq]]
+    * uses: a `\def` macro, then a primitive, each winning over a `\set` variable of the same name. The box
+    * dimensions `\wd`, `\ht`, `\dp` are primitives that do mean a length. */
+  private def commandWins(name: String): Boolean =
+    handler.get(name).isInstanceOf[Value.Macro] ||
+      (primitives.contains(name) && !quantityPrimitives(name))
+
+  /** The primitives that are assignments to a length or glue variable of the same name, and so mean that quantity
+    * when read: the length and glue parameters and the box dimensions. */
+  private val quantityPrimitives: Set[String] = lengthParameters ++ Set(
+    "wd", "ht", "dp", "leftskip", "rightskip", "parfillskip", "parskip", "baselineskip", "lineskip", "spaceskip",
+    "xspaceskip", "topskip", "abovedisplayskip", "belowdisplayskip",
+  )
 
   private def numberToken(s: String): Boolean = s.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)")
 

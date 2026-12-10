@@ -148,3 +148,61 @@ class FactorDimensionTests extends AnyFreeSpec with Matchers:
     val (_, p) = run("\\hsize 200pt \\hangafter 2 \\hsize 100pt")
     num(p, "hangafter") shouldBe 2.0
   }
+
+  "a variable named like a primitive does not shadow it: a number ending a \\vtop in an alignment cell" in {
+    val (t, _) = run(
+      "\\set cr {283}\n\\setbox s \\vbox{\\halign{#&#\\cr\na&\\vtop{\\hsize 3in\\hbox{ADD}\\vskip 3pt\\hrule height:2}\\cr}}\n\\box s",
+    )
+    t.added.nonEmpty shouldBe true
+  }
+
+  "\\kern 2\\par takes \\par as a command though \\par is also a variable" in {
+    val (t, _) = run("\\set par {283}\n\\kern 2\\par")
+    t.added.collectFirst { case b: VSpaceBox => b }.get.height shouldBe (2.0 +- 1e-6)
+  }
+
+  "a variable shadowing \\par does not take the factor" in {
+    val (_, p) = run("\\set par {5} \\hangafter 2\\par")
+    num(p, "hangafter") shouldBe 2.0
+  }
+
+  "a length variable named like a primitive (\\hfil) does not take the factor" in {
+    val (_, p) = run("\\newlength hfil \\setlength hfil 30pt \\hangafter 2\\hfil")
+    num(p, "hangafter") shouldBe 2.0
+  }
+
+  "a \\def macro wins over a same-named length variable" in {
+    val (_, p) = run("\\newlength w \\setlength w 30pt \\def w {} \\hangafter 2\\w")
+    num(p, "hangafter") shouldBe 2.0
+  }
+
+  "a number at the end of a group does not reach past the brace" in {
+    val (t, _) = run("\\hsize 100pt \\vbox{\\hrule height:2}x")
+    t.added.nonEmpty shouldBe true
+  }
+
+  "a number ending a group is not scaled by a length after the group" in {
+    val (t, _) = run("\\hsize 100pt \\setbox a \\vbox{\\hrule height:2}\\hsize 50pt \\kern \\ht a")
+    t.added.last.height shouldBe (2.0 +- 1e-6)
+  }
+
+  "a number before & in an alignment cell stays a number" in {
+    val (t, _) = run("\\set cr {283}\\setbox s \\vbox{\\halign{#&#\\cr\\hbox{x}\\kern 2&b\\cr}}\\box s")
+    t.added.nonEmpty shouldBe true
+  }
+
+  "a number at the end of a macro body is not scaled by what follows the call" in {
+    val (t, _) = run("\\hsize 100pt \\def k {\\kern 2}\\k\\hsize 50pt")
+    t.added.collectFirst { case b: VSpaceBox => b }.get.height shouldBe (2.0 +- 1e-6)
+    num(run("\\hsize 100pt \\def k {\\kern 2}\\k\\hsize 50pt")._2, "hsize") shouldBe 50.0
+  }
+
+  "the braced form still scales" in {
+    val (_, p) = run("\\hsize 200pt \\set cr {283} \\parindent {0.1\\hsize}")
+    num(p, "parindent") shouldBe (20.0 +- 1e-6)
+  }
+
+  "spaces after a number that takes no factor are left in the text" in {
+    val (t, _) = run("\\hangafter 2 \\hsize 100pt")
+    t.added.isEmpty shouldBe true
+  }
