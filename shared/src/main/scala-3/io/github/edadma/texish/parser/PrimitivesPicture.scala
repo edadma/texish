@@ -18,7 +18,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     "picture",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val opts   = proc.readOptionalParams(pos)
+        val opts   = readCallOptions(proc, pos, "picture")
         val width  = opts.get("width").flatMap(points).getOrElse(0.0)
         val height = opts.get("height").flatMap(points).getOrElse(0.0)
         val body   = proc.readArgument(pos)
@@ -241,7 +241,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     handler,
     "path",
     (pm, p) => {
-      val opts   = proc.readOptionalParams(p)
+      val opts   = readCallOptions(proc, p, "path")
       val arrows = opts.get("arrow").map(Value.display).getOrElse("")
       if arrows.nonEmpty && pm.inClip then
         handler.error("\\path arrow: paints an arrowhead, so it is not allowed inside \\clip", p)
@@ -313,15 +313,15 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
         case None    => handler.error(s"unknown fill rule '$s' (expected nonzero or evenodd)", p),
   )
 
-  // \at[anchor:]{x y}{content} - place fully typeset content (text, math) at a coordinate. The content is set in
+  // \at anchor: {x y}{content} - place fully typeset content (text, math) at a coordinate. The content is set in
   // its own horizontal box, exactly as \lower/\raise read a box, then placed with its anchor on the point.
   proc.registerPrimitive(
     "at",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val pm     = requirePaintingPicture(t, handler, "at", pos)
-        val anchor = readAnchor(proc, pos, Anchor.Center)
-        val c      = readNumbers(proc, pos)
+        val anchor = readAnchor(proc, pos, "at", Anchor.Center)
+        val c      = readCount(proc, pos, "at", 2, "a point")
         val body   = proc.readArgument(pos)
         t.hbox(null)
         proc.processTokenList(body)
@@ -331,7 +331,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     },
   )
 
-  // \glyph[anchor:]{x y}{codepoint} - place one glyph (a marker, arrowhead, charge sign) by codepoint, drawn in
+  // \glyph anchor: {x y}{codepoint} - place one glyph (a marker, arrowhead, charge sign) by codepoint, drawn in
   // the current fill colour, or the pen where the picture sits if the picture set no colour of its own. Defaults
   // to a baseline anchor, the natural attach point for a glyph.
   proc.registerPrimitive(
@@ -339,8 +339,8 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val pm     = requirePaintingPicture(t, handler, "glyph", pos)
-        val anchor = readAnchor(proc, pos, Anchor.Baseline)
-        val c      = readNumbers(proc, pos)
+        val anchor = readAnchor(proc, pos, "glyph", Anchor.Baseline)
+        val c      = readCount(proc, pos, "glyph", 2, "a point")
         val cp     = num1(proc, pos).toInt
         val rf     = t.currentFont.renderFont.asInstanceOf[t.RenderFont]
         val color  = pm.fillInk
@@ -348,7 +348,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     },
   )
 
-  // \fontglyph[anchor:]{x y}{typeface}{size}{codepoint} - place one glyph from a named typeface at a given size,
+  // \fontglyph anchor: {x y}{typeface}{size}{codepoint} - place one glyph from a named typeface at a given size,
   // by codepoint, in the same ink \glyph uses. Unlike \glyph, which uses whatever font is current, this names the
   // face and the point size in the call, so a picture can stamp a glyph from a font it never selects for text —
   // a music symbol from Bravura, a dingbat, an icon. It selects the font without disturbing the current one (no
@@ -358,8 +358,8 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val pm     = requirePaintingPicture(t, handler, "fontglyph", pos)
-        val anchor = readAnchor(proc, pos, Anchor.Baseline)
-        val c      = readNumbers(proc, pos)
+        val anchor = readAnchor(proc, pos, "fontglyph", Anchor.Baseline)
+        val c      = readCount(proc, pos, "fontglyph", 2, "a point")
         val face   = Value.display(proc.evalArgumentExpr(pos))
         val size   = num1(proc, pos)
         val cp     = num1(proc, pos).toInt
@@ -370,7 +370,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     },
   )
 
-  // \arrow[head: size: heads:]{a b} - a shaft from a to b plus an arrowhead, drawn in the current \stroke colour,
+  // \arrow head: size: heads: {a b} - a shaft from a to b plus an arrowhead, drawn in the current \stroke colour,
   // or the pen where the picture sits if it set none (an arrow is ink: shaft and head share one colour, and \fill
   // is consulted only when there is no \stroke). The shaft is shortened at each headed end so
   // the line meets the back of the head rather than poking through its tip. heads = end (default) | start | both.
@@ -379,7 +379,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val pm    = requirePaintingPicture(t, handler, "arrow", pos)
-        val opts  = proc.readOptionalParams(pos)
+        val opts  = readCallOptions(proc, pos, "arrow")
         val style = arrowStyleOpt(handler, opts, pos)
         val len   = opts.get("size").flatMap(points).getOrElse(7.0)
         val heads = opts.get("heads").map(Value.display).getOrElse("end")
@@ -401,7 +401,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     },
   )
 
-  // \arrowhead[head: size:]{a b} - just the head, placed at b and pointing away from a, in the current \stroke
+  // \arrowhead head: size: {a b} - just the head, placed at b and pointing away from a, in the current \stroke
   // colour. The direction comes from the two points, so a head can cap a hand-built \path (point it from the last
   // control point to the path end) without the document computing any angle.
   proc.registerPrimitive(
@@ -409,7 +409,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val pm    = requirePaintingPicture(t, handler, "arrowhead", pos)
-        val opts  = proc.readOptionalParams(pos)
+        val opts  = readCallOptions(proc, pos, "arrowhead")
         val style = arrowStyleOpt(handler, opts, pos)
         val len   = opts.get("size").flatMap(points).getOrElse(7.0)
         val c     = readNumbers(proc, pos)
@@ -657,6 +657,17 @@ private[parser] def coordPairs(ns: Vector[Double]): Vector[(Double, Double)] =
 private[parser] def readColorArg(proc: Processor, pos: CharReader): Color =
   Color(Value.display(proc.evalArgumentExpr(pos)))
 
+// Read the `name:value` options of a drawing command. Options are bare (`\at anchor:center {x y}{…}`); a bracketed
+// `[name:value]` is not texish call syntax, so it is reported here rather than left to be read as the coordinates.
+private[parser] def readCallOptions(proc: Processor, pos: CharReader, name: String): Map[String, Value] =
+  proc.skipSpaces()
+  if proc.hasMoreTokens then
+    proc.peekToken() match
+      case Token.Text(s, _) if s.startsWith("[") =>
+        proc.handler.error(s"\\$name takes its options as bare name:value (\\$name opt:value {…}), not in [brackets]", pos)
+      case _ =>
+  proc.readOptionalParams(pos)
+
 // Read an optional anchor:NAME parameter before a placement's coordinates.
-private[parser] def readAnchor(proc: Processor, pos: CharReader, default: Anchor): Anchor =
-  proc.readOptionalParams(pos).get("anchor").flatMap(v => Anchor.fromString(Value.display(v))).getOrElse(default)
+private[parser] def readAnchor(proc: Processor, pos: CharReader, name: String, default: Anchor): Anchor =
+  readCallOptions(proc, pos, name).get("anchor").flatMap(v => Anchor.fromString(Value.display(v))).getOrElse(default)

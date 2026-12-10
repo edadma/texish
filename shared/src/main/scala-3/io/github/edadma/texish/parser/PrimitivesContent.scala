@@ -230,7 +230,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
     "usebitmap",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val opts = proc.readOptionalParams(pos)
+        val opts = readCallOptions(proc, pos, "usebitmap")
         val reqW = opts.get("width").flatMap(points)
         val reqH = opts.get("height").flatMap(points)
         val name = Value.display(evalArg(proc, pos))

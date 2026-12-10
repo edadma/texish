@@ -9,6 +9,9 @@ coordinate system whose origin is the bottom-left corner, in points unless a uni
 (colour, line style, transform) is scoped — `\group` and the drawing's own braces save and restore
 it. See the [graphics guide](/guide/graphics/) for a tutorial.
 
+Options are written bare, as `name:value` before the arguments (`\at anchor:center {x y}{…}`), never
+in square brackets; a bracketed option after a drawing command is an error.
+
 ## Coordinates and points
 
 | Command | Effect |
@@ -60,7 +63,7 @@ only inside its body.
 
 | Command | Effect |
 |---------|--------|
-| `\path[arrow:…]{body}` | build a path from the segment commands in `body` |
+| `\path arrow:… {body}` | build a path from the segment commands in `body` |
 | `\moveto{x y}` | start a new subpath at a point |
 | `\lineto{x y}` | straight segment to a point |
 | `\curveto{x1 y1 x2 y2 x3 y3}` | cubic Bézier through two controls to an end point |
@@ -109,9 +112,9 @@ right square's hole is drawn in the same direction, so it is a hole only because
 
 | Command | Effect |
 |---------|--------|
-| `\at[anchor:center]{x y}{content}` | place typeset content at a coordinate |
-| `\glyph[anchor:baseline]{x y}{codepoint}` | place one glyph of the current font by codepoint |
-| `\fontglyph[anchor:baseline]{x y}{face}{size}{cp}` | place a glyph from a named typeface at a size |
+| `\at anchor:center {x y}{content}` | place typeset content at a coordinate |
+| `\glyph anchor:baseline {x y}{codepoint}` | place one glyph of the current font by codepoint |
+| `\fontglyph anchor:baseline {x y}{face}{size}{cp}` | place a glyph from a named typeface at a size |
 | `\glyphwidth{face}{size}{cp}` | the inked width of a glyph, in points, as a number for `\set` / `\calc` |
 | `\glyphheight{face}{size}{cp}` | how far a glyph's ink rises above its baseline, in points |
 | `\glyphdepth{face}{size}{cp}` | how far a glyph's ink descends below its baseline, in points |
@@ -120,5 +123,5 @@ right square's hole is drawn in the same direction, so it is a hole only because
 
 | Command | Effect |
 |---------|--------|
-| `\arrow[head:stealth size:7 heads:end]{x1 y1 x2 y2}` | a shaft with an arrowhead, shortened at the head end |
-| `\arrowhead[head:stealth size:7]{x1 y1 x2 y2}` | just an arrowhead at the second point, pointing away from the first |
+| `\arrow head:stealth size:7 heads:end {x1 y1 x2 y2}` | a shaft with an arrowhead, shortened at the head end |
+| `\arrowhead head:stealth size:7 {x1 y1 x2 y2}` | just an arrowhead at the second point, pointing away from the first |

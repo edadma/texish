@@ -595,7 +595,7 @@ the back, `duplexshift:<len>` pulls every front side that far left to bring the 
 | `\includegraphics[width=,height=,scale=]{path}` | place a PNG or JPEG; a missing or unreadable file is an error naming it |
 | `\image{path}` | place an image at its natural size |
 | `\defbitmap{name}{w}{h}{depth}{base64}` | define an inline bitmap from embedded data (so a package can carry a glyph) |
-| `\usebitmap[width:… height:…]{name}` | place a bitmap defined by `\defbitmap` |
+| `\usebitmap width:… height:… {name}` | place a bitmap defined by `\defbitmap` |
 | `\picture width:… height:… {…}` | open a vector-graphics drawing |
 
 The drawing commands available inside `\picture` (paths, shapes, strokes, fills, transforms, text,

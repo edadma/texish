@@ -266,3 +266,53 @@ class PicturePrimitivesTests extends AnyFreeSpec with Matchers:
     a[TexishException] should be thrownBy
       proc.process("\\picture width:1in height:1in { \\stroke{black} \\path arrow:middle { \\moveto{0 0} \\lineto{1 0} } }")
   }
+
+  // A bracketed option is not texish call syntax. It must be a TexishException naming the command, never an
+  // internal IndexOutOfBounds from reading the bracket as the coordinates.
+  private def bracketError(call: String, name: String): Unit =
+    val (_, proc) = fixture()
+    val e = the[TexishException] thrownBy proc.process(s"\\picture width:300 height:120 { $call }")
+    e.getMessage should include(s"\\$name takes its options as bare name:value")
+
+  "a bracketed option on \\at is a texish error, not an internal exception" in {
+    bracketError("\\at[anchor:northwest]{0 115}{\\vbox{\\hsize 280pt Some text.}}", "at")
+  }
+
+  "a bracketed option on \\glyph is an error" in { bracketError("\\glyph[anchor:baseline]{0 0}{65}", "glyph") }
+
+  "a bracketed option on \\fontglyph is an error" in {
+    bracketError("\\fontglyph[anchor:baseline]{0 0}{lmroman}{10}{65}", "fontglyph")
+  }
+
+  "a bracketed option on \\arrow is an error" in {
+    bracketError("\\arrow[head:stealth size:7 heads:end]{0 0 10 10}", "arrow")
+  }
+
+  "a bracketed option on \\arrowhead is an error" in {
+    bracketError("\\arrowhead[head:stealth size:7]{0 0 10 10}", "arrowhead")
+  }
+
+  "a bracketed option on \\path is an error" in {
+    bracketError("\\path[arrow:end]{ \\moveto{0 0} \\lineto{1 0} }", "path")
+  }
+
+  "a bracketed option on \\usebitmap is an error" in {
+    val (_, proc) = fixture()
+    a[TexishException] should be thrownBy proc.process("\\usebitmap[width:10]{x}")
+  }
+
+  "a bracketed option on \\picture is an error" in {
+    val (_, proc) = fixture()
+    a[TexishException] should be thrownBy proc.process("\\picture[width:10 height:10]{ }")
+  }
+
+  "bare options with a space before the group still place \\at" in {
+    val ops = run("\\picture width:300 height:120 { \\at anchor:northwest {0 115}{\\vbox{\\hsize 280pt Some text.}} }")
+    ops should not be empty
+  }
+
+  "\\at, \\glyph and \\fontglyph with too few coordinates are errors, not out-of-bounds" in {
+    for call <- Seq("\\at{0}{x}", "\\glyph{0}{65}", "\\fontglyph{0}{lmroman}{10}{65}", "\\at{}{x}") do
+      val (_, proc) = fixture()
+      a[TexishException] should be thrownBy proc.process(s"\\picture width:100 height:100 { $call }")
+  }
