@@ -46,7 +46,30 @@ abstract class VerticalMode extends ListBoxBuilder:
   def cutoutBand(c: Cutout): Option[(Double, Double)] =
     positionOf(c.anchor).map(top => (top, top + c.height))
 
+  /** Set by an [[IgnoreDepth]] (`\nointerlineskip`) and cleared by the next box: TeX's `\prevdepth = -1000pt`, under
+    * which no interline glue goes before that box.
+    */
+  private var ignoreDepth = false
+
+  /** The box the interline glue before a new box is computed from, or null when there is none — the list is empty,
+    * or TeX's `\prevdepth` is -1000pt. An `\hrule` sets it so (tex.web §1056: a rule appended in vertical mode sets
+    * `prev_depth := ignore_depth`), and glue, kerns and control items leave it as they found it, so the search stops at a rule but walks
+    * past glue. Images and pictures are not boxes to TeX's \prevdepth here and are walked past as well.
+    */
+  private def previousBox: Box | Null =
+    if ignoreDepth then null
+    else
+      boxes.findLast(b => !b.isInstanceOf[ControlBox] && !b.isSpace && (b.isInstanceOf[RuleBox] || !b.isInstanceOf[NoGlueBox])) match
+        case Some(_: RuleBox) | None => null
+        case Some(b)                 => b
+
   override infix def add(box: Box): Unit =
+    box match
+      case _: IgnoreDepth =>
+        ignoreDepth = true
+        return
+      case _ =>
+
     // Control items (penalties, marks) are invisible to interline-glue insertion (TeX's \prevdepth tracks boxes,
     // not penalties), so the previous item for baseline purposes is the last non-control one. The glue still goes
     // after a penalty, giving the order box-penalty-glue-box: a break at the glue is then illegal (discardable
@@ -55,7 +78,9 @@ abstract class VerticalMode extends ListBoxBuilder:
     // pass through it. So the interline glue before a new box is computed from that last box even when an explicit
     // \vskip sits between them — the \vskip then ADDS to the leading rather than replacing it. (The earlier code
     // read the last item, so a \vskip suppressed the interline and jammed the next line up against the previous.)
-    val prevBox = boxes.findLast(b => !b.isInstanceOf[ControlBox] && !b.isInstanceOf[NoGlueBox] && !b.isSpace).orNull
+    val prevBox = previousBox
+
+    if !box.isInstanceOf[ControlBox] && !box.isSpace then ignoreDepth = false
 
     if !preglued && !box.isInstanceOf[ControlBox] && !box.isInstanceOf[NoGlueBox] && !box.isSpace && (prevBox ne null) then
       val baselineskip = t.getGlue("baselineskip") - prevBox.descent - box.ascent

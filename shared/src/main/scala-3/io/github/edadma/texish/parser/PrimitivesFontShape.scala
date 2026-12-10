@@ -367,7 +367,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val argPos = argumentPos(proc, pos)
-        points(proc.evalArgumentExpr(pos)) match
+        points(proc.evalSignedArgumentExpr(pos)) match
           case Some(lift) =>
             captureHBox(proc, t, handler, pos) match
               case b: Box => handler.addBox(new RaiseBox(b, lift))

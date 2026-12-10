@@ -387,6 +387,8 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\rlap` `\llap` | zero-width overlap boxes |
 | `\kern` `\hskip` `\vskip` | rigid / glue spacing; `\kern` is horizontal in a paragraph or `\hbox` and vertical on the page or in a `\vbox`/`\vtop` |
 | `\strut` | an invisible zero-width box one baselineskip tall, so a line keeps a regular height and depth whatever its glyphs |
+| `\nointerlineskip` | no interline glue before the next box on the vertical list (that one box only), so it sits directly under what precedes it — as after an `\hrule`, which does the same, as in TeX. Works inside `\noalign` |
+| `\offinterlineskip` | no interline glue between any boxes for the rest of the group (`lineskip` 0, `lineskiplimit` at its maximum), so strutted `\halign` rows and their `\vrule`s meet exactly. `baselineskip` is left as it is, so `\strut` keeps its size |
 | `\smallskip` `\medskip` `\bigskip` | named vertical gaps |
 | `\par` | end the current paragraph (the explicit form of a blank line; useful inside a macro) |
 | `\indent` `\noindent` | force / suppress the next paragraph's indent |
@@ -395,7 +397,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\newpage` | end the current page and start a new one |
 | `\ignorespaces` | swallow the spaces that follow, expanding macros on the way and counting a single line break as a space (a blank line still ends the paragraph) — at the end of a macro body, or before an argument (`\ignorespaces\t`) so `\f{` with its text on the next line starts flush |
 | `\vfil` `\vfill` `\vss` `\hfil` `\hfill` `\hss` | stretchable fill |
-| `\lower` `\raise` | shift a box vertically |
+| `\lower` `\raise` | shift a box vertically; the box may come from a macro or a register (`\box`, `\copy`), and the amount may be signed (`\lower-\d`), as may `\kern`, `\hskip`, `\vskip` and a `to:` size |
 | `\setbox` `\box` `\copy` `\unhbox` `\unvbox` `\wd`/`\ht`/`\dp` `\isvoid` | box registers, their dimensions, splicing, and the empty test |
 | `\vsplit name to:<dim>` | cut a saved vbox at a page-style breakpoint |
 | `\columns {n} {…}` | set the body as *n* balanced columns (`gap:<dim>` before `{n}` sets the gutter) |
@@ -415,7 +417,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it. As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and `\vrule` is 0.4pt wide and runs to the height and depth of its line |
+| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it. As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line |
 | `\fbox{…}` `\framebox{…}` | frame the content (padding `fboxsep`, rule `fboxrule`, current pen colour) |
 | `\colorbox[alpha]{color}{…}` | fill the content's background with a colour, no frame (translucent via `[alpha]` or `#RRGGBBAA`) |
 | `\fcolorbox{frame}{bg}{…}` | frame in one colour around a body filled with another (either may be `#RRGGBBAA`) |
@@ -805,8 +807,9 @@ given. Characters means code points, so an emoji or a math alphanumeric is one i
 counts as the characters it displays as**, since a run of digits becomes a number as soon as it is
 stored — `\size{12345}` is 5 whether it is written out or read from a variable. **Positions count
 from 1**, and `\indexof` answers `0` for "not found" — which is falsy, so one call both tests and
-locates. **`\seq{\x}` where `\x` holds text** splits that text into items exactly as the words
-written out would be, so `\set w {one two three}` then `\seq{\w}` has three items.
+locates. **`\seq{\x}` where `\x` holds text** — a `\set` variable or a `\def` macro alike — splits that
+text into items exactly as the words written out would be, so `\set w {one two three}` (or
+`\def w {one two three}`) then `\seq{\w}` has three items.
 
 | Command | Effect |
 |---------|--------|
