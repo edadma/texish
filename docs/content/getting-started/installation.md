@@ -17,17 +17,15 @@ brew install edadma/tap/texish
 That brings the fonts and packages with it — see [As a command-line
 tool](#as-a-command-line-tool) for the other ways to get it, and for what is in the box.
 
-**The library** embeds the engine in a program of your own; it is cross-published for the JVM and
-Scala Native, and is described next. (The browser backends are still in the source tree but are not
-currently built or published — see [Rendering in the Browser](/guide/browser-rendering/).)
+**The library** embeds the engine in a program of your own, and is described next. (The browser
+backends are still in the source tree but are not currently built or published — see [Rendering in
+the Browser](/guide/browser-rendering/).)
 
 ## As a library
 
-Add texish with the `%%%` operator so sbt selects the right platform artifact:
-
-```scala
-libraryDependencies += "io.github.edadma" %%% "texish" % "0.32.8"
-```
+The library is no longer published to Maven Central; the last version there is 0.32.4. texish is
+being ported to avin, whose packages are fetched straight from GitHub. Until then, a program that
+embeds texish builds it from this repository's source.
 
 Nothing else is needed: the Latin Modern core and the standard packages are compiled into the
 artifact, so the dependency alone gives you a working engine. There is no font tree to install

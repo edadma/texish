@@ -220,12 +220,8 @@ brew install edadma/tap/texish
 ```
 
 macOS on Apple silicon and Linux on x86_64 or arm64; every release also attaches a plain binary per
-platform. As a library, texish is cross-published for the JVM and Scala Native — add it to an sbt
-build with the `%%%` operator so the right platform artifact is selected:
-
-```scala
-libraryDependencies += "io.github.edadma" %%% "texish" % "0.32.8"
-```
+platform. The library is no longer published to Maven Central (the last version there is 0.32.4);
+texish is being ported to avin, whose packages are fetched straight from GitHub.
 
 That is the whole setup. There is no font tree to install and no environment variable to set. Compiled
 into the artifact are the core faces — Latin Modern with its sans and typewriter roles, Latin Modern
