@@ -127,6 +127,7 @@ class BoxLayoutTests extends AnyFreeSpec with Matchers:
       val out = new java.io.ByteArrayOutputStream
       Console.withOut(out) {
         val (t, proc) = fixture()
+        t.warningSink = msg => out.write((msg + "\n").getBytes)
         proc.process(
           "\\set paperwidth {500}\n\\set paperheight {300}\n\\geometry margin:0\n\\set fboxsep {0}\n" +
             "\\vfill\n\\noindent\\colorbox{black}{\\parbox[c][100pt][c]{\\linewidth}{\nHi\n}}\n",

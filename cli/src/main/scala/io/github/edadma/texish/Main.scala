@@ -114,21 +114,28 @@ private def render(config: Config): Unit =
     config.input.flatMap(p => Option(new java.io.File(p).getAbsoluteFile.getParent)).getOrElse(".")
 
   config.typ match
-    case "pdf" => renderPdf(source, ensureExtension(base, "pdf"), config.paper, baseDir)
-    case "png" => renderPng(source, base, config.paper, config.resolution, baseDir)
+    case "pdf" => renderPdf(source, ensureExtension(base, "pdf"), config.paper, baseDir, config.input.orNull)
+    case "png" => renderPng(source, base, config.paper, config.resolution, baseDir, config.input.orNull)
 
 /** Build a typesetter, feed it the document, and flush it. The engine ships only primitives; higher-level
   * macros (logos, sectioning, lists, …) come from a format the document includes itself. */
-private def typeset(t: Typesetter, source: String, baseDir: String = "."): Unit =
+private def typeset(t: Typesetter, source: String, baseDir: String = ".", sourceName: String | Null = null): Unit =
   val handler = new TypesetterHandler(t)
   val proc    = new Processor(handler)
 
   registerTypesettingPrimitives(proc, handler)
   proc.setBaseDir(baseDir)
+  proc.setSourceName(sourceName)
   proc.process(source)
   t.end()
 
-private[texish] def renderPdf(source: String, output: String, paper: String, baseDir: String = "."): Unit =
+private[texish] def renderPdf(
+    source: String,
+    output: String,
+    paper: String,
+    baseDir: String = ".",
+    sourceName: String | Null = null,
+): Unit =
   val t =
     try
       Passes.untilStable() { () =>
@@ -142,7 +149,7 @@ private[texish] def renderPdf(source: String, output: String, paper: String, bas
 
         t.resizePaper(w, h)
         t
-      }(typeset(_, source, baseDir))
+      }(typeset(_, source, baseDir, sourceName))
     catch
       case e: TexishException =>
         // The PDF surface opened the output file before the error; left behind, an empty or stale PDF beside
@@ -153,7 +160,14 @@ private[texish] def renderPdf(source: String, output: String, paper: String, bas
   t.destroy()
   println(s"wrote $output")
 
-private[texish] def renderPng(source: String, base: String, paper: String, resolution: String, baseDir: String = "."): Unit =
+private[texish] def renderPng(
+    source: String,
+    base: String,
+    paper: String,
+    resolution: String,
+    baseDir: String = ".",
+    sourceName: String | Null = null,
+): Unit =
   val dpi =
     resolution match
       case "sd"  => 96.0
@@ -169,7 +183,7 @@ private[texish] def renderPng(source: String, base: String, paper: String, resol
 
     t.resizePaper(w, h)
     t
-  }(typeset(_, source, baseDir))
+  }(typeset(_, source, baseDir, sourceName))
 
   // each shipped page is its own ARGB32 surface; write one PNG per page
   val pages = t.getDocument.printedPages

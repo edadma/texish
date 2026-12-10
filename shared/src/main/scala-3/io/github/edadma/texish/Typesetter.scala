@@ -183,6 +183,43 @@ abstract class Typesetter:
     */
   var references: ReferenceTable                        = new ReferenceTable
 
+  // Where in the author's source the typesetter currently is, kept up to date by the source reader as it hands out
+  // tokens (see `Handler.sourceAt`). Line 0 means no position is known. Box builders read it to say where a box
+  // that would not fit came from.
+  private var sourceFile: String | Null = null
+  private var sourceLine: Int           = 0
+
+  def sourceAt(file: String | Null, line: Int): Unit =
+    sourceFile = file
+    sourceLine = line
+
+  def sourceLocation: SourceLoc | Null = if sourceLine == 0 then null else SourceLoc(sourceFile, sourceLine)
+
+  /** Where warnings go. The default writes to standard error; a test substitutes a collector. */
+  var warningSink: String => Unit = msg => System.err.println(s"Warning: $msg")
+
+  /** Whether warnings are held back instead of delivered. A multi-pass run holds every pass's warnings, because a
+    * pass whose output is discarded must not report anything; only the pass that is kept releases its warnings.
+    */
+  var holdWarnings: Boolean = false
+
+  private val heldWarnings = scala.collection.mutable.ArrayBuffer.empty[String]
+
+  /** Report a warning, saying where it arose: from `origin` (where the thing being built began) to the current
+    * source position. */
+  def warnAt(msg: String, origin: SourceLoc | Null): Unit =
+    val text = msg + SourceLoc.describe(origin, sourceLocation)
+
+    if holdWarnings then heldWarnings += text else warningSink(text)
+
+  /** Deliver the warnings held so far, in order, and stop holding. */
+  def releaseWarnings(): Unit =
+    holdWarnings = false
+    val held = heldWarnings.toList
+
+    heldWarnings.clear()
+    held.foreach(warningSink)
+
   protected val typefaces                                  = new mutable.HashMap[String, Typeface]
   private val scopes                                       = mutable.Stack[Map[String, Value]](Map.empty)
   protected[texish] val modeStack: mutable.Stack[Mode] = new mutable.Stack

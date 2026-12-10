@@ -11,6 +11,13 @@ import io.github.edadma.char_reader.CharReader
   */
 class Tokenizer(input: CharReader, activeChars: Set[Char] = Set('~')):
   private var reader: CharReader = input
+
+  /** The name of the file this text came from, for warnings; null when it has none. */
+  var name: String | Null = null
+
+  /** Whether the lines of this text are the author's source lines, to be reported as the current position. Text
+    * that was built (a macro body, a string argument) is not. */
+  var reportsPosition: Boolean = false
   private var pendingToken: Option[Token] = None
 
   /** Peek at the next token without consuming it */

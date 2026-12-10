@@ -259,7 +259,16 @@ class Processor(val handler: Handler):
 
   /** Process input from a string */
   def process(input: String): Unit =
-    process(Tokenizer(input, activeChars))
+    val tokenizer = Tokenizer(input, activeChars)
+
+    tokenizer.name = sourceName
+    tokenizer.reportsPosition = true
+    process(tokenizer)
+
+  private var sourceName: String | Null = null
+
+  /** Name the document being processed, so a warning about it can say which file it is in. */
+  def setSourceName(name: String | Null): Unit = sourceName = name
 
   /** Process input from a tokenizer */
   def process(tokenizer: Tokenizer): Unit =
@@ -644,7 +653,18 @@ class Processor(val handler: Handler):
     else Token.EOF(null)
 
   def nextToken(): Token =
-    if hasMoreTokens then tokenSources.top.next()
+    if hasMoreTokens then
+      val source = tokenSources.top
+      val token  = source.next()
+
+      source match
+        case s: TokenizerSource if s.tokenizer.reportsPosition =>
+          val pos = Token.pos(token)
+
+          if pos != null then handler.sourceAt(s.tokenizer.name, pos.line)
+        case _ =>
+
+      token
     else Token.EOF(null)
 
   def skipSpaces(): Unit =
@@ -1405,7 +1425,7 @@ trait TokenSource:
   def readRawUntilEnd(name: String): Option[String] = None
   def readOptionalRawBracket(): Option[String] = None
 
-class TokenizerSource(tokenizer: Tokenizer) extends TokenSource:
+class TokenizerSource(val tokenizer: Tokenizer) extends TokenSource:
   def peek: Token = tokenizer.peek
   def next(): Token = tokenizer.next()
   def atEnd: Boolean = tokenizer.atEnd

@@ -131,6 +131,10 @@ trait Handler:
     if pos == null then throw TexishException(msg, null, cause)
     else throw TexishException(pos.longErrorText(msg), pos, cause)
 
+  /** The source reader has reached `line` of `file` (null when the source has no name). Hosts that report where
+    * things came from keep it; the default ignores it. */
+  def sourceAt(file: String | Null, line: Int): Unit = ()
+
   /** Report a warning at the given position */
   def warning(msg: String, pos: CharReader): Unit =
     if pos == null then System.err.println(s"Warning: $msg")

@@ -15,6 +15,22 @@ abstract class ListBoxBuilder extends Builder:
 
   def size: Double = boxes map measure sum
 
+  /** Where in the source this box began: warnings about it say so. A paragraph moves it back to the start of the
+    * paragraph for the lines it builds. */
+  var origin: SourceLoc | Null = t.sourceLocation
+
+  /** Words that place the box in what built it, appended to its warnings ("" for an explicit box). */
+  var context: String = ""
+
+  /** Set when the caller has already reported why the box cannot fit (a line holding one item wider than the
+    * measure), so the box's own overfull warning would only say the same thing again. */
+  var overflowReported: Boolean = false
+
+  // The box as TeX names it, and the words for too much and too little along its main axis.
+  protected def boxName: String     = if isInstanceOf[HorizontalMode] then "\\hbox" else "\\vbox"
+  protected def excessWord: String  = if isInstanceOf[HorizontalMode] then "wide" else "tall"
+  protected def deficitWord: String = if isInstanceOf[HorizontalMode] then "narrow" else "short"
+
   def result: Box =
     toSize match
       case s: Double => wrap(buildTo(s))
@@ -52,21 +68,26 @@ abstract class ListBoxBuilder extends Builder:
 
     var reported = false
 
+    val name = boxName
+
     def warn(msg: String): Unit =
-      println(s"Warning: $msg in ${getClass.getName}")
+      if !overflowReported then t.warnAt(s"$msg$context", origin)
       reported = true
+
+    def tooBig(by: Double): String   = f"overfull $name (${by}%.2fpt too $excessWord)"
+    def tooSmall(by: Double): String = f"underfull $name (${by}%.2fpt too $deficitWord, no glue can stretch)"
 
     if glue.isEmpty then
       // No glue to stretch or shrink. Underfull: pad to the target so the box reaches its declared size with the
       // content left-aligned, as an underfull \hbox/\vbox to: does in TeX (and as table columns rely on to line
       // up cells whose template has no \hfil). Overfull: nothing can shrink, so report the overflow.
       if delta > 1e-6 then boxes += skip(delta)
-      else if delta < -1e-6 then warn(f"overfull box: content exceeds the target size by ${-delta}%.2f and no glue can shrink")
+      else if delta < -1e-6 then warn(tooBig(-delta))
     else if math.abs(delta) <= 1e-6 then setGlue(_.naturalSize)
     else if delta > 0 then
       glue.collect { case (g, _) if g.stretch > 0 => g.stretchOrder }.maxOption match
         case None =>
-          warn(f"underfull box: $delta%.2f of stretch needed but no glue can stretch")
+          warn(tooSmall(delta))
           setGlue(_.naturalSize)
         case Some(order) =>
           val total = glue.collect { case (g, _) if g.stretchOrder == order => g.stretch }.sum
@@ -75,13 +96,13 @@ abstract class ListBoxBuilder extends Builder:
     else
       glue.collect { case (g, _) if g.shrink > 0 => g.shrinkOrder }.maxOption match
         case None =>
-          warn(f"overfull box: content exceeds the target size by ${-delta}%.2f and no glue can shrink")
+          warn(tooBig(-delta))
           setGlue(_.naturalSize)
         case Some(order) =>
           val total = glue.collect { case (g, _) if g.shrinkOrder == order => g.shrink }.sum
           if order == 0 && -delta > total then
             // finite shrink is a hard limit: set glue at maximum shrink and report the overflow
-            warn(f"overfull box: content exceeds the target size by ${-delta - total}%.2f")
+            warn(tooBig(-delta - total))
             setGlue(g => g.naturalSize - (if g.shrinkOrder == 0 then g.shrink else 0))
           else
             val r = -delta / total
@@ -91,7 +112,7 @@ abstract class ListBoxBuilder extends Builder:
     val finalSize = boxes map measure sum
 
     if !reported && math.abs(finalSize - size) > 1e-3 then
-      println(s"Warning: Final size ($finalSize) of '${getClass.getName}' does not match target size ($size).")
+      t.warnAt(f"$name came out ${finalSize}%.2fpt but was asked to be ${size}%.2fpt$context", origin)
 
     boxes.toList
 

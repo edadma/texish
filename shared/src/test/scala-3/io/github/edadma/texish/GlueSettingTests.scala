@@ -14,6 +14,14 @@ class GlueSettingTests extends AnyFreeSpec with Matchers:
     boxes.foreach(b add _)
     b.result.asInstanceOf[HBox]
 
+  def buildWarned(target: Double, boxes: Box*): (HBox, List[String]) =
+    val t      = new HeadlessTypesetter
+    val warned = scala.collection.mutable.ListBuffer.empty[String]
+    t.warningSink = warned += _
+    val b = new HBoxBuilder(t, target)
+    boxes.foreach(b add _)
+    (b.result.asInstanceOf[HBox], warned.toList)
+
   def widths(box: HBox): Seq[Double] = box.boxes.map(_.width)
 
   def quietly[A](body: => A): A =
@@ -56,9 +64,9 @@ class GlueSettingTests extends AnyFreeSpec with Matchers:
   }
 
   "the overfull box is reported" in {
-    val out = new java.io.ByteArrayOutputStream
-    Console.withOut(out)(build(40, HSpaceBox(40), Glue(10, 0, 3)))
-    out.toString should include("overfull")
+    val (_, warnings) = buildWarned(40, HSpaceBox(40), Glue(10, 0, 3))
+    warnings.size shouldBe 1
+    warnings.head should startWith("overfull \\hbox (7.00pt too wide)")
   }
 
   "stretch and shrink orders are independent: finite stretch loses to fil, infinite shrink wins" in {
@@ -75,8 +83,7 @@ class GlueSettingTests extends AnyFreeSpec with Matchers:
   }
 
   "exact fit sets glue at natural size without warnings" in {
-    val out = new java.io.ByteArrayOutputStream
-    val box = Console.withOut(out)(build(50, HSpaceBox(40), Glue(10, 5, 5)))
+    val (box, warnings) = buildWarned(50, HSpaceBox(40), Glue(10, 5, 5))
     box.width shouldBe 50.0 +- 1e-9
-    out.toString shouldBe empty
+    warnings shouldBe empty
   }

@@ -6,6 +6,18 @@ import scala.collection.mutable.ArrayBuffer
 class ParagraphMode(val t: Typesetter) extends HorizontalMode:
   def result: Box = ???
 
+  // Where the paragraph began, so a line that will not fit says which lines of the source it came from.
+  private val origin: SourceLoc | Null = t.sourceLocation
+
+  private var lineOverflowReported = false
+
+  private def lineBuilder(size: Double): HBoxBuilder =
+    val hbox = new HBoxBuilder(t, size)
+
+    hbox.origin = origin
+    hbox.context = " in paragraph"
+    hbox
+
   /** Whether the paragraph carries any real content yet, as opposed to nothing or only the first-line indent
     * box (both of which are space). A space added while this is false is a leading space — discarded, so a
     * paragraph opened by \noindent / \indent and followed by a space starts flush rather than one space in.
@@ -170,7 +182,10 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       else None
     if doBidi then Bidi.reorderVisual(content, base)
     indent.foreach(box => if base == 1 then content += box else content.insert(0, box))
-    val hbox                      = new HBoxBuilder(t, hsize)
+    val hbox                      = lineBuilder(hsize)
+    // the line being emitted is the one whose too-wide item was just reported; its own overfull warning would repeat it
+    hbox.overflowReported = lineOverflowReported
+    lineOverflowReported = false
     val (leftMargin, rightMargin) = lineMargins(lineIdx)
     hbox add leftMargin
     if isLast && base == 1 then hbox add t.getGlue("parfillskip")
@@ -244,7 +259,7 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
       val (leftMargin, rightMargin) = lineMargins(lineIdx)
       val rightLimit = hsize - rightMargin.naturalSize
       val measure    = rightLimit - leftMargin.naturalSize
-      val hbox       = new HBoxBuilder(t, t.getNumber("hsize"))
+      val hbox       = lineBuilder(t.getNumber("hsize"))
       val migrating  = scala.collection.mutable.ArrayBuffer[MigratingBox]()
       hbox add leftMargin
 
@@ -272,7 +287,11 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
             hbox add boxes.remove(0)
             line()
           else if boxes.head.width > measure then
-            println(s"Warning: overflow: ${boxes.head}")
+            t.warnAt(
+              f"overfull line: ${BoxDescription.describe(boxes.head)} ${boxes.head.width}%.2fpt wide does not fit the ${measure}%.2fpt measure in paragraph",
+              origin,
+            )
+            lineOverflowReported = true
             hbox add boxes.remove(0)
           else
             val sizeBefore = hbox.size

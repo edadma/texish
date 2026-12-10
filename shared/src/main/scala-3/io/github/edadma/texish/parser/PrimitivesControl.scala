@@ -113,6 +113,8 @@ object IncludePrimitive extends Primitive:
       // An included file is read with the document's own active characters, so `&` and `#` mean in it what they
       // mean in the document — an \halign template in an included file needs both.
       val tokenizer = Tokenizer(fileReader, proc.activeChars)
+      tokenizer.name = path
+      tokenizer.reportsPosition = true
       proc.pushTokenizer(tokenizer)
     catch
       case e: Exception =>

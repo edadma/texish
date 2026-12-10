@@ -21,6 +21,8 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
   // paragraph after the close is horizontal too, so a class check would wrongly keep the stale space.
   private var pendingNewlineMode: Mode | Null = null
 
+  override def sourceAt(file: String | Null, line: Int): Unit = typesetter.sourceAt(file, line)
+
   def text(s: String): Unit =
     // A NO-BREAK SPACE typed in the source is a tie, exactly like ~, so the text is set in runs around it.
     val tieAt = if capturing || suppressed then -1 else s.indexOf(Handler.Tie)

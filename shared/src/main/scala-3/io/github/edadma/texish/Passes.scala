@@ -23,8 +23,10 @@ object Passes:
 
     val refs = new ReferenceTable
 
+    // Every pass holds its warnings: only the pass that is kept releases them, so each warning appears once.
     var current = make()
     current.references = refs
+    current.holdWarnings = true
     run(current)
 
     var n = 1
@@ -33,7 +35,9 @@ object Passes:
       current.discard()
       current = make()
       current.references = refs
+      current.holdWarnings = true
       run(current)
       n += 1
 
+    current.releaseWarnings()
     current

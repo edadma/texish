@@ -25,6 +25,7 @@ class ForcedBreakTests extends AnyFreeSpec with Matchers:
     val proc    = new Processor(handler)
     registerTypesettingPrimitives(proc, handler)
     val out = new ByteArrayOutputStream
+    t.warningSink = msg => out.write((msg + "\n").getBytes)
     Console.withOut(out) {
       proc.process(src)
       t.paragraph()
