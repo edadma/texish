@@ -64,6 +64,13 @@ recto, which is what LaTeX's `\leftmark` and `\rightmark` are for.
 | `hangafter` | `1` | apply the hanging indent after this many lines |
 | `pardir` | `0` | paragraph base writing direction: `0` left-to-right, `1` right-to-left (set by `\ltr`/`\rtl`) |
 
+`\hangindent` and `\hangafter` are also assignment primitives, written as in TeX: `\hangindent 30pt
+\hangafter 1`, with an optional `=` (`\hangindent=30pt`). `\hangindent` takes any dimension
+(`0.5in`, `2em`, negative to hang on the right) and `\hangafter` an integer (negative hangs the
+*first* lines instead). They assign the variables above, so `\set hangindent {30}` and
+`\the\hangindent` work too. The values in force when the paragraph ends shape it, and both revert
+to `0pt` / `1` afterwards, as in TeX.
+
 ## Inter-line and inter-word spacing
 
 | Variable | Default | Meaning |

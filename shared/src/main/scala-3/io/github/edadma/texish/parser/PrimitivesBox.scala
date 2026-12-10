@@ -271,6 +271,41 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     },
   )
 
+  // \hangindent <dimen> and \hangafter <number> - TeX's paragraph-shape assignments, with the optional `=` before
+  // the value. They assign the variables of the same names, which the line breaker reads when the paragraph ends,
+  // so the last assignment before the paragraph breaks governs it and the reset after the paragraph still applies.
+  // `\the\hangindent` and `\set hangindent {…}` keep working, since both go through the variable.
+  def skipOptionalEquals(proc: Processor): Unit =
+    proc.skipSpaces()
+    proc.peekToken() match
+      case Token.Text(s, p) if s.startsWith("=") =>
+        proc.nextToken()
+        if s.length > 1 then proc.pushBack(Vector(Token.Text(s.substring(1), p)))
+      case _ =>
+
+  proc.registerPrimitive(
+    "hangindent",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        skipOptionalEquals(proc)
+        val argPos = argumentPos(proc, pos)
+        points(proc.evalSignedArgumentExpr(pos)) match
+          case Some(d) => lengthAssign(proc, "hangindent", Value.Num(d))
+          case None    => handler.error("\\hangindent expects a dimension", argPos)
+    },
+  )
+  proc.registerPrimitive(
+    "hangafter",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        skipOptionalEquals(proc)
+        val argPos = argumentPos(proc, pos)
+        proc.evalSignedArgumentExpr(pos) match
+          case Value.Num(n) => lengthAssign(proc, "hangafter", Value.Num(n.toInt.toDouble))
+          case _            => handler.error("\\hangafter expects a number", argPos)
+    },
+  )
+
   // phantom / hphantom / vphantom / smash - 1 body arg: reserve the size of the argument along selected axes
   // without its full ink. \phantom leaves an invisible box the exact size of its argument; \hphantom keeps only
   // its width; \vphantom only its height and depth (the classic way to make a row of fractions share a baseline,
