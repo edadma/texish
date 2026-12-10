@@ -207,4 +207,20 @@ class IndexTermExpansionTests extends AnyFreeSpec with Matchers:
       val out = printed("\\def form asm {\\index{\\bfseries \\nth{\\seq{\\asm}}{1}}}\\form{ADD rd}\\index{ADD}")
       count(out, "[1:") shouldBe 1
     }
+
+    "an all-small-caps term files under its source letters and merges with the plain term" in {
+      expanded("\\allsmallcaps{TLB}") shouldBe "\\allsmallcaps{TLB}"
+      val out = printed("\\index{\\allsmallcaps{TLB}}\\eject\\index{TLB}")
+      count(out, "[1:") shouldBe 1
+      out should include("TLB|1–2]")
+    }
+
+    "an all-small-caps term sorts by its capitals, not a lowercased form" in {
+      val out = printed("\\index{\\allsmallcaps{TLB}}\\index{\\allsmallcaps{ASID}}\\index{\\smallcaps{PTE}}")
+      out should include("ASID")
+      out should include("TLB")
+      out should include("PTE")
+      out should not include "tlb"
+      out should not include "asid"
+    }
   }

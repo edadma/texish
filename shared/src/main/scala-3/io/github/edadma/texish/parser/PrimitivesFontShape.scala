@@ -32,6 +32,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   shapeText("bold", _.bold())
   shapeText("italic", _.italic())
   shapeText("smallcaps", _.smallcaps())
+  shapeText("allsmallcaps", _.allsmallcaps())
   // \slanted sets its content in the slanted (oblique) shape, the upright body face sheared rather than the
   // separately-drawn italic. The shape axis: \slanted and \italic both flip it, so this is the text-mode
   // partner of \italic for a face that has a slanted cut (Latin Modern Roman does).
@@ -56,9 +57,10 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   declarePrimitive("slshape", _.slanted())
   declarePrimitive("bfseries", _.bold())
   declarePrimitive("scshape", _.smallcaps())
-  declarePrimitive("upshape", _.removeStyle("italic", "slanted", "smallcaps"))
+  declarePrimitive("allscshape", _.allsmallcaps())
+  declarePrimitive("upshape", _.removeStyle("italic", "slanted", "smallcaps", "allsmallcaps"))
   declarePrimitive("mdseries", _.nobold())
-  declarePrimitive("normalfont", t => { t.removeStyle("italic", "slanted", "bold", "smallcaps"); t.serif() })
+  declarePrimitive("normalfont", t => { t.removeStyle("italic", "slanted", "bold", "smallcaps", "allsmallcaps"); t.serif() })
 
   // Family-role declarations (LaTeX \rmfamily / \sffamily / \ttfamily). These flip the family-role axis for the
   // rest of the group, selecting the roman, sans-serif or typewriter member of the current super-family while

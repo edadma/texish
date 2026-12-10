@@ -20,6 +20,10 @@ class Font(
     // browser fakes bold, so a one-weight face (a music font, a symbol font) can stand beside bold text. False
     // whenever a real bold cut was selected.
     val syntheticBold: Boolean = false,
+    // True when capitals as well as lowercase letters are to be set as small capitals (`\allsmallcaps`). With a
+    // real small-caps cut the capitals are set from the cut's lowercase slots; with `smcp` synthesis they go
+    // through `c2sc` (or, where the face has none, through `smcp` after lowercasing).
+    val allSmallcaps: Boolean = false,
 ):
   /** The stroke width (points) a synthetic-bold face is outlined with: three and a half hundredths of the size,
     * which brings a regular cut close to a bold one. Zero for any other face. */

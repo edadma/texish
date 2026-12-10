@@ -52,6 +52,25 @@ class CharBox(
 
   private val rf = font.renderFont.asInstanceOf[t.RenderFont]
 
+  // All-small-caps in a real small-caps cut: the cut's lowercase slots hold the small capitals, so the capitals are
+  // set from them by lowercasing. The run's `text` stays as the source wrote it (an index key, a search, a copy).
+  private val lowersToSmallcaps: Boolean = font.allSmallcaps && !font.syntheticSmallcaps
+
+  private def setForm(s: String): String =
+    if !lowersToSmallcaps then s
+    else
+      val sb = new java.lang.StringBuilder(s.length)
+      var i  = 0
+      while i < s.length do
+        val cp = s.codePointAt(i)
+        sb.appendCodePoint(Character.toLowerCase(cp))
+        i += Character.charCount(cp)
+      sb.toString
+
+  /** The characters as drawn: `text`, with capitals lowercased into the small-caps cut when the run is all small
+    * capitals in such a cut. */
+  val setText: String = setForm(text)
+
   // The shaped glyph run — the glyphs to draw after the script's substitutions — when the box needs the
   // engine to place glyphs: an Arabic run whose joining forms the paragraph reorderer resolved, or a
   // Devanagari run detected from the text. Otherwise null, and the box draws as ordinary text.
@@ -76,9 +95,24 @@ class CharBox(
           if font.syntheticSmallcaps then
             t.smcpShaper(rf) match
               case Some(gs) =>
-                val nominal = Array.tabulate(text.length)(i => t.glyphIndex(rf, text.charAt(i).toInt))
-                gs.applyFeatureByTag(nominal, "smcp")
-              case None => null
+                def nominal(s: String) = Array.tabulate(s.length)(i => t.glyphIndex(rf, s.charAt(i).toInt))
+                if !font.allSmallcaps then gs.applyFeatureByTag(nominal(text), "smcp")
+                else if t.hasCapsToSmallcaps(gs) then
+                  // Each capital goes to its small capital through `c2sc`, then the run goes through `smcp` for the
+                  // lowercase. `c2sc` is applied to capitals alone: faces map figures and punctuation through it
+                  // too, and those must set exactly as they do under \smallcaps.
+                  var run = nominal(text)
+                  var i   = 0
+                  while i < text.length do
+                    if Character.isUpperCase(text.charAt(i)) then run = gs.applyFeatureByTagAt(run, "c2sc", i)
+                    i += 1
+                  gs.applyFeatureByTag(run, "smcp")
+                else
+                  t.reportNoCapsToSmallcaps(font)
+                  gs.applyFeatureByTag(nominal(text.toLowerCase(java.util.Locale.ROOT)), "smcp")
+              case None =>
+                t.reportNoSmallcaps(font)
+                null
           else if HebrewShaping.hasHebrew(text) then
             // A font cut for pointed Hebrew draws a letter and the point inside it as one glyph and gives no
             // anchor for placing that point on its own, so its composition feature has to run or the dagesh
@@ -90,6 +124,10 @@ class CharBox(
                 HebrewShaping.shape(cps, cp => t.glyphIndex(rf, cp), gs.applyFeatureByTag(_, "ccmp"))
               case None => null
           else null
+
+  /** The glyphs drawn for a run the engine shaped (synthesized small capitals, Arabic, Indic), or null for a run
+    * set as a plain string. */
+  private[texish] def shapedGlyphIds: Array[Int] = shapedGlyphs
 
   // Placement of each shaped glyph: where the marks attach to their bases (GPOS), or a run of bare advances
   // when the font has no mark positioning. Computed once for both metrics and drawing.
@@ -107,7 +145,7 @@ class CharBox(
   private val marked: Boolean = text.nonEmpty && Bidi.hasMarks(text)
   private val segments: Array[(String, Font)] =
     if text.isEmpty || shapedGlyphs != null || marked then Array((text, font))
-    else t.coverageSegments(text, font)
+    else t.coverageSegments(setText, font)
   private val segMetrics: Array[TextExtents] =
     segments.map((s, f) => t.getTextExtents(s, f.renderFont.asInstanceOf[t.RenderFont]))
 
@@ -124,7 +162,7 @@ class CharBox(
   // The kern after each shaped glyph, in points, or null: only synthesized small capitals are kerned here — the
   // glyphs are Latin, so the font's kerns apply to them after substitution exactly as to plain text.
   private val shapedKerns: Array[Double] =
-    if shapedGlyphs == null || !font.syntheticSmallcaps then null
+    if shapedGlyphs == null || !font.syntheticSmallcaps || text.isEmpty then null
     else
       t.pairKerning(rf) match
         case Some(pk) =>
@@ -180,7 +218,7 @@ class CharBox(
         t.setFont(font)
         t.markShaper(mrf) match
           case Some(shaper) => drawMarked(t, mrf, shaper, x, y)
-          case None         => t.drawString(text, x, y)
+          case None         => t.drawString(setText, x, y)
       else
         // Plain path: draw each font-run at the running pen, so fallback glyphs come from their own font.
         var cx = x
@@ -267,7 +305,7 @@ class CharBox(
     else
       val last  = s.codePointBefore(s.length)
       val first = next.codePointAt(0)
-      val pair  = new String(Character.toChars(last)) + new String(Character.toChars(first))
+      val pair  = setForm(new String(Character.toChars(last)) + new String(Character.toChars(first)))
       // The pair is kerned only where both characters come from this box's own font and plain path.
       val segs = t.coverageSegments(pair, font)
       if segs.length != 1 || segs(0)._2 != font || Bidi.hasMarks(pair) then 0.0

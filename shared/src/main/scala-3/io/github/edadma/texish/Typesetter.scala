@@ -1141,7 +1141,7 @@ abstract class Typesetter:
     case "bold" | "light" | "medium" | "semibold" | "extrabold" | "black" | "thin" | "extralight" | "demibold" =>
       StyleAxis.Series
     case "italic" | "slanted" | "oblique" => StyleAxis.Slope
-    case "smallcaps"                      => StyleAxis.Caps
+    case "smallcaps" | "allsmallcaps"     => StyleAxis.Caps
     case "sans" | "mono"                  => StyleAxis.Role
     case _                                => StyleAxis.Free
 
@@ -1159,7 +1159,8 @@ abstract class Typesetter:
   def bold(): Font      = setAxis(StyleAxis.Series, "bold")
   def nobold(): Unit    = removeStyle("bold")
   def smallcaps(): Font   = setAxis(StyleAxis.Caps, "smallcaps")
-  def nosmallcaps(): Unit = removeStyle("smallcaps")
+  def allsmallcaps(): Font = setAxis(StyleAxis.Caps, "allsmallcaps")
+  def nosmallcaps(): Unit = removeStyle("smallcaps", "allsmallcaps")
 
   // The family-role axis selects the typewriter (\mono) or sans-serif (\sans) member of the current
   // super-family, keeping the series and slope; serif() clears the role back to the roman default.
@@ -1366,7 +1367,10 @@ abstract class Typesetter:
       case None =>
         throw TexishException(unavailableNote(typeface) getOrElse s"font for typeface '$typeface' not found")
       case Some(Typeface(fonts, baseline)) =>
-        val wanted = styleSet.map(_.toLowerCase).filterNot(_ == "regular")
+        val requested = styleSet.map(_.toLowerCase).filterNot(_ == "regular")
+        // All-small-caps selects the same cut as small caps; the difference is only in how the run is set.
+        val allSmallcaps = requested.contains("allsmallcaps")
+        val wanted       = if allSmallcaps then requested - "allsmallcaps" + "smallcaps" else requested
         // Resolve the exact style if it was loaded; otherwise substitute the nearest available cut by dropping the
         // least essential axes in turn — small caps first, then slope, then weight — keeping the family role (the
         // mono/sans member) as long as possible. So a mono face with no small-caps or slanted cut falls back to
@@ -1401,6 +1405,7 @@ abstract class Typesetter:
               ligatures,
               syntheticSmallcaps,
               syntheticBold,
+              allSmallcaps,
             )
 
           case None =>
@@ -1510,6 +1515,33 @@ abstract class Typesetter:
       val named = if role.isEmpty then primary.typeface else primary.typeface + " (" + role.mkString(", ") + ")"
 
       warnAt(f"Missing character: There is no ${new String(Character.toChars(cp))} (U+$cp%04X) in font $named", null)
+
+  /** Whether a small-capitals shaper carries `c2sc`, the feature that maps capitals to small capitals. */
+  def hasCapsToSmallcaps(shaper: Gsub): Boolean = shaper.hasFeature("c2sc")
+
+  // The fonts already reported as lacking small capitals, or lacking `c2sc`: once per font per render (each pass has
+  // its own typesetter and only the kept pass releases its warnings).
+  private val reportedNoSmallcaps = mutable.HashSet.empty[String]
+
+  private def fontLabel(font: Font): String =
+    val role = font.style.filterNot(s => s == "regular" || axisOf(s) == StyleAxis.Caps).toSeq.sorted
+    if role.isEmpty then font.typeface else font.typeface + " (" + role.mkString(", ") + ")"
+
+  /** Warn, once per font, that small capitals were asked for and the face has neither a small-caps cut nor `smcp`,
+    * so the letters are set as they stand. */
+  def reportNoSmallcaps(font: Font): Unit =
+    if reportedNoSmallcaps.add("smcp:" + fontLabel(font)) then
+      val effect = if font.allSmallcaps then "\\allsmallcaps sets ordinary letters" else "\\smallcaps sets lowercase"
+      warnAt(s"No small capitals in font ${fontLabel(font)}: $effect", null)
+
+  /** Warn, once per font, that all-small-caps was asked for and the face has `smcp` but no `c2sc`, so the capitals
+    * are lowercased and set through `smcp`. */
+  def reportNoCapsToSmallcaps(font: Font): Unit =
+    if reportedNoSmallcaps.add("c2sc:" + fontLabel(font)) then
+      warnAt(
+        s"No c2sc feature in font ${fontLabel(font)}: \\allsmallcaps lowercases capitals and sets them through smcp",
+        null,
+      )
 
   /** A strut sized to the current baselineskip: TeX splits `\strutbox` roughly 0.7 above the baseline and 0.3 below,
     * so a strutted line stands one baselineskip tall and leading comes out regular whatever the line's glyphs are.

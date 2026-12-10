@@ -90,7 +90,7 @@ The document is typeset twice over a shared label table, so forward references r
 
 | Command | Effect |
 |---------|--------|
-| `\italic{…}` `\bold{…}` `\slanted{…}` `\smallcaps{…}` | italic, bold, slanted, small caps |
+| `\italic{…}` `\bold{…}` `\slanted{…}` `\smallcaps{…}` `\allsmallcaps{…}` | italic, bold, slanted, small caps (lowercase only), small caps for capitals too |
 | `\serif{…}` `\sans{…}` `\mono{…}` | roman / sans-serif / typewriter member of the family |
 | `\textsub{…}` `\textsup{…}` | text subscript / superscript |
 | `\color[alpha]{name}` `\textcolor[alpha]{name}{…}` | pen colour (CSS name, `#RRGGBB`, `#RRGGBBAA`, or `transparent`; optional `[alpha]` 0–1) |
@@ -114,7 +114,26 @@ super-family, keeping weight and slope.
 Small caps come from a real cut when the family has one (Latin Modern, Alegreya SC); otherwise, if
 the current face carries the OpenType `smcp` feature (EB Garamond and most modern text romans),
 `\smallcaps`/`\scshape` synthesise true small capitals from that feature rather than
-falling back to ordinary lowercase.
+falling back to ordinary lowercase. A face with neither (Noto Serif) sets ordinary lowercase and
+warns, once per font: `No small capitals in font noto: \smallcaps sets lowercase at line N`.
+
+`\smallcaps` turns lowercase letters into small capitals and leaves capitals full size.
+**`\allsmallcaps{…}`** (declaration form `\allscshape`) turns capitals into small capitals too, for
+acronyms (`\allsmallcaps{ASID}`); fontspec's `Letters=UppercaseSmallCaps` plus `SmallCaps`. It shares
+the caps axis with `\smallcaps`, so the innermost of the two wins, and `\nosmallcaps`, `\upshape` and
+`\normalfont` clear it. How the capitals are set depends on the face:
+
+- a face with `c2sc` (EB Garamond, New Computer Modern, Alegreya, Playfair Display, …) maps each capital
+  to its small capital through `c2sc`; figures and punctuation set exactly as under `\smallcaps`;
+- a family with a real small-caps cut (Latin Modern, Alegreya SC) is a separate file whose *lowercase*
+  slots hold the small capitals, so the capitals are lowercased into the cut. The run's text stays as
+  written;
+- a face with `smcp` but no `c2sc` has its capitals lowercased and set through `smcp`, with a warning
+  (`No c2sc feature in font <name>: \allsmallcaps lowercases capitals and sets them through smcp`);
+- a face with none of these sets ordinary letters and warns as `\smallcaps` does.
+
+An index term keys by its source letters, so `\index{\allsmallcaps{TLB}}` files under "TLB" and merges
+with `\index{TLB}`; the small capitals show only where the term is printed.
 
 Text is pair-kerned from the face's own kerning, as TeX kerns from a font's metrics: the OpenType
 `kern` feature (glyph-pair and class-pair adjustments), or the legacy `kern` table of a face without
@@ -144,7 +163,7 @@ family whose plain cut is the typewriter (`\ttdefault{jetbrains}`).
 | `\loadfont{name}{path}` | register a font file from disk under a typeface name |
 | `\bold{…}` `\italic{…}` `\slanted{…}` `\smallcaps{…}` | shape-wrapping commands |
 | `\serif{…}` `\sans{…}` `\mono{…}` | roman / sans / typewriter member of the super-family |
-| `\itshape` `\slshape` `\bfseries` `\scshape` | declare italic / slanted / bold / small-caps for the group |
+| `\itshape` `\slshape` `\bfseries` `\scshape` `\allscshape` | declare italic / slanted / bold / small-caps / all-small-caps for the group |
 | `\upshape` `\mdseries` `\normalfont` | clear the shape axis / clear bold / return to the plain face |
 | `\rmfamily` `\sffamily` `\ttfamily` | declare roman / sans / typewriter for the group |
 | `\ttdefault{name}` `\sfdefault{name}` | name the fallback typewriter / sans family for `\mono` / `\sans` |

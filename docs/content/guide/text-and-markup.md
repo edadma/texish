@@ -90,8 +90,12 @@ brace:
 \italic{emphasis}         italic
 \bold{strong}             bold
 \slanted{oblique}         slanted (the oblique cut, distinct from italic)
-\smallcaps{Small Caps}    small capitals
+\smallcaps{Small Caps}    small capitals (lowercase only; the S and C stay full size)
+\allsmallcaps{TLB asid}   small capitals for capitals too, as for an acronym
 ```
+
+A face that has no small capitals (Noto Serif) sets ordinary lowercase and warns once. The command reference (Fonts and font shape) says how each kind of
+face is handled.
 
 ## Monospaced text
 
