@@ -15,8 +15,8 @@ class RuleBox(
   def this(t: Typesetter, width: Double, ascent: Double, descent: Double) =
     this(t, width, ascent, descent, t.currentColor)
   require(width >= 0, "rule width is non-negative")
-  require(ascent >= 0, "rule ascent is non-negative")
-  require(descent >= 0, "rule descent is non-negative")
+  // As in TeX, height and depth may each be negative: the ink runs from -descent to ascent and is empty when
+  // their sum is not positive.
 
   /** This rule re-sized to a resolved width, keeping its thickness and colour. */
   def withWidth(w: Double): RuleBox = new RuleBox(t, w, ascent, descent, color)
@@ -29,5 +29,6 @@ class RuleBox(
   val xAdvance: Double = width
 
   def draw(t: Typesetter, x: Double, y: Double): Unit =
-    t.setColor(color)
-    t.fillRect(x, y - ascent, width, height)
+    if height > 0 then
+      t.setColor(color)
+      t.fillRect(x, y - ascent, width, height)

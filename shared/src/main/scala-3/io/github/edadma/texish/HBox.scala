@@ -13,8 +13,10 @@ class HBox(rawBoxes: Seq[Box], extent: Option[(Double, Double)] = None) extends 
   // its natural size as `descent` so that vertical stacking advances by it; that must not leak into a line's
   // depth — inter-atom math glue inflating a numerator's descent was exactly that leak.)
   private val sizing          = rawBoxes.filterNot(_.isSpace)
-  private val naturalAscent   = if sizing.isEmpty then 0d else sizing.map(_.ascent).max
-  private val naturalDescent  = if sizing.isEmpty then 0d else sizing.map(_.descent).max
+  // As in TeX, a box's height and depth start at zero and grow to the largest content value, so a rule with a
+  // negative depth (a raised bar) leaves the box's depth at 0 rather than making it negative.
+  private val naturalAscent   = if sizing.isEmpty then 0d else 0d max sizing.map(_.ascent).max
+  private val naturalDescent  = if sizing.isEmpty then 0d else 0d max sizing.map(_.descent).max
   val ascent: Double          = extent.fold(naturalAscent)(naturalAscent max _._1)
   val descent: Double         = extent.fold(naturalDescent)(naturalDescent max _._2)
 

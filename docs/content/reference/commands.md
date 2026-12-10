@@ -417,7 +417,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it. As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line |
+| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it; as in TeX, `height:` and `depth:` may be negative (the ink runs from −depth to height, and nothing is painted when their sum is not positive — `height:2.8 depth:-2.3` is a raised 0.5pt bar). As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line |
 | `\fbox{…}` `\framebox{…}` | frame the content (padding `fboxsep`, rule `fboxrule`, current pen colour) |
 | `\colorbox[alpha]{color}{…}` | fill the content's background with a colour, no frame (translucent via `[alpha]` or `#RRGGBBAA`) |
 | `\fcolorbox{frame}{bg}{…}` | frame in one colour around a body filled with another (either may be `#RRGGBBAA`) |
