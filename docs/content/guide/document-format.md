@@ -85,6 +85,15 @@ pass learns every number and page, the second fills them in.
 As shown in section~\ref{sec:results} on page~\pageref{sec:results}, ...
 ```
 
+The page a `\pageref` prints — and the page a contents line or index entry shows — is the folio as
+the page itself prints it: `\thepage`, expanded when the page ships. By default it is the page number
+in arabic; redefine it and every reference follows, as LaTeX's `\thepage` does:
+
+```texish
+\def thepage {\roman{\the\pageno}}     // front matter: references read "iv"
+\def thepage {\secno-\the\pageno}      // a manual numbered by section: "6-2"
+```
+
 Three more references read the other things `\label` recorded: `\autoref` prints the number with
 its kind word in front (`Section 3`, `Figure 1`), `\nameref` prints the title, and `\eqref` prints
 the number in parentheses for an equation.

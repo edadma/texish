@@ -8,8 +8,13 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
 
   /** Whether the paragraph carries any real content yet, as opposed to nothing or only the first-line indent
     * box (both of which are space). A space added while this is false is a leading space — discarded, so a
-    * paragraph opened by \noindent / \indent and followed by a space starts flush rather than one space in. */
-  def hasContent: Boolean = boxes.exists(!_.isSpace)
+    * paragraph opened by \noindent / \indent and followed by a space starts flush rather than one space in.
+    *
+    * A control item — a label, mark, contents entry, penalty, insert or float — sets nothing, so it is not content
+    * either: `\noindent\label{a}` followed by a line break still starts flush. In TeX such items never make a space
+    * count, because a space in vertical mode is dropped before the paragraph starts and LaTeX's \label is wrapped in
+    * \@bsphack/\@esphack so it is invisible to the spacing around it. */
+  def hasContent: Boolean = boxes.exists(b => !b.isSpace && !b.isInstanceOf[ControlBox])
 
   // Where this paragraph sits in the galley, snapshotted when it is broken: `yStart` is the galley height it opens
   // at and `bls` the baseline-to-baseline distance, so line n occupies the vertical band [yStart+n*bls, +bls]. That

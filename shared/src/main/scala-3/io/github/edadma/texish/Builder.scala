@@ -21,6 +21,14 @@ trait Builder extends Mode:
 
   def length: Int = boxes.length
 
+  /** The box at `index` in the list. */
+  def boxAt(index: Int): Box = boxes(index)
+
+  /** Whether every box from `index` to the end of the list is a zero-size control item (a label, mark, penalty) —
+    * true of an empty tail too. */
+  def onlyControlFrom(index: Int): Boolean =
+    (index until boxes.length).forall(i => boxes(i).isInstanceOf[ControlBox])
+
   def update(index: Int, elem: Box): Unit = boxes.update(index, elem)
 
   def insert(idx: Int, box: Box): Unit = boxes.insert(idx, box)

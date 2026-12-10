@@ -6,14 +6,25 @@ import scala.collection.mutable
   * number) and the folio of the page the label landed on, filled in when that page ships. `kind` is the display word
   * a `\autoref` prefixes — "Section", "Figure" — and `name` is the title a `\nameref` prints; both are empty for a
   * bare `\label` declared with no surrounding sectioning or caption command to supply them.
+  *
+  * The page is kept twice: `page` is the page NUMBER (`pageno` when the page shipped) and `folio` is the page as
+  * PRINTED — the expansion of `\thepage` at shipout, "iv" in roman front matter or "6-2" in a sectioned manual. A
+  * `\pageref` prints the folio, as LaTeX's `\pageref` prints the `\thepage` its label wrote to the .aux file. The
+  * folio is `None` until the page ships.
   */
-case class RefEntry(text: String, page: Int, kind: String = "", name: String = "")
+case class RefEntry(text: String, page: Int, kind: String = "", name: String = "", folio: Option[String] = None)
 
-/** One line of a contents list: how deep the entry sits, the number it shows, its title, and the page it starts on.
-  * Collected as sectioning and caption commands ship and replayed by `\tableofcontents` / `\listoffigures` /
-  * `\listoftables`, each of which reads its own named list.
+/** One line of a contents list: how deep the entry sits, the number it shows, its title, and the page it starts on —
+  * both as a number (`page`, the `pageno` it shipped with) and as printed (`folio`, the `\thepage` expansion at
+  * shipout, which is what the list's format macro is handed). Collected as sectioning and caption commands ship and
+  * replayed by `\tableofcontents` / `\listoffigures` / `\listoftables`, each of which reads its own named list.
   */
-case class TocEntry(level: Int, number: String, title: String, page: Int)
+case class TocEntry(level: Int, number: String, title: String, page: Int, folio: String)
+
+object TocEntry:
+  /** An entry whose folio is its page number in arabic — the default `\thepage`. */
+  def apply(level: Int, number: String, title: String, page: Int): TocEntry =
+    TocEntry(level, number, title, page, page.toString)
 
 /** The cross-reference store shared across the passes of one document run.
   *
@@ -40,19 +51,26 @@ class ReferenceTable:
     * already sees the text here.
     */
   def declare(name: String, text: String, kind: String = "", refName: String = ""): Unit =
-    val page = pendingRefs.get(name).map(_.page).getOrElse(0)
-    pendingRefs(name) = RefEntry(text, page, kind, refName)
+    val prior = pendingRefs.get(name)
+    pendingRefs(name) = RefEntry(text, prior.map(_.page).getOrElse(0), kind, refName, prior.flatMap(_.folio))
 
-  /** Set a label's page once the page carrying its [[LabelBox]] is shipped. */
-  def setPage(name: String, page: Int): Unit =
+  /** Set a label's page — its number and its printed folio — once the page carrying its [[LabelBox]] is shipped. */
+  def setPage(name: String, page: Int, folio: String): Unit =
     val e = pendingRefs.getOrElse(name, RefEntry("", 0))
-    pendingRefs(name) = e.copy(page = page)
+    pendingRefs(name) = e.copy(page = page, folio = Some(folio))
+
+  /** [[setPage]] with the default folio, the page number in arabic. */
+  def setPage(name: String, page: Int): Unit = setPage(name, page, page.toString)
 
   /** Append a line to a named contents list as its sectioning or caption command ships — `"toc"` for the table of
     * contents, `"lof"` for the list of figures, `"lot"` for the list of tables.
     */
+  def recordList(list: String, level: Int, number: String, title: String, page: Int, folio: String): Unit =
+    pendingLists.getOrElseUpdate(list, mutable.ArrayBuffer[TocEntry]()) += TocEntry(level, number, title, page, folio)
+
+  /** [[recordList]] with the default folio, the page number in arabic. */
   def recordList(list: String, level: Int, number: String, title: String, page: Int): Unit =
-    pendingLists.getOrElseUpdate(list, mutable.ArrayBuffer[TocEntry]()) += TocEntry(level, number, title, page)
+    recordList(list, level, number, title, page, page.toString)
 
   /** Append a table-of-contents line: the common case of [[recordList]] into the `"toc"` list. */
   def recordToc(level: Int, number: String, title: String, page: Int): Unit =
@@ -79,6 +97,12 @@ class ReferenceTable:
     */
   def refPage(name: String): Option[Int] =
     resolvedRefs.get(name).map(_.page).filter(_ > 0).orElse(pendingRefs.get(name).map(_.page).filter(_ > 0))
+
+  /** The folio `\pageref` prints — the page as printed, the `\thepage` expansion when the label's page shipped —
+    * resolved like [[refPage]]: the previous pass's value first, then this pass's once the page has shipped.
+    */
+  def refFolio(name: String): Option[String] =
+    resolvedRefs.get(name).flatMap(_.folio).orElse(pendingRefs.get(name).flatMap(_.folio))
 
   /** A named contents list as its `\tableofcontents` / `\listoffigures` / `\listoftables` replays it: the previous
     * pass's collection, in document order. An unseen list is empty.

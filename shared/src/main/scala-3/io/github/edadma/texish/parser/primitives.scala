@@ -60,6 +60,34 @@ def registerTypesettingPrimitives(proc: Processor, handler: TypesetterHandler): 
 
     (line("headline"), line("footline"))
 
+  // \thepage - 0 args: the page as printed — LaTeX's \thepage. The primitive prints pageno in arabic; a document that
+  // numbers its pages otherwise redefines it as a macro (`\def thepage {\roman{\the\pageno}}` for front matter,
+  // `\def thepage {\secno-\the\pageno}` for a sectioned manual), and a macro overrides the primitive.
+  proc.registerPrimitive(
+    "thepage",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val text = t.getNumber("pageno").toInt.toString
+
+        proc.setResult(Value.Text(text))
+        proc.handler.text(text)
+    },
+  )
+
+  // The folio a label or contents entry records is \thepage expanded when its page ships, as LaTeX's \label and
+  // \addcontentsline write \thepage into the .aux file from inside the output routine. The expansion is collected as
+  // text in its own group (a \font or \set inside it stays local) with the pending-space state isolated, like the
+  // running head; surrounding spaces from a multi-line definition are not part of the folio.
+  t.pageFolio = () =>
+    t.get("thepage") match
+      case Some(Value.Macro(_, body, pos)) =>
+        handler.isolated {
+          t.enter()
+          try Value.display(proc.evalBodyExpr(body, pos)).trim
+          finally t.exit()
+        }
+      case _ => t.getNumber("pageno").toInt.toString
+
   // Active characters
 
   // $ toggles math mode, as in TeX. A single $ delimits inline math; a doubled $$ delimits a display, set on

@@ -91,6 +91,10 @@ trait Handler:
     * typed space would be redundant; by default it is just a space. */
   def explicitSpace(): Unit = space()
 
+  /** A control space — `\ ` — TeX's interword space that is always set, at the start of a paragraph too, and whose
+    * width ignores the space factor (no sentence space after a period). By default it is an explicit space. */
+  def controlSpace(): Unit = explicitSpace()
+
   /** Whether `\begin{name}` names a verbatim-style environment whose body must be captured raw (no tokenizing)
     * rather than run as ordinary `\begin`/`\end` code. A typesetting host overrides this for `verbatim`; the
     * default host has none. */

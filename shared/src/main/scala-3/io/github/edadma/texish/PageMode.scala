@@ -250,11 +250,17 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     // \caption/\label of a figure, which ride a \centerline hbox inside the float's vbox rather than migrating to
     // the page's vertical list) ships on this page too and must learn the same folio. The same holds for a wrapped
     // figure's caption, which rides inside the OverlayBox the wrap anchors at this point.
-    val folio = t.getNumber("pageno").toInt
+    //
+    // Each records the page twice: as a number (pageno) and as printed — \thepage expanded now, while the page ships,
+    // as LaTeX's \label and \addcontentsline write \thepage to the .aux file at shipout. A front matter that redefines
+    // \thepage as roman records "iv", a sectioned manual "6-2". It is expanded only when something on the page needs
+    // it, so a page with no label or contents entry runs no user macro.
+    val pageno       = t.getNumber("pageno").toInt
+    lazy val printed = t.folio
 
     def resolve(box: Box): Unit = box match
-      case l: LabelBox    => t.references.setPage(l.name, folio)
-      case e: TocMarkBox  => t.references.recordList(e.list, e.level, e.number, e.title, folio)
+      case l: LabelBox    => t.references.setPage(l.name, pageno, printed)
+      case e: TocMarkBox  => t.references.recordList(e.list, e.level, e.number, e.title, pageno, printed)
       case f: FloatBox    => resolve(f.content)
       case ins: InsertBox => resolve(ins.content)
       case o: OverlayBox  => resolve(o.content)

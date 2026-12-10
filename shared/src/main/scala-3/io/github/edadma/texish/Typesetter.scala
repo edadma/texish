@@ -164,6 +164,17 @@ abstract class Typesetter:
     */
   var pageDecorator: (() => (Box | Null, Box | Null)) | Null = null
 
+  /** Shipout-time folio: the page as printed, which labels and contents entries record. The language layer installs
+    * one that expands `\thepage`; without it the folio is `pageno` in arabic, `\thepage`'s default.
+    */
+  var pageFolio: (() => String) | Null = null
+
+  /** The shipping page's folio as printed — see [[pageFolio]]. */
+  def folio: String =
+    pageFolio match
+      case null => getNumber("pageno").toInt.toString
+      case f    => f()
+
   protected[texish] var document: DocumentMode         = new DocumentMode(this)
 
   /** Cross-reference store for `\label`/`\ref`/`\tableofcontents`. The driver shares one table across the passes of

@@ -178,14 +178,15 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     },
   )
 
-  // \pageref - 1 arg: print the folio of the page a label sits on. Like \ref it shows "??" until a pass has shipped
-  // the page that carries the label.
+  // \pageref - 1 arg: print the folio of the page a label sits on — the page as printed, the \thepage expansion when
+  // that page shipped ("iv", "6-2"), not the bare pageno. Like \ref it shows "??" until a pass has shipped the page
+  // that carries the label.
   proc.registerPrimitive(
     "pageref",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = Value.display(evalArg(proc, pos))
-        val text = t.references.refPage(name).map(_.toString).getOrElse("??")
+        val text = t.references.refFolio(name).getOrElse("??")
 
         proc.setResult(Value.Text(text))
         proc.handler.text(text)
@@ -272,8 +273,9 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // \tableofcontents / \listoffigures / \listoftables - 0 args: replay the entries collected for one named list on
   // the previous pass. The engine owns the collection and the iteration; the document language owns the look, through
   // a format macro it must define — \tocformat / \lofformat / \lotformat, each called once per entry as
-  // macro{level}{number}{title}{page}. On the first pass a list is empty, so this emits nothing and the contents
-  // simply appear once the document has been set through.
+  // macro{level}{number}{title}{page}, where page is the folio as printed (the \thepage expansion when the entry's
+  // page shipped). On the first pass a list is empty, so this emits nothing and the contents simply appear once the
+  // document has been set through.
   def contentsListPrimitive(list: String, formatMacro: String): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
@@ -281,7 +283,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
         if entries.nonEmpty then
           val src = entries
-            .map(e => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${e.page}}")
+            .map(e => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${e.folio}}")
             .mkString
 
           proc.processContent(src)
@@ -307,7 +309,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
         if entries.nonEmpty then
           val src = entries
-            .map(e => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${e.page}}")
+            .map(e => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${e.folio}}")
             .mkString
 
           proc.processContent(src)
@@ -317,9 +319,10 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // \indexlist - 2 args (list, format-macro): the index form of \contentslist. Where \contentslist replays a named
   // list line by line in document order, an index wants the same entries gathered: one line per distinct term,
   // alphabetically, carrying every page the term was written on. So the entries collected for the named list are
-  // grouped by title, sorted, and their pages deduplicated and put in ascending order, then the format macro is
-  // called once per term as macro{level}{number}{title}{pages} — the same four-argument shape \contentslist uses, so
-  // one format macro can serve either — with `pages` the comma-joined folio list and `number` whatever the first
+  // grouped by title, sorted, and their pages put in ascending order of page number and deduplicated by folio, then
+  // the format macro is called once per term as macro{level}{number}{title}{pages} — the same four-argument shape
+  // \contentslist uses, so one format macro can serve either — with `pages` the comma-joined list of folios as printed
+  // (the \thepage expansion when each page shipped) and `number` whatever the first
   // entry of the term carried (empty, for an \index that files no number).
   //
   // The sort is by the term folded to lower case, with the term itself breaking ties, so "Zebra" files under Z
@@ -342,7 +345,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
           val src = terms
             .map { (title, es) =>
-              val pages = es.map(_.page).distinct.sorted.mkString(", ")
+              val pages = es.sortBy(_.page).map(_.folio).distinct.mkString(", ")
               val level = es.head.level
               val num   = es.head.number
 

@@ -125,6 +125,8 @@ def evalTokens(tokens: Vector[Token], handler: Handler): Value =
         case Token.Space(s, _)  => s
         case Token.Newline(_)   => "\n"
         case Token.Active(c, _) => c.toString
+        // a control space (`\ `, or a backslash ending a line) is a space in text as on the page
+        case Token.ControlSeq(" " | "\n" | "\r" | "\t", _) => " "
         case Token.ControlSeq(name, _) =>
           handler.get(name) match
             case Value.Undefined | Value.Nil | Value.Macro(_, _, _) => ""

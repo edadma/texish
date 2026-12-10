@@ -108,13 +108,16 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
   // length just after it. While that glue is still the last thing on that list, nothing has been set since it — only
   // commands that set nothing (a declaration such as \itshape or \small, an assignment, a brace) — so a second typed
   // space there would only double the first, and is not set. This is what makes `aa {\itshape bb}` and
-  // `aa \bfseries bb` space like `aa bb`.
+  // `aa \bfseries bb` space like `aa bb`. A control item set since then (a \label, \mark, \penalty) draws nothing and
+  // leaves the glue effectively last, so `aa \label{x} bb` sets one space too — what LaTeX's \@bsphack/\@esphack
+  // around \label achieve.
   private var lastSpaceMode: Builder | Null = null
   private var lastSpaceBox: Box | Null      = null
   private var lastSpaceLength: Int          = -1
 
   private def lastSpaceStillLast(b: Builder): Boolean =
-    (b eq lastSpaceMode) && b.length == lastSpaceLength && b.nonEmpty && (b.last eq lastSpaceBox)
+    (b eq lastSpaceMode) && lastSpaceLength >= 1 && b.length >= lastSpaceLength &&
+      (b.boxAt(lastSpaceLength - 1) eq lastSpaceBox) && b.onlyControlFrom(lastSpaceLength)
 
   /** `\space`: always set, even straight after another space — it is how a deliberate extra space is written —
     * and, like any space, it makes a typed space right after it redundant, so `\TeX\space is` sets one space. */
@@ -127,6 +130,29 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
         newlineCount = 0
         pendingNewlineMode = null
         interwordSpace(explicit = true)
+
+  /** `\ `, as in TeX (TeXbook ch. 12 and ch. 25): the current font's interword glue as though the space factor were
+    * 1000 — `Mr.\ Smith` takes an ordinary space where a typed one would widen to a sentence space. It is a
+    * horizontal command, so it is kept at the start of a paragraph and in vertical mode begins one, like `~`; it is
+    * set even straight after another space, and a typed space right after it is redundant, as after `\space`. In
+    * math it is a rigid space of the same width; in a picture body it sets nothing. */
+  override def controlSpace(): Unit =
+    if capturing then captureSink.nn.append(" ")
+    else if !suppressed then
+      typesetter.mode match
+        case _: PictureMode => ()
+        case _: MathMode    => typesetter add HSpaceBox(typesetter.getGlue("spaceskip").naturalSize)
+        case _ =>
+          pendingSpace()
+          newlineCount = 0
+          pendingNewlineMode = null
+          typesetter.start add typesetter.getGlue("spaceskip")
+          typesetter.mode match
+            case b: Builder if b.nonEmpty =>
+              lastSpaceMode = b
+              lastSpaceBox = b.last
+              lastSpaceLength = b.length
+            case _ =>
 
   // Whether a token other than whitespace has been read since the last line break. A second line break is a blank
   // line — a paragraph break — only when the line it ends held nothing; a line holding only a command that sets

@@ -120,6 +120,16 @@ class Processor(val handler: Handler):
     new Primitive:
       def execute(proc: Processor, pos: CharReader): Unit = proc.handler.explicitSpace(),
   )
+
+  // \  (control space) - TeX's \␣: an interword space that is always set and ignores the space factor, so `Mr.\ Smith`
+  // takes an ordinary space where a typed one after the period would widen to a sentence space. A backslash ending a
+  // line, or before a tab, is the same command, as plain TeX defines \^^M and \^^I to be \␣.
+  for name <- Seq(" ", "\n", "\r", "\t") do
+    registerPrimitive(
+      name,
+      new Primitive:
+        def execute(proc: Processor, pos: CharReader): Unit = proc.handler.controlSpace(),
+    )
   registerPrimitive("oklch", OklchPrimitive)
   registerPrimitive("oklchof", OklchOfPrimitive)
   registerPrimitive("range", RangePrimitive)

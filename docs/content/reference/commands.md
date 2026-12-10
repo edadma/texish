@@ -75,14 +75,15 @@ The document is typeset twice over a shared label table, so forward references r
 |---------|--------|
 | `\label{name}` | bind a name to the current section/figure number, kind, title and page |
 | `\ref{name}` | print that number (`??` until resolved) |
-| `\pageref{name}` | print the page the label landed on |
+| `\pageref{name}` | print the page the label landed on, as that page's folio prints it — the `\thepage` it shipped with |
+| `\thepage` | the page as printed: `pageno` in arabic by default. Redefine it to number pages otherwise — `\def thepage {\roman{\the\pageno}}` for front matter, `\def thepage {\secno-\the\pageno}` for a manual numbered by section — and every `\pageref`, contents line and index entry records it, expanded when its page ships, as LaTeX's `\thepage` |
 | `\eqref{name}` | print the number in parentheses, as for an equation |
 | `\autoref{name}` | print the number with its kind in front (e.g. `Section 3`, `Figure 1`) |
 | `\nameref{name}` | print the title of the labelled section or caption |
 | `\tableofcontents` `\contents` | a contents list built from the section headings |
 | `\listoffigures` `\listoftables` | lists of captioned figures / tables (`\listoffigs` `\listoftabs` add the heading) |
 | `\addcontentsline{list}{level}{number}{title}` `\tocentry{level}{number}{title}` | low-level: file an entry into a named list (`toc`/`lof`/`lot`) — sectioning and `\caption` call these |
-| `\contentslist{list}{format}` | low-level: replay any named list through a format macro called as `format{level}{number}{title}{page}` — the general form of `\tableofcontents`, for keeping several independent contents lists (e.g. one per language) |
+| `\contentslist{list}{format}` | low-level: replay any named list through a format macro called as `format{level}{number}{title}{page}`, `page` being the folio as printed (`\thepage`) — the general form of `\tableofcontents`, for keeping several independent contents lists (e.g. one per language) |
 
 ## Text and markup
 
@@ -98,6 +99,8 @@ The document is typeset twice over a shared label table, so forward references r
 | `\TeX` `\LaTeX` `\TeXish` | the logos *(`\use{document}`)* |
 | `\dropcap[lines][gap]{X}{rest}` | drop cap spanning `lines` lines (default 2), sized by measurement; `rest` continues the word through the redefinable `\dropcaptext` (small caps by default) *(`\use{document}`)* |
 | `` ``…'' `` `--` `---` `...` `~` | quotes, dashes, ellipsis, tie |
+| `\space` | one interword space, set even straight after another space (a typed space right after it adds nothing) |
+| `\ ` (backslash space) | control space, as TeX's: an interword space that is always set — at the start of a paragraph too — and never widened to a sentence space, so `Mr.\ Smith` or `e.g.\ this` spaces like an ordinary word gap. A backslash ending a line is the same command |
 | `\$` `\&` `\#` `\%` `\{` `\}` `\\` `\~` | literal special characters (`$ & # % { } \ ~`) |
 
 ## Fonts and font shape
