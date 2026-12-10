@@ -71,6 +71,20 @@ recto, which is what LaTeX's `\leftmark` and `\rightmark` are for.
 `\the\hangindent` work too. The values in force when the paragraph ends shape it, and both revert
 to `0pt` / `1` afterwards, as in TeX.
 
+**TeX assignment syntax.** The TeX parameters in these tables are assignment primitives too, with an
+optional `=` and a `\global` prefix: `\leftskip 0pt plus 1fil`, `\parindent=0pt`, `\tolerance 10000`.
+The glue parameters (`leftskip`, `rightskip`, `parfillskip`, `parskip`, `baselineskip`, `lineskip`,
+`spaceskip`, `xspaceskip`, `topskip`, `abovedisplayskip`, `belowdisplayskip`) take the full glue
+syntax of `\vskip` (`plus`/`minus`, `fil`, `fill`); `\leftskip 0pt plus 1fil \rightskip 0pt plus 1fil
+\parfillskip 0pt` centres a short line. The dimension parameters (`parindent`, `hsize`, `vsize`,
+`lineskiplimit`, `emergencystretch`, `hoffset`, `voffset`) take one dimension, and the integer ones
+(`tolerance`, `pretolerance`, `hyphenpenalty`, `exhyphenpenalty`, `linepenalty`, `adjdemerits`,
+`clubpenalty`, `widowpenalty`, `interlinepenalty`) a number. Each assigns the variable of the same name,
+so `\set`, `\the\name` and a bare `\name` inside an expression (`\hbox to:\hsize`) still work. Unlike
+`\hangindent`, `\leftskip`, `\rightskip` and `\parfillskip` are not reset at a paragraph's end: they
+last until the enclosing group closes, and are read when the paragraph breaks, so end the paragraph
+inside the group.
+
 ## Inter-line and inter-word spacing
 
 | Variable | Default | Meaning |

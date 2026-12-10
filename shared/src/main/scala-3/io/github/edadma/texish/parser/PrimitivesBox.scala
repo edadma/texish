@@ -306,6 +306,54 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     },
   )
 
+  // TeX's glue parameters (\leftskip 0pt plus 1fil), dimension parameters (\parindent 20pt, \hsize=300pt) and
+  // integer parameters (\tolerance 10000), each an assignment with the optional `=` before the value. A glue
+  // parameter reads the same spec \vskip does — `plus`/`minus` with `fil`/`fill` orders — and stores it as the
+  // glue value `\set name {…}` stores. They assign the variables of the same names, so `\set`, `\the\name` and a
+  // bare `\name` inside an expression (`\hbox to:\hsize`) keep working; each honours a leading \global.
+  for name <- List("leftskip", "rightskip", "parfillskip", "parskip", "baselineskip", "lineskip", "spaceskip",
+      "xspaceskip", "topskip", "abovedisplayskip", "belowdisplayskip")
+  do
+    proc.registerPrimitive(
+      name,
+      new Primitive {
+        def execute(proc: Processor, pos: CharReader): Unit =
+          skipOptionalEquals(proc)
+          val argPos = argumentPos(proc, pos)
+          glueArg(proc, pos) match
+            case Some(g) => lengthAssign(proc, name, Value.Glue(g.naturalSize, g.stretch, g.shrink, g.stretchOrder, g.shrinkOrder))
+            case None    => handler.error(s"\\$name expects a dimension or glue", argPos)
+      },
+    )
+
+  for name <- List("parindent", "hsize", "vsize", "lineskiplimit", "emergencystretch", "hoffset", "voffset") do
+    proc.registerPrimitive(
+      name,
+      new Primitive {
+        def execute(proc: Processor, pos: CharReader): Unit =
+          skipOptionalEquals(proc)
+          val argPos = argumentPos(proc, pos)
+          points(proc.evalSignedArgumentExpr(pos)) match
+            case Some(d) => lengthAssign(proc, name, Value.Num(d))
+            case None    => handler.error(s"\\$name expects a dimension", argPos)
+      },
+    )
+
+  for name <- List("tolerance", "pretolerance", "hyphenpenalty", "exhyphenpenalty", "linepenalty", "adjdemerits",
+      "clubpenalty", "widowpenalty", "interlinepenalty")
+  do
+    proc.registerPrimitive(
+      name,
+      new Primitive {
+        def execute(proc: Processor, pos: CharReader): Unit =
+          skipOptionalEquals(proc)
+          val argPos = argumentPos(proc, pos)
+          proc.evalSignedArgumentExpr(pos) match
+            case Value.Num(n) => lengthAssign(proc, name, Value.Num(n.toInt.toDouble))
+            case _            => handler.error(s"\\$name expects a number", argPos)
+      },
+    )
+
   // phantom / hphantom / vphantom / smash - 1 body arg: reserve the size of the argument along selected axes
   // without its full ink. \phantom leaves an invisible box the exact size of its argument; \hphantom keeps only
   // its width; \vphantom only its height and depth (the classic way to make a row of fractions share a baseline,
