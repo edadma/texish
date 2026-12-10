@@ -204,8 +204,9 @@ As shown before\cite{knuth}, and in both accounts\cite{knuth lamport}, ...
 ## An index
 
 `\index{term}` marks a point as a place the term is discussed, and draws nothing where it is written.
-`\printindex` sets everything collected: one line per distinct term, alphabetically, each with the
-pages it was marked on, in the order those pages were printed, and repeats of a page dropped.
+`\printindex` sets everything collected in two balanced columns that flow from page to page: one
+line per distinct term, alphabetically under a bold letter heading per initial, each with the pages
+it was marked on, in the order those pages were printed, and repeats of a page dropped.
 
 ```texish
 Paragraphs are broken by cost.\index{line breaking}
@@ -217,6 +218,34 @@ Paragraphs are broken by cost.\index{line breaking}
 
 Like a table of contents, an index appears once the document has been set through — the pass that
 collects the marks is not the pass that can know what pages they fell on.
+
+An entry is written in makeindex's syntax:
+
+| Entry | What it files |
+|---|---|
+| `\index{\ttfamily ADD}` | the term as written, markup and all — it prints in mono and sorts as plain `ADD` |
+| `\index{add@\ttfamily ADD}` | an explicit sort key before the `@`, the printed form after it |
+| `\index{registers!general}` | a subentry, indented under its term; another `!` makes a sub-subentry |
+| `\index{opcode\|bold}` | this page set through `\bold` — the principal reference |
+| `\index{traps\|(}` … `\index{traps\|)}` | one range over every page from the first mark to the second |
+| `\index{jump\|see{branch}}` | a cross-reference, *see branch*, in place of a page |
+| `\index{jump\|seealso{call}}` | *see also call*, after the pages |
+
+Any command can follow `|`: `|name` sets the page through `\name`, `|(name` sets a whole range
+through it, and `|name{text}` — a command with an argument — is a cross-reference, set as
+`\name{text}` after the pages. A `"` makes the character after it literal (`"!`, `"@`, `"|`), and so
+does writing it inside braces.
+
+Pages are merged into ranges where they are consecutive: `4-1, 4-2, 4-3` lists as `4-1–4-3`.
+Consecutive means the same prefix and the next number (or the next roman numeral), so a run stops at
+a section boundary — `4-9, 5-1` stays two pages — while an explicit `|(` … `|)` range may cross one.
+A page marked both plainly and through a command keeps the command. A term that only has
+subentries lists no pages of its own.
+
+The look is in the package and can be redefined: `\indexcolumns` (2), `\indexindent` (the indent
+per subentry level) and `\indexhang` (the indent of an entry's run-on lines) are settings;
+`\indexformat`, `\indexgroup`, `\see` and `\seealso` are macros. Underneath, `\indexlist` does the
+gathering — see the commands reference.
 
 ## Spacing and page breaks
 
@@ -240,9 +269,9 @@ discarded, so the next line starts flush.
 
 ## Multiple columns
 
-`\columns{n}{…}` sets its body as *n* balanced columns — typeset once at the column measure, then
-divided into pieces of nearly equal height and stood side by side. An optional `gap:` sets the
-gutter (one em by default).
+`\columns{n}{…}` sets its body as *n* columns, as LaTeX's `multicols` does — typeset once at the
+column measure, then cut into columns and stood side by side. An optional `gap:` sets the gutter
+(one em by default).
 
 ```texish
 \columns{2}{
@@ -253,8 +282,14 @@ two-column paper reads: down the first column, then back up to the top of the se
 \columns gap:24pt {3}{ ... three columns with a wider gutter ... }
 ```
 
-A balanced block is set as a single unit, so it sits within one page rather than flowing across a
-page break.
+A block longer than the page flows: its columns fill the rest of the current page, the page breaks,
+and the next page's columns take up where they left off. The last page is balanced — its columns
+brought level, any extra line in the earlier ones — and so is a block that fits on one page. A
+column breaks only where a page could, so a `\nobreak` keeps a heading with the line below it at a
+column foot as at a page foot. A footnote written in a column is set at the foot of the page its
+column lands on, across the full measure, and the columns on that page are shortened to make room
+for it. Written in the middle of a paragraph, the block ends that paragraph
+first. Inside a box, where there is no page to flow onto, the whole body is balanced into one block.
 
 ## Boxes, minipages, and lengths
 

@@ -59,9 +59,9 @@ pass has not reached yet appears once the document has been set through.
 | `\begin{thebibliography}…\end{thebibliography}` | a numbered reference list, under `\bibname` |
 | `\bibitem{key}` | open one entry, numbered, and label it under `key` |
 | `\cite{key}` `\cite{key other}` | print the entry numbers in one bracketed group — `[1]`, `[1, 2]` |
-| `\index{term}` | mark this point as a place `term` is discussed; draws nothing |
-| `\printindex` | set the collected terms alphabetically, each with its pages |
-| `\indexlist{list}{format}` | low-level: replay a named list gathered by title — one call per distinct term, sorted, with its pages in the order they were printed, deduplicated and joined — as `format{level}{number}{title}{pages}` |
+| `\index{term}` | mark this point as a place `term` is discussed; draws nothing. makeindex syntax: `key@display`, `term!sub`, `\|bold`, `\|(` … `\|)`, `\|see{…}`, `\|seealso{…}` |
+| `\printindex` | set the collected terms in `\indexcolumns` flowing columns, alphabetically under letter headings, each with its pages |
+| `\indexlist group:<macro> {list}{format}` | low-level: gather a named list in makeindex syntax and call `format{level}{number}{display}{pages}` once per term and subterm (`level` 1, 2, …), `pages` being the page list as source — printed order, each folio once, consecutive folios merged into `a–b` ranges, encapsulated pages set as `\cmd{…}`, cross-references `\cmd{text}` last. `group:` calls `\macro{A}` (or `Numbers` / `Symbols`) before each letter group |
 | `\marginalnote rise:… {offset}{width}{…}` | low-level: the box `\marginpar` is built on, placed at `offset` from the left edge of the text block |
 
 In `book` the reference list and the index open as chapters rather than sections, and `\bibname` is
@@ -400,7 +400,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\lower` `\raise` | shift a box vertically; the box may come from a macro or a register (`\box`, `\copy`), and the amount may be signed (`\lower-\d`), as may `\kern`, `\hskip`, `\vskip` and a `to:` size |
 | `\setbox` `\box` `\copy` `\unhbox` `\unvbox` `\wd`/`\ht`/`\dp` `\isvoid` | box registers, their dimensions, splicing, and the empty test |
 | `\vsplit name to:<dim>` | cut a saved vbox at a page-style breakpoint |
-| `\columns {n} {…}` | set the body as *n* balanced columns (`gap:<dim>` before `{n}` sets the gutter) |
+| `\columns {n} {…}` | set the body as *n* columns that flow across pages, the last page balanced (`gap:<dim>` before `{n}` sets the gutter) |
 | `\leaders` `\cleaders` `\xleaders` | fill space by tiling a box |
 | `\dotfill` `\hrulefill` | a dotted / ruled leader (e.g. contents lines) |
 | `\discretionary{pre}{post}{no}` `\softhyphen` | author-controlled break points |
@@ -809,6 +809,7 @@ linework and the run-time overlay cannot drift out of register.
 | `\while {condition} {body}` | iteration until a condition goes false, re-read each time |
 | `\the\name` | output a variable's value (`\the\pageno`, `\the\hsize`, …), or a box's size (`\the\wd box`, `\the\ht box`, `\the\dp box`); any other name is an error. Dimensions print as TeX prints them: up to five decimals of `pt`, trailing zeros dropped (`22.5pt`) |
 | `\seq{…}` `\words{s}` `\head` `\tail` `\last` `\size` `\cat` `\range{a}{b}` | sequences; `\words` splits on whitespace, `\range` counts `a`–`b`, `\last` is the final element |
+| `\detokenize{…}` | the argument's source text, unexpanded — commands as their names, braces as braces — so markup can be carried as a string and set later |
 | `\upcase{…}` `\downcase{…}` `\trim{…}` | uppercase / lowercase / strip surrounding whitespace; a symbol command in the argument (`\textendash`, `\S`, `\&`, …) counts as its character, so `\upcase{a\textendash b}` is `A– B`: the value is the text typesetting would set, and a command does not swallow the space after it (write `\textendash{}` for none) |
 | `\map{…}` `\mapset` `\mapget` `\maphas` `\mapdel` | keyed maps |
 | `\keys{map}` `\values{map}` | a map's keys or values as a sequence |

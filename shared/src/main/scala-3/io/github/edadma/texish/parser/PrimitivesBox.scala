@@ -381,13 +381,17 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
   phantomPrimitive("vphantom", keepWidth = false, keepHeight = true, visible = false)
   phantomPrimitive("smash", keepWidth = true, keepHeight = false, visible = true)
 
-  // columns - [gap:<dim>] {n} {body}: set the body as n balanced side-by-side columns. The body is typeset once
-  // into a vbox at the column width — the current \hsize less the gutters, divided by n — then divided into n
-  // pieces of roughly equal height with \vsplit's page-style breaking, and the pieces are set side by side with
-  // the gutter between them. This is column balancing (the columns come out level), as opposed to filling one
-  // column to the bottom before starting the next. The whole thing enters the current list as a single
-  // horizontal box, so it sits within the ordinary page; a balanced block taller than the page is not yet split
-  // across pages. The gutter defaults to one em, overridable with [gap:<dim>].
+  // columns - [gap:<dim>] {n} {body}: set the body as n side-by-side columns, the way LaTeX's multicols does. The
+  // body is typeset once into a vbox at the column width — the current \hsize less the gutters, divided by n — and
+  // that galley is then cut into columns at the legal breakpoints the page builder uses (so a \nobreak holds two
+  // lines together across a column break just as across a page break), and the columns are stood side by side
+  // with the gutter between them. The gutter defaults to one em, overridable with gap:<dim>.
+  //
+  // On the page's own vertical list the block flows: the columns are first filled to the foot of the current page,
+  // a page break follows, and the next page's columns take up where they left off, until what remains fits on one
+  // page — and that last block is balanced, its columns brought level. A block that opens a paragraph's worth of
+  // text ends that paragraph first. Inside a box there is no page to flow onto, so the whole body is balanced into
+  // one block.
   proc.registerPrimitive(
     "columns",
     new Primitive {
@@ -396,6 +400,10 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val gap  = opts.get("gap").flatMap(points).getOrElse(t.currentFont.size)
         val n    = math.max(1, argInt(proc, pos))
         val body = proc.readArgument(pos)
+
+        // a block written in the running text of the page begins below the paragraph it interrupts
+        if t.mode.isInstanceOf[ParagraphMode] && t.modeStack.size > 1 && t.modeStack(1).isInstanceOf[PageMode] then
+          t.paragraph()
 
         val hsize    = t.getNumber("hsize")
         val colWidth = (hsize - (n - 1) * gap) / n
@@ -407,42 +415,64 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val full = t.mode.exit
         t.set("hsize", hsize)
 
+        // lay the columns out left to right with the gutter between adjacent pairs; a block too short to reach
+        // every column still sets all n of them, the unused ones empty, so its width is the full measure
+        def laid(cols: Vector[Vector[Box]]): HBox =
+          val all = cols ++ Vector.fill(n - cols.length)(Vector.empty[Box])
+          new HBox(all.map(new VTop(_)).zipWithIndex.flatMap {
+            case (c, 0) => Seq(c)
+            case (c, _) => Seq(HSpaceBox(gap), c)
+          })
+
+        // a footnote written in the body has migrated out of its line onto the column galley; it comes out of the
+        // column and joins the page after the block, so the page sets it at its foot as it would any other
+        def notes(cols: Vector[Vector[Box]]): Vector[InsertBox] = cols.flatten.collect { case i: InsertBox => i }
+
+        def set(cols: Vector[Vector[Box]]): Unit =
+          t.add(laid(cols.map(_.filterNot(_.isInstanceOf[InsertBox]))))
+          notes(cols).foreach(t.add)
+
         full match
           case vb: VerticalBox =>
-            // Balance the material across the columns by line count. Each column takes ceil(remaining lines /
-            // remaining columns), so any surplus from an uneven division lands in the EARLIER columns and the
-            // last column is the shortest — the newspaper convention. Each column is a \vtop, so its reference
-            // point is the first line's baseline: stood side by side in the hbox, the columns align along their
-            // tops, not their (unequal) last baselines.
-            //
-            // Counting lines, rather than targeting a column height, sidesteps a measurement trap: a column
-            // split off as the trailing remainder has its leading interline glue stripped, so the same lines
-            // measure a hair shorter than they would as a prefix. A height target tuned to that short remainder
-            // leaves the earlier (prefix) columns one line short of it, which dumped the extra line into the
-            // last column and left it the tallest.
-            val legalBreak: (Vector[Box], Int) => Boolean = (list, i) =>
-              list(i) match
-                case p: Penalty   => p.penalty < Penalty.Inhibit
-                case g: Glue      => !g.nobreak && i > 0 && !list(i - 1).isSpace
-                case _: VSpaceBox => i > 0 && !list(i - 1).isSpace
-                case _            => false
+            val material = vb.boxes.toVector.dropWhile(_.isSpace)
 
-            var rest = vb.boxes.toVector
-            val cols = Vector.newBuilder[Box]
-            for col <- 0 until n - 1 do
-              val breaks = (1 until rest.length).filter(i => legalBreak(rest, i))
-              val take   = math.ceil((breaks.size + 1).toDouble / (n - col)).toInt
-              val cutPos = if take - 1 < breaks.size then breaks(take - 1) else rest.length
-              cols += new VTop(rest.take(cutPos))
-              rest = rest.drop(cutPos).dropWhile(_.isSpace)
-            cols += new VTop(rest)
+            t.mode match
+              case page: PageMode =>
+                var rest = material
 
-            // lay the columns out left to right with the gutter between adjacent pairs
-            val laid = cols.result().zipWithIndex.flatMap {
-              case (c, 0) => Seq(c)
-              case (c, _) => Seq(HSpaceBox(gap), c)
-            }
-            t.add(new HBox(laid))
+                // the notes a block carries take room at the foot of its page, and so from its columns: size the
+                // columns, count their notes against the page, and size them again, until the room stops shrinking
+                def fitted[A](attempt: Double => Option[A], cols: A => Vector[Vector[Box]]): Option[A] =
+                  val ascent = rest.head.ascent
+                  var room   = page.roomBelowNextBaseline(ascent)
+                  var result = attempt(room)
+                  var tries  = 0
+
+                  while tries < 8 && result.exists(r =>
+                      notes(cols(r)).nonEmpty && page.roomBelowNextBaseline(ascent, notes(cols(r))) < room - 1e-6)
+                  do
+                    room = page.roomBelowNextBaseline(ascent, notes(cols(result.get)))
+                    result = attempt(room)
+                    tries += 1
+
+                  result
+
+                while rest.nonEmpty do
+                  fitted(ColumnSplit.balance(rest, n, _), identity) match
+                    case Some(cols) =>
+                      set(cols)
+                      rest = Vector.empty
+                    case None =>
+                      fitted(ColumnSplit.fill(rest, n, _, force = !page.hasContent), _._1) match
+                        case None =>
+                          // not even the first piece fits below what is already on this page: start a fresh one
+                          t.add(Penalty(Penalty.Force))
+                        case Some((cols, remaining)) =>
+                          set(cols)
+                          rest = remaining
+                          if rest.nonEmpty then t.add(Penalty(Penalty.Force))
+              case _ =>
+                if material.nonEmpty then set(ColumnSplit.balance(material, n, Double.PositiveInfinity).get)
           case _ =>
     },
   )

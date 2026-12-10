@@ -67,6 +67,40 @@ private def stringOp(proc: Processor, pos: CharReader, f: String => String): Uni
   proc.setResult(Value.Text(out))
   proc.handler.text(out)
 
+/** `\detokenize{…}` — the argument's source text, unexpanded: every command stays written as its name, braces stay
+  * braces, an active character stays the character. As in TeX, the result is a string — set where it is written,
+  * and a value in `\set` or an argument evaluated as one — so markup can be carried somewhere as text and set
+  * later, when that text is processed again. A command name followed by a letter keeps a space between them, so
+  * the text reads back as the same tokens. An argument passed through a macro parameter arrives already as its
+  * tokens, so this works inside a macro body as well as over live input.
+  */
+object DetokenizePrimitive extends Primitive:
+  def source(tokens: Seq[Token]): String =
+    val out = new StringBuilder
+
+    for (tok, i) <- tokens.zipWithIndex do
+      tok match
+        case Token.Text(s, _)       => out ++= s
+        case Token.ControlSeq(n, _) =>
+          out ++= "\\" ++= n
+          val nextIsLetter = tokens.lift(i + 1) match
+            case Some(Token.Text(s, _)) => s.nonEmpty && s.head.isLetter
+            case _                      => false
+          if nextIsLetter && n.nonEmpty && n.last.isLetter then out += ' '
+        case Token.BeginGroup(_)    => out += '{'
+        case Token.EndGroup(_)      => out += '}'
+        case Token.Active(c, _)     => out += c
+        case Token.Space(_, _)      => out += ' '
+        case Token.Newline(_)       => out += ' '
+        case Token.EOF(_)           =>
+
+    out.toString
+
+  def execute(proc: Processor, pos: CharReader): Unit =
+    val text = source(stripOuterBraces(proc.readArgument(pos)))
+    proc.setResult(Value.Text(text))
+    proc.handler.text(text)
+
 object UpcasePrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit = stringOp(proc, pos, _.toUpperCase)
 

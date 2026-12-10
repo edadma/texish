@@ -98,6 +98,7 @@ class Processor(val handler: Handler):
   registerPrimitive("trim", TrimPrimitive)
   registerPrimitive("size", SizePrimitive)
   registerPrimitive("accent", AccentPrimitive)
+  registerPrimitive("detokenize", DetokenizePrimitive)
 
   // Sequence primitives
   registerPrimitive("seq", SeqPrimitive)

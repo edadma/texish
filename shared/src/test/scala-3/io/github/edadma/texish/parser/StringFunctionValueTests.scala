@@ -27,6 +27,24 @@ class StringFunctionValueTests extends AnyFreeSpec with Matchers:
 
   private def value(src: String): String = Value.display(run(src).get("x"))
 
+  "\\detokenize yields its argument's source, unexpanded" - {
+    "a command stays its name, with the space that separates it from a word" in {
+      value("\\set x {\\detokenize{\\ttfamily ADD}}") shouldBe "\\ttfamily ADD"
+    }
+    "braces stay braces, and an active character stays itself" in {
+      value("\\set x {\\detokenize{\\bold{a}~b}}") shouldBe "\\bold{a}~b"
+    }
+    "an undefined command is not an error, because nothing is run" in {
+      value("\\set x {\\detokenize{\\nosuchthing x}}") shouldBe "\\nosuchthing x"
+    }
+    "a macro parameter carries the tokens it was given" in {
+      value("\\def f t {\\detokenize{\\t}}\\set x {\\f{\\italic{y}!z}}") shouldBe "\\italic{y}!z"
+    }
+    "an empty argument is the empty string" in {
+      value("\\set x {\\detokenize{}}") shouldBe ""
+    }
+  }
+
   "the case and whitespace functions yield a value, not only text" - {
     "\\upcase in expression position" in { value("\\set x {\\upcase{ab}}") shouldBe "AB" }
     "\\downcase in expression position" in { value("\\set x {\\downcase{AB}}") shouldBe "ab" }

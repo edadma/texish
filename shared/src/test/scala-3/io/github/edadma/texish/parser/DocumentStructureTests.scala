@@ -34,7 +34,7 @@ class DocumentStructureTests extends AnyFreeSpec with Matchers:
   private def chars(b: Box): List[CharBox] = b match
     case c: CharBox => List(c)
     case h: HBox    => h.boxes.toList.flatMap(chars)
-    case v: VBox    => v.boxes.toList.flatMap(chars)
+    case v: VerticalBox => v.boxes.toList.flatMap(chars)
     case _          => Nil
 
   private def text(boxes: Seq[Box]): String = boxes.toList.flatMap(chars).map(_.text).mkString
@@ -235,7 +235,96 @@ class DocumentStructureTests extends AnyFreeSpec with Matchers:
   "an index merges a term marked on two pages into one line" in {
     val out = spacedText(renderPasses("\\index{kerning}First.\\eject\\index{kerning}Second.\\eject\\printindex"))
 
-    out should include("kerning, 1, 2")
+    out should include("kerning, 1–2")
+  }
+
+  // The headless typesetter has no typewriter face to switch to, so these carry the markup as a weight change,
+  // which it does set: what is checked is that a declaration in an entry reaches the printed term, and no further.
+  "an index entry keeps its markup: a marked-up term prints with it and files by its plain text" in {
+    val pages = renderPasses(
+      "\\index{\\bfseries XOR}Body.\\index{xylophone}\\index{wax}\\eject\\printindex",
+    )
+    // O appears nowhere on the index page but in XOR (its letter heading is X)
+    fontOf(pages, "O").style should contain("bold")
+    // the declaration does not leak past the term into the entries after it
+    fontOf(pages.takeRight(1), "y").style should not contain "bold"
+    val out = spacedText(pages)
+    out.indexOf("wax") should be < out.indexOf("XOR")
+    out.indexOf("XOR") should be < out.indexOf("xylophone")
+  }
+
+  "an index entry passed through a user macro keeps its markup too" in {
+    val pages = renderPasses("\\def instr x {\\index{\\bfseries \\x}\\x}\\instr{QOR} body.\\eject\\printindex")
+    fontOf(pages.takeRight(1), "O").style should contain("bold")
+  }
+
+  "an index lists subentries under their term, with a see and a bold principal page" in {
+    val out = spacedText(
+      renderPasses(
+        "\\index{registers!general}\\index{registers!zero}A.\\eject" +
+          "\\index{registers|bold}\\index{jump|see{branch}}B.\\eject\\printindex",
+      ),
+    )
+    out should include("registers, 2")
+    out should include("general, 1")
+    out should include("zero, 1")
+    out should include("jump, see branch")
+    out.indexOf("registers") should be < out.indexOf("general")
+  }
+
+  "a principal page number is set in bold" in {
+    val pages = renderPasses("\\index{alpha|bold}\\index{beta}A.\\eject\\printindex")
+    // alpha files first, so the first 1 on the index page is its page number
+    fontOf(pages.takeRight(1), "1").style should contain("bold")
+    fontOf(pages.takeRight(1), "b").style should not contain "bold"
+  }
+
+  "a term with only subentries prints with no pages and no stray comma" in {
+    val out = spacedText(renderPasses("\\index{registers!general}A.\\eject\\printindex"))
+    out should include("registers")
+    out should not include "registers,"
+  }
+
+  "an index with no entries sets only its heading" in {
+    val out = spacedText(renderPasses("Body.\\eject\\printindex"))
+    out should include("Index")
+  }
+
+  "an index has a letter heading per initial" in {
+    val out = text(renderPasses("\\index{apple}\\index{banana}A.\\eject\\printindex"))
+    out should include("Aapple")
+    out should include("Bbanana")
+  }
+
+  // the lines of every column of every index page, column by column
+  private def columnLines(pages: Seq[Box]): List[List[String]] =
+    def blocks(b: Box): List[HBox] = b match
+      case h: HBox if h.boxes.exists(_.isInstanceOf[VTop]) => List(h)
+      case h: HBox                                         => h.boxes.toList.flatMap(blocks)
+      case v: VerticalBox                                  => v.boxes.toList.flatMap(blocks)
+      case _                                               => Nil
+    pages.toList.flatMap(blocks).flatMap(_.boxes.collect { case v: VTop => v }).map { col =>
+      col.boxes.toList.collect { case h: HBox => spaced(h) }.filter(_.trim.nonEmpty)
+    }
+
+  "a long index flows across pages in two columns, and no letter heading is left at a column foot" in {
+    val terms = for c <- 'a' to 'l'; i <- 1 to 6 yield s"$c${"x" * i}"
+    val src   = "\\set vsize {160}" + terms.map(t => s"\\index{$t}").mkString + "Body.\\eject\\printindex"
+    val cols  = columnLines(renderPasses(src)).filter(_.nonEmpty)
+    cols.length should be > 2
+    val headings = ('A' to 'L').map(_.toString).toSet
+    cols.foreach(c => headings should not contain c.last.trim)
+    // every term is there once, in order
+    cols.flatten.map(_.trim).filterNot(headings) shouldBe terms.map(t => s"$t, 1")
+  }
+
+  "an index entry too long for its column wraps onto further lines, all of it kept in order" in {
+    val long  = "a very long index entry that cannot possibly sit on one line of a narrow column"
+    val terms = (1 to 30).map(i => f"b$i%02d") :+ s"c $long"
+    val src   = "\\set vsize {160}" + terms.map(t => s"\\index{$t}").mkString + "Body.\\eject\\printindex"
+    val lines = columnLines(renderPasses(src)).flatten
+    lines.count(l => l.contains("narrow") || l.contains("possibly") || l.contains("long")) should be > 1
+    lines.mkString.filter(_.isLetter) should include(s"c $long".filter(_.isLetter))
   }
 
   // ---- Bibliography and citations -------------------------------------------------

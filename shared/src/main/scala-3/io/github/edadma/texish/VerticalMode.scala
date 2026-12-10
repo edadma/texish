@@ -56,7 +56,7 @@ abstract class VerticalMode extends ListBoxBuilder:
     * `prev_depth := ignore_depth`), and glue, kerns and control items leave it as they found it, so the search stops at a rule but walks
     * past glue. Images and pictures are not boxes to TeX's \prevdepth here and are walked past as well.
     */
-  private def previousBox: Box | Null =
+  protected def previousBox: Box | Null =
     if ignoreDepth then null
     else
       boxes.findLast(b => !b.isInstanceOf[ControlBox] && !b.isSpace && (b.isInstanceOf[RuleBox] || !b.isInstanceOf[NoGlueBox])) match

@@ -482,11 +482,50 @@
 //
 // \index must be one line of source: it is written inside a paragraph, where a source
 // newline would become an interword space in the sentence it marks. It draws nothing.
+//
+// An entry is written in makeindex's syntax, and filed as its source text — \detokenize
+// keeps the markup in it unexpanded — so the index sets it with that markup:
+//   \index{\ttfamily ADD}           prints ADD in mono, sorted as plain ADD
+//   \index{add@\ttfamily ADD}       an explicit sort key before the @
+//   \index{registers!general}       a subentry under "registers"
+//   \index{opcode|bold}             this page in bold, the principal reference
+//   \index{traps|(} … \index{traps|)}   one range over every page between the two
+//   \index{jump|see{branch}}        a cross-reference instead of a page
+//   \index{jump|seealso{call}}      a "see also"
+//
+// \printindex sets the list in \indexcolumns balanced columns that flow from page to
+// page, under a bold letter heading per initial that is kept with its first entry.
+// A subentry is indented \indexindent per level, and a line an entry runs onto is
+// hung \indexhang further in, so a wrapped entry never reads as a new one.
 \def indextitle {Index}
 \def indexheading {\section*{\indextitle}}
-\def index t {\addcontentsline{idx}{1}{}{\t}}
-\def indexformat lvl num ttl pg {\par\noindent\ttl, \pg}
-\def printindex {\indexheading\indexlist{idx}{indexformat}}
+\set indexcolumns {2}
+\set indexindent {10}
+\set indexhang {20}
+\def index t {\addcontentsline{idx}{1}{}{\detokenize{\t}}}
+\def see x {\italic{see} \x}
+\def seealso x {\italic{see also} \x}
+\def indexformat lvl num ttl pg {
+  \par
+  \set leftskip {\calc{(\lvl - 1) * indexindent}}
+  \hangindent{\indexhang}
+  \noindent{\ttl}\if {\= {\pg} {}}\else, \pg\fi
+}
+\def indexgroup g {
+  \par
+  \set leftskip {0}
+  \vskip 8pt plus 3pt
+  \noindent{\bfseries \g}\par
+  \nobreak
+}
+\def printindex {
+  \indexheading
+  \columns{\indexcolumns}{{
+    \set rightskip {0 plus 1fil}
+    \indexlist group:indexgroup {idx}{indexformat}
+    \par
+  }}
+}
 
 // ---- Bibliography and citations ------------------------------------------------
 // \begin{thebibliography} … \end{thebibliography} sets a numbered reference list, and

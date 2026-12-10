@@ -91,6 +91,32 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     super.clear()
     topskipDone = false
 
+  /** How far below its first baseline a box contributed next may reach and still end on this page, given the
+    * ascent of its first line. The space above that baseline is what `add` will spend on it: the topskip on an empty
+    * page (or the box's own ascent, if taller), otherwise the interline glue that puts the baseline one
+    * baselineskip below the previous box's — or lineskip plus the ascent where that glue would fall under
+    * lineskiplimit, and the bare ascent after a rule. Everything already on the page, footnotes and floats
+    * included, is counted by the same rule the overflow check uses. Material that is split by hand to fill the rest
+    * of the page — the columns of a multi-column block — is sized against this. `alongside` is material that will join
+    * the page alongside that box (the footnotes the columns carry), counted as the page would count it.
+    */
+  def roomBelowNextBaseline(ascent: Double, alongside: Seq[Box] = Nil): Double =
+    val above =
+      if !topskipDone then math.max(t.getGlue("topskip").naturalSize, ascent)
+      else
+        previousBox match
+          case null => ascent
+          case prev: Box =>
+            val gap = t.getGlue("baselineskip").naturalSize - prev.descent - ascent
+
+            if gap < t.getNumber("lineskiplimit") then t.getGlue("lineskip").naturalSize + ascent
+            else t.getGlue("baselineskip").naturalSize - prev.descent
+
+    t.getNumber("vsize") - shippedSize(boxes ++ alongside) - above
+
+  /** Whether anything that takes room is on the page yet — a box, as opposed to glue, penalties and marks. */
+  def hasContent: Boolean = boxes.exists(b => !b.isSpace && !b.isInstanceOf[ControlBox])
+
   override infix def add(box: Box): Unit =
     box match
       case p: Penalty if p.penalty <= Penalty.Force =>

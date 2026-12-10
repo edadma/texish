@@ -106,7 +106,8 @@ class FolioTests extends AnyFreeSpec with Matchers:
       "\\addcontentsline{idx}{1}{}{kerning}One.\\vfill\\eject\n" +
       "\\addcontentsline{idx}{1}{}{kerning}\\addcontentsline{idx}{1}{}{kerning}Two.\\vfill\\eject\n"
 
-    settle(src, "rec")("rec") shouldBe "kerning:A-1, A-2;"
+    // the two pages are consecutive, so they list as one range
+    settle(src, "rec")("rec") shouldBe "kerning:A-1–A-2;"
   }
 
   private val idxRow = "\\set rec {}\\def row lvl num ti pgs {\\set rec {\\cat{\\rec}{\\ti:\\pgs;}}}"
@@ -119,7 +120,8 @@ class FolioTests extends AnyFreeSpec with Matchers:
       "\\global\\set pageno {1}\\global\\def thepage {7-\\the\\pageno}Page seven-one." + idx("alpha") + "\\vfill\\eject\n" +
       "Page seven-two." + idx("beta") + idx("alpha") + "\\vfill\\eject\n"
 
-    settle(src, "rec")("rec") shouldBe "alpha:6-2, 7-1, 7-2;beta:6-2, 7-2;"
+    // 6-2 and 7-1 are adjacent pages but not consecutive folios, so only 7-1 and 7-2 merge
+    settle(src, "rec")("rec") shouldBe "alpha:6-2, 7-1–7-2;beta:6-2, 7-2;"
   }
 
   "\\indexlist puts roman front matter before the arabic body" in quietly {
@@ -127,7 +129,7 @@ class FolioTests extends AnyFreeSpec with Matchers:
       "Title." + idx("a") + "\\vfill\\eject\nPreface." + idx("a") + "\\vfill\\eject\n" +
       "\\global\\def thepage {\\the\\pageno}\\global\\set pageno {1}Body." + idx("a") + "\\vfill\\eject\n"
 
-    settle(src, "rec")("rec") shouldBe "a:i, ii, 1;"
+    settle(src, "rec")("rec") shouldBe "a:i–ii, 1;"
   }
 
   "\\indexlist keeps order when a section resets the page number twice" in quietly {

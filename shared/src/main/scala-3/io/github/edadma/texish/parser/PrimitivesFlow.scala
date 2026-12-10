@@ -343,45 +343,48 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     },
   )
 
-  // \indexlist - 2 args (list, format-macro): the index form of \contentslist. Where \contentslist replays a named
-  // list line by line in document order, an index wants the same entries gathered: one line per distinct term,
-  // alphabetically, carrying every page the term was written on. So the entries collected for the named list are
-  // grouped by title, sorted, and their pages listed in the order the pages were printed (entries are recorded as
-  // their pages ship, so that order is the physical sequence whatever \pageno did) and deduplicated by folio, then
-  // the format macro is called once per term as macro{level}{number}{title}{pages} — the same four-argument shape
-  // \contentslist uses, so one format macro can serve either — with `pages` the comma-joined list of folios as printed
-  // (the \thepage expansion when each page shipped) and `number` whatever the first
+  // \indexlist - [group:<macro>] 2 args (list, format-macro): the index form of \contentslist. Where \contentslist
+  // replays a named list line by line in document order, an index wants the same entries gathered: one line per
+  // distinct term, in order, carrying every page the term was written on. Each entry's title is read in makeindex's
+  // syntax — `key@display`, `main!sub`, `|encap`, `|(` and `|)`, `|see{…}`; IndexBuilder says how — and the format
+  // macro is called once per term and once per subterm, a term before its subterms, as
+  // macro{level}{number}{display}{pages}: the same four-argument shape \contentslist uses, with `level` the depth
+  // (1 for a main entry, 2 for a subentry, …), `display` the term as it prints, markup and all, and `pages` the
+  // term's page list as source to set — folios as printed (the \thepage expansion when each page shipped), in the
+  // order the pages were printed (entries are recorded as their pages ship, so that is the physical sequence
+  // whatever \pageno did), each once, consecutive ones merged into ranges, encapsulated ones set through their
+  // command, and cross-references last. A term with only subterms has empty pages. `number` is whatever the first
   // entry of the term carried (empty, for an \index that files no number).
   //
-  // The sort is by the term folded to lower case, with the term itself breaking ties, so "Zebra" files under Z
-  // rather than ahead of "apple" as a raw code-point sort would put it, and two terms differing only in case keep a
-  // stable order between them. Like every contents list it reads the previous pass's collection, so an index emits
-  // nothing on the first pass.
+  // With group:<macro>, that macro is called as macro{heading} ahead of the first main entry of each letter group —
+  // the initial letter, or `Numbers` / `Symbols` — which is where an index puts its letter headings.
+  //
+  // Like every contents list it reads the previous pass's collection, so an index emits nothing on the first pass.
   proc.registerPrimitive(
     "indexlist",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
+        val opts        = proc.readOptionalParams(pos)
+        val groupMacro  = opts.get("group").map(Value.display).filter(_.nonEmpty)
         val list        = Value.display(evalArg(proc, pos))
         val formatMacro = Value.display(evalArg(proc, pos))
         val entries     = t.references.list(list)
 
         if entries.nonEmpty then
-          val terms = entries
-            .groupBy(_.title)
-            .toVector
-            .sortBy((title, _) => (title.toLowerCase, title))
+          val refs = entries.zipWithIndex.map { (e, i) =>
+            (e.title, IndexBuilder.Ref(IndexBuilder.Encap.Page(""), e.folio, e.number, i))
+          }
+          val src  = new StringBuilder
+          var last = Option.empty[String]
 
-          val src = terms
-            .map { (title, es) =>
-              val pages = es.map(_.folio).distinct.mkString(", ")
-              val level = es.head.level
-              val num   = es.head.number
+          for line <- IndexBuilder.lines(refs) do
+            for gm <- groupMacro; g <- line.group if !last.contains(g) do
+              src ++= s"\\$gm{$g}"
+              last = Some(g)
 
-              s"\\$formatMacro{$level}{$num}{$title}{$pages}"
-            }
-            .mkString
+            src ++= s"\\$formatMacro{${line.level}}{${line.number}}{${line.display}}{${line.pages}}"
 
-          proc.processContent(src)
+          proc.processContent(src.toString)
     },
   )
 
