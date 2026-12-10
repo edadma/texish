@@ -315,7 +315,10 @@ private[parser] def processBodyBreakingInScope(proc: Processor, t: Typesetter, b
 // without adding it to the current list, so the caller can wrap, shift, or store it. Returns null for
 // anything that is not a box command.
 private[parser] def readBoxArg(proc: Processor, handler: TypesetterHandler, t: Typesetter, pos: CharReader): Box | Null =
+  // As TeX does when it scans for a <box>, macros are expanded on the way, so a \def that stands for an \hbox is a
+  // box here too.
   proc.skipSpaces()
+  while proc.expandNextMacro() do proc.skipSpaces()
   if !proc.hasMoreTokens then null
   else
     proc.peekToken() match
@@ -325,6 +328,13 @@ private[parser] def readBoxArg(proc: Processor, handler: TypesetterHandler, t: T
       case Token.ControlSeq("vsplit", _) =>
         proc.nextToken() // consume \vsplit; it produces the top piece and leaves the remainder in its register
         vsplitBox(proc, handler, t, pos)
+      // a register's box, as TeX's <box> includes \box n and \copy n: \box empties the register, \copy leaves it
+      case Token.ControlSeq(cmd @ ("box" | "copy"), _) =>
+        proc.nextToken()
+        val name = proc.readIdentifier(pos)
+        val b    = boxRegister(proc, handler, name, cmd, pos)
+        if cmd == "box" then proc.handler.set(name, Value.Undefined)
+        b
       case _ => null
 
 // Typeset a braced `{…}` argument as a single LR-mode hbox and return it (null when empty) — the way the
@@ -494,7 +504,7 @@ private[parser] def argumentPos(proc: Processor, command: CharReader): CharReade
   if proc.hasMoreTokens then Token.pos(proc.peekToken()) else command
 
 private[parser] def glueArg(proc: Processor, pos: CharReader): Option[Glue] =
-  proc.evalArgumentExpr(pos) match
+  proc.evalSignedArgumentExpr(pos) match
     case Value.Glue(n, st, sh, sto, sho) => Some(Glue(n, st, sh, sto, sho))
     case Value.Native(g: Glue)           => Some(g)
     case Value.Dimen(p)                  => Some(glueContinuation(proc, p, pos))

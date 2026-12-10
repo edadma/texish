@@ -747,12 +747,14 @@ class Processor(val handler: Handler):
 
             // Get the value
             val value =
-              if rest.nonEmpty then
+              // signs alone after the colon apply to the argument that follows (`to:-\w`), as before a literal
+              if isSignRun(rest) then applySigns(rest, evalSignedArgumentExpr(pos), pos)
+              else if rest.nonEmpty then
                 // Value is in the same token after the colon (e.g., "to:100")
                 parseSimpleValue(rest)
               else
                 // Value is in the next argument (e.g., "to:" followed by "{...}" or "\var")
-                evalArgumentExpr(pos)
+                evalSignedArgumentExpr(pos)
 
             params(name) = value
             loop()
@@ -975,6 +977,44 @@ class Processor(val handler: Handler):
     */
   def evalArgumentExpr(pos: CharReader): Value =
     evalTokensExpr(stripOuterBraces(readArgument(pos)), pos)
+
+  /** Evaluate an argument that is a quantity — a dimension, a number or glue — accepting TeX's optional signs
+    * before it (TeXbook ch. 24, `<optional signs>`): `\kern-\w` is the negated value of `\w`. A run of `+` and `-`
+    * standing alone before the argument applies to it, an odd count of minus signs negating it, so the sign works
+    * before a variable or a macro as it always has before a literal (`-3pt` is one token and needs none of this).
+    * Inside braces the same holds: `{-\w}` is the negated `\w`. A `\def` macro whose text is a quantity
+    * (`\def d {5pt}`) stands for that quantity, as its expansion would in TeX.
+    */
+  def evalSignedArgumentExpr(pos: CharReader): Value =
+    readArgument(pos) match
+      case Vector(Token.Text(s, _)) if isSignRun(s) => applySigns(s, evalSignedArgumentExpr(pos), pos)
+      case arg =>
+        stripOuterBraces(arg) match
+          case Token.Text(s, _) +: rest if isSignRun(s) && rest.exists(!_.isInstanceOf[Token.Space]) =>
+            applySigns(s, quantity(evalTokensExpr(rest.dropWhile(_.isInstanceOf[Token.Space]), pos)), pos)
+          case ts => quantity(evalTokensExpr(ts, pos))
+
+  /** Text that reads as a dimension or a number — what a macro's body evaluates to — as that quantity. */
+  private def quantity(v: Value): Value = v match
+    case Value.Text(s) =>
+      parseScalar(s, handler.fontUnit) match
+        case q @ (_: Value.Dimen | _: Value.Num) => q
+        case _                                   => v
+    case _ => v
+
+  private def isSignRun(s: String): Boolean = s.nonEmpty && s.forall(c => c == '-' || c == '+')
+
+  /** Apply a run of `+`/`-` signs to a quantity. Anything that is not a quantity cannot take a sign. */
+  private def applySigns(signs: String, v: Value, pos: CharReader): Value =
+    if signs.count(_ == '-') % 2 == 0 then v
+    else
+      v match
+        case Value.Dimen(p)                  => Value.Dimen(-p)
+        case Value.Num(n)                    => Value.Num(-n)
+        case Value.Glue(n, st, sh, sto, sho) => Value.Glue(-n, -st, -sh, sto, sho)
+        case Value.Native(g: io.github.edadma.texish.Glue) =>
+          Value.Native(io.github.edadma.texish.Glue(-g.naturalSize, -g.stretch, -g.shrink, g.stretchOrder, g.shrinkOrder))
+        case other => handler.error(s"a sign must come before a dimension, number or glue, not ${Value.display(other)}", pos)
 
   /** Evaluate an argument for the string functions, where a lone run of literal characters is those characters and
     * not the number they would parse as. `\words{1.e4}` is a move of chess notation, not 10000 — which is what

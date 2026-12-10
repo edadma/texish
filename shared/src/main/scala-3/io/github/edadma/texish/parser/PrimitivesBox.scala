@@ -265,7 +265,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = Value.display(evalArg(proc, pos))
-        val inc  = points(proc.evalArgumentExpr(pos)).getOrElse(handler.error("\\addtolength expects a dimension", pos))
+        val inc  = points(proc.evalSignedArgumentExpr(pos)).getOrElse(handler.error("\\addtolength expects a dimension", pos))
         val cur  = points(proc.handler.get(name)).getOrElse(0.0)
         lengthAssign(proc, name, Value.Dimen(cur + inc))
     },

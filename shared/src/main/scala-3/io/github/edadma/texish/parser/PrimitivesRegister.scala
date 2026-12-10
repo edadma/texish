@@ -137,7 +137,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val argPos = argumentPos(proc, pos)
-        points(proc.evalArgumentExpr(pos)) match
+        points(proc.evalSignedArgumentExpr(pos)) match
           case Some(d) =>
             t.mode match
               case _: VerticalMode => t.add(VSpaceBox(d))
@@ -242,7 +242,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val argPos = argumentPos(proc, pos)
-        points(proc.evalArgumentExpr(pos)) match
+        points(proc.evalSignedArgumentExpr(pos)) match
           case Some(d) =>
             readBoxArg(proc, handler, t, pos) match
               case b: Box => t.leaveVmode; t.add(ShiftBox(b, d))
@@ -255,7 +255,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val argPos = argumentPos(proc, pos)
-        points(proc.evalArgumentExpr(pos)) match
+        points(proc.evalSignedArgumentExpr(pos)) match
           case Some(d) =>
             readBoxArg(proc, handler, t, pos) match
               case b: Box => t.leaveVmode; t.add(ShiftBox(b, -d))

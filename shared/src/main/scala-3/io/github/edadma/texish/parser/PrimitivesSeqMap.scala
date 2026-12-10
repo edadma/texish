@@ -31,14 +31,21 @@ private def splitItems(groupTokens: Vector[Token], handler: Handler): Vector[Val
 
 /** `\seq{…}` splits its argument into items. When the argument is a single variable holding text — `\seq{\x}`
   * after `\set x {a b c}` — it is that text which is split, word by word, exactly as `\seq{a b c}` written out
-  * would be: the variable stands for its words, as a macro argument does. A variable holding anything else (a
+  * would be: the variable stands for its words, as a macro argument does. A parameterless `\def` macro is read
+  * the same way, through the value it expands to. A variable holding anything else (a
   * number, a sequence) is one item, as before. */
 object SeqPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
     val groupTokens = stripWrappingGroups(proc.readArgument(pos))
+    def words(s: String): Vector[Value] =
+      s.split("\\s+").toVector.filter(_.nonEmpty).map(w => evalTokens(Vector(Token.Text(w, pos)), proc.handler))
     val items = splitItems(groupTokens, proc.handler) match
-      case Vector(Value.Text(s)) if isVariable(groupTokens) =>
-        s.split("\\s+").toVector.filter(_.nonEmpty).map(w => evalTokens(Vector(Token.Text(w, pos)), proc.handler))
+      case Vector(Value.Text(s)) if isVariable(groupTokens) => words(s)
+      // a \def macro stands for what it expands to, so its text splits just as a \set variable's does
+      case Vector(_: Value.Macro) if isVariable(groupTokens) =>
+        proc.evalExpr(groupTokens, pos) match
+          case Value.Text(s) => words(s)
+          case v             => Vector(v)
       case other => other
     valueResult(proc, Value.Seq(items))
 

@@ -24,6 +24,31 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // regular height and depth no matter its glyphs — TeX's \strut. In vertical mode it begins a paragraph first.
   proc.registerPrimitive("strut", SimplePrimitive(() => { t.leaveVmode; t.add(t.strut) }))
 
+  // \nointerlineskip suppresses the interline glue before the next box on the vertical list, and only that one —
+  // plain TeX's `\prevdepth-1000pt`. Like \prevdepth it belongs to a vertical list: inside \noalign it reaches the
+  // list the table's rows go to; in a paragraph or an \hbox it is an error, as TeX's "Improper \prevdepth" is.
+  proc.registerPrimitive(
+    "nointerlineskip",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        t.mode match
+          case _: VerticalMode | _: HAlignMode => t.add(new IgnoreDepth)
+          case _ => handler.error("\\nointerlineskip belongs between boxes on a vertical list, not in a line", pos)
+    },
+  )
+
+  // \offinterlineskip turns interline glue off for the rest of the group: boxes on a vertical list then stack with
+  // nothing between them, as plain TeX's `\lineskip0pt \lineskiplimit\maxdimen` makes every gap take the zero
+  // \lineskip. Plain also sets \baselineskip to -1000pt, which only guarantees the same outcome; texish leaves
+  // baselineskip alone because \strut is sized from it, and a strutted \halign is what \offinterlineskip is for.
+  proc.registerPrimitive(
+    "offinterlineskip",
+    SimplePrimitive(() => {
+      t.set("lineskip", Glue(0))
+      t.set("lineskiplimit", 16383.99998)
+    }),
+  )
+
   // \par ends the current paragraph — the explicit form of the blank line that ordinarily breaks a
   // paragraph in the source. It ends the open paragraph (the same break \eject and the vertical glue
   // commands trigger) so a following run starts a fresh one; where no paragraph is open it does nothing.
