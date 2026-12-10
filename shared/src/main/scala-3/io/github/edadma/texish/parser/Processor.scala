@@ -996,16 +996,18 @@ class Processor(val handler: Handler):
     * Inside braces the same holds: `{-\w}` is the negated `\w`. A `\def` macro whose text is a quantity
     * (`\def d {5pt}`) stands for that quantity, as its expansion would in TeX.
     */
-  def evalSignedArgumentExpr(pos: CharReader): Value =
+  def evalSignedArgumentExpr(pos: CharReader, factor: Boolean = true): Value =
     readArgument(pos) match
-      case Vector(Token.Text(s, _)) if isSignRun(s) => applySigns(s, evalSignedArgumentExpr(pos), pos)
+      case Vector(Token.Text(s, _)) if isSignRun(s) => applySigns(s, evalSignedArgumentExpr(pos, factor), pos)
       case arg =>
         stripOuterBraces(arg) match
           case Token.Text(s, _) +: rest if isSignRun(s) && rest.exists(!_.isInstanceOf[Token.Space]) =>
             applySigns(s, quantity(evalTokensExpr(rest.dropWhile(_.isInstanceOf[Token.Space]), pos)), pos)
-          case ts @ Vector(Token.Text(s, _), Token.ControlSeq(_, _)) if numberToken(s) =>
+          case ts @ Vector(Token.Text(s, _), Token.ControlSeq(_, _)) if factor && numberToken(s) =>
             applyFactor(ts, Value.Num(s.toDouble), pos)
-          case ts => applyFactor(ts, quantity(evalTokensExpr(ts, pos)), pos)
+          case ts =>
+            val v = quantity(evalTokensExpr(ts, pos))
+            if factor then applyFactor(ts, v, pos) else v
 
   /** The names of the built-in length parameters, which hold their value as a bare number of points. */
   private val lengthParameters = Set(
@@ -1044,20 +1046,28 @@ class Processor(val handler: Handler):
             skipSpaces()
             if hasMoreTokens then
               peekToken() match
-                case Token.ControlSeq(name, csPos) =>
-                  // look before consuming: a quantity-free control sequence belongs to what follows
-                  val consumed = nextToken()
-                  lengthValue(name, csPos) match
-                    case Some(len) => scale(f.toDouble, len)
-                    case None =>
-                      pushBack(Vector(consumed))
-                      v
+                case Token.ControlSeq(name, csPos) if isLengthName(name) =>
+                  nextToken()
+                  lengthValue(name, csPos).fold(v)(len => scale(f.toDouble, len))
+                case Token.ControlSeq(name, csPos) if handler.get(name) == Value.Undefined && !primitives.contains(name) =>
+                  handler.error(s"a factor needs a length after it, but \\$name is not defined", csPos)
+                case Token.ControlSeq(name, csPos) if handler.get(name).isInstanceOf[Value.Num] =>
+                  handler.error(s"a factor needs a length after it, but \\$name is a number, not a length", csPos)
                 case _ => v
             else v
           case Vector(Token.Text(s, _), Token.ControlSeq(name, csPos)) if numberToken(s) && name != "wd" && name != "ht" && name != "dp" =>
             lengthValue(name, csPos).fold(v)(len => scale(f.toDouble, len))
           case _ => v
       case _ => v
+
+  /** Whether a control sequence stands for a length: a length variable of any kind or a box dimension. */
+  private def isLengthName(name: String): Boolean =
+    handler.get(name) match
+      case _: Value.Dimen | _: Value.Glue => true
+      case Value.Native(_: io.github.edadma.texish.Glue) => true
+      case Value.Num(_) => lengthParameters(name)
+      case Value.Undefined => name == "wd" || name == "ht" || name == "dp"
+      case _ => false
 
   private def numberToken(s: String): Boolean = s.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)")
 

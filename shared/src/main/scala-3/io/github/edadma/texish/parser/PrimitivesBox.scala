@@ -300,7 +300,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
       def execute(proc: Processor, pos: CharReader): Unit =
         skipOptionalEquals(proc)
         val argPos = argumentPos(proc, pos)
-        proc.evalSignedArgumentExpr(pos) match
+        proc.evalSignedArgumentExpr(pos, factor = false) match
           case Value.Num(n) => lengthAssign(proc, "hangafter", Value.Num(n.toInt.toDouble))
           case _            => handler.error("\\hangafter expects a number", argPos)
     },
@@ -348,7 +348,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         def execute(proc: Processor, pos: CharReader): Unit =
           skipOptionalEquals(proc)
           val argPos = argumentPos(proc, pos)
-          proc.evalSignedArgumentExpr(pos) match
+          proc.evalSignedArgumentExpr(pos, factor = false) match
             case Value.Num(n) => lengthAssign(proc, name, Value.Num(n.toInt.toDouble))
             case _            => handler.error(s"\\$name expects a number", argPos)
       },

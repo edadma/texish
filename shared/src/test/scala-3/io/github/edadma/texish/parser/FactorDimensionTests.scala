@@ -137,3 +137,14 @@ class FactorDimensionTests extends AnyFreeSpec with Matchers:
     val e = intercept[TexishException](run("\\set pageno {3} \\hsize 0.5\\pageno"))
     e.getMessage should include("\\pageno is a number, not a length")
   }
+
+  "an integer assignment followed by a length assignment takes no factor" in {
+    val (_, p) = run("\\hsize 200pt \\pretolerance=-1 \\hsize 100pt")
+    num(p, "pretolerance") shouldBe -1.0
+    num(p, "hsize") shouldBe 100.0
+  }
+
+  "\\hangafter followed by a length parameter takes no factor" in {
+    val (_, p) = run("\\hsize 200pt \\hangafter 2 \\hsize 100pt")
+    num(p, "hangafter") shouldBe 2.0
+  }
