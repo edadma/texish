@@ -46,3 +46,45 @@ class StrutTests extends AnyFreeSpec with Matchers:
     found.head.descent shouldBe 6.0 +- 1e-9
     found.head.width shouldBe 0.0
   }
+
+  "a strut's height and depth sum to the baselineskip EXACTLY, so strutted lines meet with a gap of exactly zero" in {
+    // 10.5 * 0.7 + 10.5 * 0.3 is not 10.5 in floating point; a strut split that way left a gap of about -1e-15,
+    // which is below a \lineskiplimit of 0 and drew \lineskip between every row of a ruled table.
+    for leading <- List(10.5, 13.7, 12.0, 9.3, 0.1, 20.0) do
+      val (t, _) = fixture()
+      t.set("baselineskip", Glue(leading))
+      val s = t.strut
+      (s.ascent + s.descent) shouldBe leading
+      ((Glue(leading) - s.descent) - s.ascent).naturalSize shouldBe 0.0
+  }
+
+  // The glue directly above the second line: the interline glue between the two lines.
+  private def interlineGlue(t: HeadlessTypesetter): List[Double] =
+    val list   = verticalList(t)
+    val second = list.zipWithIndex.collect { case (_: HBox, i) => i }(1)
+    list(second - 1) match
+      case g: Glue => List(g.naturalSize)
+      case other   => fail(s"expected glue above the second line, found $other")
+
+  // A leading of 30 gives a strut 21 tall and 9 deep, above every glyph of the test font, so the struts alone set
+  // each line's height and depth and the two lines touch exactly.
+  private def twoStruttedLines(leading: Double, limit: Double, lineskip: Double): List[Double] =
+    val (t, proc) = fixture()
+    t.set("baselineskip", Glue(leading))
+    t.set("lineskiplimit", limit)
+    t.set("lineskip", Glue(lineskip))
+    proc.process("\\noindent\\strut a\\par\\noindent\\strut b")
+    t.paragraph()
+    interlineGlue(t)
+
+  "two strutted lines that exactly touch get zero baselineskip glue, not \\lineskip (TeX: lineskip only BELOW the limit)" in {
+    twoStruttedLines(30, 0.0, 3.0) shouldBe List(0.0)
+  }
+
+  "a gap below \\lineskiplimit still gets \\lineskip" in {
+    twoStruttedLines(30, 1.0, 3.0) shouldBe List(3.0)
+  }
+
+  "a gap above \\lineskiplimit gets the baselineskip glue" in {
+    twoStruttedLines(30, -1.0, 3.0) shouldBe List(0.0)
+  }

@@ -60,7 +60,10 @@ abstract class VerticalMode extends ListBoxBuilder:
     if !preglued && !box.isInstanceOf[ControlBox] && !box.isInstanceOf[NoGlueBox] && !box.isSpace && (prevBox ne null) then
       val baselineskip = t.getGlue("baselineskip") - prevBox.descent - box.ascent
       val skip =
-        if baselineskip.naturalSize <= t.getNumber("lineskiplimit") then t.getGlue("lineskip")
+        // TeX (§679): \lineskip only when the gap is LESS than \lineskiplimit. Lines that exactly touch — strutted
+        // table rows, whose struts are one baselineskip tall — get a zero baselineskip glue, so a \vrule in one
+        // row meets the rule in the next.
+        if baselineskip.naturalSize < t.getNumber("lineskiplimit") then t.getGlue("lineskip")
         else baselineskip
 
       super.add(skip)

@@ -77,8 +77,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
         val body = proc.readArgument(pos)
         t.enter()
         val font = switch(t)
-        t.set("spaceskip", interwordGlue(font.space))
-        t.set("xspaceskip", xinterwordGlue(font.space))
+        t.setInterwordSpacing(font)
         proc.processTokenList(body)
         t.exit()
     }

@@ -148,7 +148,9 @@ class DefaultHyphenationTests extends AnyFreeSpec with Matchers:
 
   "\\softhyphen in a monospace word still breaks, drawing no hyphen, as TeX's \\- does with \\hyphenchar -1" in {
     val (_, lines) =
-      run("\\noindent\\mono{" + Seq.fill(12)("hyphen\\softhyphen{}ation").mkString(" ") + "}\n", hsize = 120,
+      // A monospace space is rigid, so no measure makes the soft-hyphen break merely the better choice; a measure
+      // narrower than the whole word (11 × 6) but wider than "hyphen" (6 × 6) makes it the only one that fits.
+      run("\\noindent\\mono{" + Seq.fill(12)("hyphen\\softhyphen{}ation").mkString(" ") + "}\n", hsize = 40,
         tolerance = 10000)
     // An unbroken word is set whole; a broken one ends its line with no hyphen.
     runs(lines).map(_.text).toSet.subsetOf(Set("hyphenation", "hyphen", "ation")) shouldBe true

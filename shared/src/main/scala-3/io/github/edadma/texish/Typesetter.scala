@@ -1291,6 +1291,10 @@ abstract class Typesetter:
       // Track the font with TeX's default leading (\baselineskip = 1.2 × the size), so changing the font size
       // keeps proportional line spacing. A document that wants a specific leading sets baselineskip after.
       set("baselineskip", Glue(f.size * 1.2))
+      // The interword glue follows the font as TeX's does (its space is a font parameter): every switch — the
+      // declarations \ttfamily and \bfseries included, not only \font and \mono — takes the new face's own space,
+      // rigid in a monospace face.
+      setInterwordSpacing(f)
 
     currentFont
 
@@ -1417,10 +1421,13 @@ abstract class Typesetter:
           out.toArray
 
   /** A strut sized to the current baselineskip: TeX splits `\strutbox` roughly 0.7 above the baseline and 0.3 below,
-    * so a strutted line stands one baselineskip tall and leading comes out regular whatever the line's glyphs are. */
+    * so a strutted line stands one baselineskip tall and leading comes out regular whatever the line's glyphs are.
+    * The height is taken as what the depth leaves, so the two sum to the leading exactly in floating point and two
+    * strutted lines meet with a gap of exactly zero. */
   def strut: StrutBox =
     val leading = getGlue("baselineskip").naturalSize
-    new StrutBox(leading * 0.7, leading * 0.3)
+    val depth   = leading * 0.3
+    new StrutBox(leading - depth, depth)
 
   infix def add(box: Box): Typesetter =
     ensureInitializedForContent()
@@ -1487,7 +1494,8 @@ abstract class Typesetter:
     }
 
   // Whether each render font is fixed-pitch, by its `post` table. Read once per font.
-  private val fixedPitchCache = mutable.HashMap.empty[Any, Boolean]
+  // Lazy: the first font is selected while the typesetter is still being constructed, before this line runs.
+  private lazy val fixedPitchCache = mutable.HashMap.empty[Any, Boolean]
 
   /** Whether `font` is a monospace (typewriter) face: a cut chosen as the `mono` member of its family, or any
     * face whose `post` table declares it fixed-pitch (JetBrains Mono, LM Mono). Its words are never hyphenated,
@@ -1500,6 +1508,18 @@ abstract class Typesetter:
           case Some(b) if b.length >= 16 => (b(12) | b(13) | b(14) | b(15)) != 0
           case _                         => false,
       )
+
+  /** Sets `spaceskip` and `xspaceskip` for `font`. A text face's interword glue stretches and shrinks
+    * ([[interwordGlue]]); a monospace face's is rigid and one character wide, after a sentence too, as TeX's
+    * typewriter fonts have zero stretch and shrink — so code set inside a justified paragraph keeps its own spacing
+    * while the text around it takes up the slack. */
+  def setInterwordSpacing(font: Font): Unit =
+    if isMonospace(font) then
+      set("spaceskip", Glue(font.space))
+      set("xspaceskip", Glue(font.space))
+    else
+      set("spaceskip", interwordGlue(font.space))
+      set("xspaceskip", xinterwordGlue(font.space))
 
   // ---- Math mode ----
 

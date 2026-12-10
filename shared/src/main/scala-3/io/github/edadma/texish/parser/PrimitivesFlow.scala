@@ -432,8 +432,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         t.enter()
         t.currentFont = noteFont
         t.set("baselineskip", Glue(noteFont.size * t.getNumber("footnoteleading")))
-        t.set("spaceskip", interwordGlue(noteFont.space))
-        t.set("xspaceskip", xinterwordGlue(noteFont.space))
+        t.setInterwordSpacing(noteFont)
         // The note is set on its own measure, flush at the foot, whatever the indentation of the line the marker
         // fell on — a marker inside a poetry line, a list item or a quotation must not carry that block's
         // leftskip / indent into the note. The scope above restores them for the surrounding text.
