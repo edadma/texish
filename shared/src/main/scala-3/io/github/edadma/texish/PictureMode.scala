@@ -64,8 +64,25 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
       strokeOp: Double,
       x: Double,
       y: Double,
+      rule: FillRule,
   )
   private val gstack = ArrayBuffer[GState]()
+
+  private var fillRuleValue: FillRule = FillRule.NonZero
+
+  /** The rule fills and clips currently use; scoped by `\group` like the colours. */
+  def fillRule: FillRule = fillRuleValue
+
+  def setFillRule(rule: FillRule): Unit =
+    fillRuleValue = rule
+    emit(PictureOp.SetFillRule(rule))
+
+  // While a `\clip` body is processed the shape commands only contribute outline: they neither start a fresh
+  // path (so several shapes make one clip path) nor paint it.
+  private var clipping = false
+
+  /** True while the body of a `\clip` is being processed. */
+  def inClip: Boolean = clipping
 
   def init(): Unit = ()
 
@@ -136,7 +153,7 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
 
   /** Open a `\group`: snapshot the collection-time state and save the backend graphics state. */
   def groupBegin(): Unit =
-    gstack += GState(fillColour, strokeColour, fillOpacity, strokeOpacity, curX, curY)
+    gstack += GState(fillColour, strokeColour, fillOpacity, strokeOpacity, curX, curY, fillRuleValue)
     emit(PictureOp.GSave)
 
   /** Close a `\group`: restore the backend graphics state and the snapshotted collection-time state. */
@@ -149,10 +166,18 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
     strokeOpacity = s.strokeOp
     curX = s.x
     curY = s.y
+    fillRuleValue = s.rule
 
-  /** Intersect the clip region with the current path, for the rest of the enclosing group. The path is built
-    * by the preceding [[newPath]]/segment calls, exactly as a `\path` is. */
-  def clip(): Unit = emit(PictureOp.Clip)
+  /** Intersect the clip region with the path the body builds, for the rest of the enclosing group. Segment
+    * commands and shapes in the body add to one path and paint nothing; the active fill rule decides which
+    * points of that path are inside. */
+  def clipWith(body: => Unit): Unit =
+    emit(PictureOp.NewPath)
+    val was = clipping
+    clipping = true
+    try body
+    finally clipping = was
+    emit(PictureOp.Clip)
 
   // ─── path building ──────────────────────────────────────────────────────────────
 
@@ -173,7 +198,7 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
   def pathStartAnchor: Option[((Double, Double), (Double, Double))] =
     for { s <- pathStart; d <- pathStartDir } yield (s, d)
 
-  def newPath(): Unit = emit(PictureOp.NewPath)
+  def newPath(): Unit = if !clipping then emit(PictureOp.NewPath)
 
   def moveTo(x: Double, y: Double): Unit =
     if tracking && pathStart.isEmpty then pathStart = Some((x, y)) // the first moveTo fixes the path's start point
@@ -210,7 +235,8 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
   /** Paint the path built so far with the active fill and/or stroke colours, each scaled by its opacity — the
     * end of a `\path` or a shape. */
   def paint(): Unit =
-    emit(PictureOp.Paint(fillColour.map(withOpacity(_, fillOpacity)), strokeColour.map(withOpacity(_, strokeOpacity))))
+    if !clipping then
+      emit(PictureOp.Paint(fillColour.map(withOpacity(_, fillOpacity)), strokeColour.map(withOpacity(_, strokeOpacity))))
 
   /** Paint the current path with explicit colours, bypassing the mode's active fill/stroke. For composite shapes
     * like an arrowhead, whose ink the drawing command chooses (the pen colour, not the picture's `\fill`), rather
@@ -226,7 +252,11 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
     newPath(); moveTo(x, y); lineTo(x + w, y); lineTo(x + w, y + h); lineTo(x, y + h); close(); paint()
 
   def circle(cx: Double, cy: Double, r: Double): Unit =
-    newPath(); arc(cx, cy, r, 0, 2 * math.Pi, false); close(); paint()
+    newPath(); startDetached(cx + r, cy); arc(cx, cy, r, 0, 2 * math.Pi, false); close(); paint()
+
+  // An arc joins the current point to its start, which is right for a lone shape (the path is fresh) but would
+  // draw a bridge from the previous shape in a clip body, where shapes share one path.
+  private def startDetached(x: Double, y: Double): Unit = if clipping then moveTo(x, y)
 
   /** An axis-aligned ellipse, drawn as four cubic Béziers so the stroke keeps a uniform width (scaling a circle
     * would distort the pen). `kappa` is the standard control-handle length for a quarter ellipse. */
@@ -257,7 +287,7 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
       paint()
 
   def arcShape(cx: Double, cy: Double, r: Double, a0: Double, a1: Double, negative: Boolean): Unit =
-    newPath(); arc(cx, cy, r, a0, a1, negative); paint()
+    newPath(); startDetached(cx + r * math.cos(a0), cy + r * math.sin(a0)); arc(cx, cy, r, a0, a1, negative); paint()
 
   // ─── placement ──────────────────────────────────────────────────────────────────
 

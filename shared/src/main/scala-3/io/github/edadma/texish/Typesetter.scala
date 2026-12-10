@@ -456,6 +456,11 @@ abstract class Typesetter:
   /** Intersect the clip region with the current path, for the rest of the enclosing [[gsave]]/[[grestore]]. */
   def clipPath(): Unit = ()
 
+  /** Set the rule [[fillPath]] and [[clipPath]] use to decide what is inside the path, for the rest of the
+    * enclosing [[gsave]]/[[grestore]]. A backend that draws must honour it; the no-op default is for backends
+    * that draw nothing. */
+  def setFillRule(rule: FillRule): Unit = ()
+
   /** Set the stroke dash pattern (alternating on/off lengths) with a starting phase; empty means solid. */
   def setDash(pattern: Seq[Double], offset: Double): Unit = ()
 

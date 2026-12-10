@@ -34,7 +34,8 @@ restores.
   `\arcn`.
 - **Freeform paths**: `\path{ \moveto{x y} \lineto{x y} \curveto{c1x c1y c2x c2y x y}
   \close }`.
-- **Grouping and clipping**: `\group{ … }`, `\clip{ <path body> }`.
+- **Grouping and clipping**: `\group{ … }`, `\clip{ <shapes and path segments> }`, and
+  `\fillrule{nonzero|evenodd}` for which regions of an overlapping path are filled or clipped.
 - **Placement**: `\at[anchor:…]{x y}{content}` drops fully typeset text or math at a
   coordinate (it stays upright over the y-flip), and `\glyph[anchor:…]{x y}{codepoint}`
   places a single marker glyph. Anchors are `center`, `north`/`south`/`east`/`west`, the

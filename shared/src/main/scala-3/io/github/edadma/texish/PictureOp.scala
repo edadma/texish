@@ -22,6 +22,18 @@ object LineJoin:
     case "bevel" => Some(Bevel)
     case _       => None
 
+/** Which points a self-overlapping or nested path counts as inside, for a fill and for a clip. NonZero is the
+  * winding rule (a region wound in the same direction twice stays filled); EvenOdd counts boundary crossings
+  * (every second nested region is a hole, whichever way it is drawn). */
+enum FillRule:
+  case NonZero, EvenOdd
+
+object FillRule:
+  def fromString(s: String): Option[FillRule] = s.toLowerCase match
+    case "nonzero"           => Some(NonZero)
+    case "evenodd" | "even-odd" => Some(EvenOdd)
+    case _                   => None
+
 /** One entry in a picture's display list. A [[PictureMode]] collects these as the picture body parses, and a
   * [[PictureBox]] replays them in order through the drawing seam at render time. Coordinates are already
   * resolved to picture-local logical units (relative coordinates were folded against the running current point
@@ -65,6 +77,9 @@ enum PictureOp:
 
   /** A dash pattern as alternating on/off lengths with a starting phase offset; an empty pattern is solid. */
   case SetDash(pattern: Vector[Double], offset: Double)
+
+  /** The rule later fills and clips use, for the rest of the enclosing `GSave`/`GRestore`. */
+  case SetFillRule(rule: FillRule)
 
   case SetLineCap(cap: LineCap)
   case SetLineJoin(join: LineJoin)

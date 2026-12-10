@@ -127,8 +127,10 @@ class SvgTypesetter extends Typesetter:
       dashPhase: Double,
       cap: LineCap,
       join: LineJoin,
+      fillRule: FillRule,
   )
   private var gstack: List[GState] = Nil
+  private var curFillRule: FillRule = FillRule.NonZero
   private var clipDepth: List[Int] = 0 :: Nil // clip groups opened in the current (innermost) gsave frame
 
   def init(width: Double, height: Double): Unit =
@@ -365,7 +367,7 @@ class SvgTypesetter extends Typesetter:
   // ─── picture-graphics seam ─────────────────────────────────────────────────────
 
   override def gsave(): Unit =
-    gstack ::= GState(ctm, curColor, curLineWidth, curDash, curDashPhase, curCap, curJoin)
+    gstack ::= GState(ctm, curColor, curLineWidth, curDash, curDashPhase, curCap, curJoin, curFillRule)
     clipDepth = 0 :: clipDepth
 
   override def grestore(): Unit =
@@ -386,6 +388,7 @@ class SvgTypesetter extends Typesetter:
         curDashPhase = s.dashPhase
         curCap = s.cap
         curJoin = s.join
+        curFillRule = s.fillRule
       case Nil =>
 
   override def translate(dx: Double, dy: Double): Unit = ctm = ctm * SvgMatrix.translate(dx, dy)
@@ -440,6 +443,7 @@ class SvgTypesetter extends Typesetter:
     page.content
       .append("<path d=\"").append(pathData())
       .append("\" fill=\"").append(cssColor(curColor)).append('"')
+      .append(fillRuleAttr("fill-rule"))
       .append(opacityAttr("fill-opacity", curColor))
       .append("/>\n")
     if !preserve then path = ArrayBuffer.empty
@@ -459,10 +463,16 @@ class SvgTypesetter extends Typesetter:
   override def clipPath(): Unit =
     val id = s"clip${page.clipCounter}"
     page.clipCounter += 1
-    page.defs.append("<clipPath id=\"").append(id).append("\"><path d=\"").append(pathData()).append("\"/></clipPath>\n")
+    page.defs.append("<clipPath id=\"").append(id).append("\"><path d=\"").append(pathData()).append('"').append(fillRuleAttr("clip-rule")).append("/></clipPath>\n")
     page.content.append("<g clip-path=\"url(#").append(id).append(")\">\n")
     clipDepth = (clipDepth.head + 1) :: clipDepth.tail
     path = ArrayBuffer.empty
+
+  override def setFillRule(rule: FillRule): Unit = curFillRule = rule
+
+  /** The `fill-rule` / `clip-rule` attribute, written only for even-odd (nonzero is SVG's default). */
+  private def fillRuleAttr(name: String): String =
+    if curFillRule == FillRule.EvenOdd then s" $name=\"evenodd\"" else ""
 
   override def setDash(pattern: Seq[Double], offset: Double): Unit =
     curDash = pattern

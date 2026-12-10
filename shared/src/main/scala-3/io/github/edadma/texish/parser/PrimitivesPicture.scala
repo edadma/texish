@@ -243,6 +243,8 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     (pm, p) => {
       val opts   = proc.readOptionalParams(p)
       val arrows = opts.get("arrow").map(Value.display).getOrElse("")
+      if arrows.nonEmpty && pm.inClip then
+        handler.error("\\path arrow: paints an arrowhead, so it is not allowed inside \\clip", p)
       pm.beginTrackedPath()
       pm.newPath()
       proc.processTokenList(proc.readArgument(p))
@@ -294,9 +296,21 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     handler,
     "clip",
     (pm, p) =>
-      pm.newPath()
-      proc.processTokenList(proc.readArgument(p))
-      pm.clip(),
+      val body = proc.readArgument(p)
+      pm.clipWith(proc.processTokenList(body)),
+  )
+
+  // \fillrule{nonzero|evenodd} - which points of a self-overlapping or nested path a fill and a \clip treat as
+  // inside. Scoped to the enclosing \group like the colours; nonzero by default.
+  picturePrimitive(
+    proc,
+    handler,
+    "fillrule",
+    (pm, p) =>
+      val s = Value.display(proc.evalArgumentExpr(p))
+      FillRule.fromString(s) match
+        case Some(r) => pm.setFillRule(r)
+        case None    => handler.error(s"unknown fill rule '$s' (expected nonzero or evenodd)", p),
   )
 
   // \at[anchor:]{x y}{content} - place fully typeset content (text, math) at a coordinate. The content is set in
@@ -305,7 +319,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     "at",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val pm     = requirePicture(t, handler, "at", pos)
+        val pm     = requirePaintingPicture(t, handler, "at", pos)
         val anchor = readAnchor(proc, pos, Anchor.Center)
         val c      = readNumbers(proc, pos)
         val body   = proc.readArgument(pos)
@@ -324,7 +338,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     "glyph",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val pm     = requirePicture(t, handler, "glyph", pos)
+        val pm     = requirePaintingPicture(t, handler, "glyph", pos)
         val anchor = readAnchor(proc, pos, Anchor.Baseline)
         val c      = readNumbers(proc, pos)
         val cp     = num1(proc, pos).toInt
@@ -343,7 +357,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     "fontglyph",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val pm     = requirePicture(t, handler, "fontglyph", pos)
+        val pm     = requirePaintingPicture(t, handler, "fontglyph", pos)
         val anchor = readAnchor(proc, pos, Anchor.Baseline)
         val c      = readNumbers(proc, pos)
         val face   = Value.display(proc.evalArgumentExpr(pos))
@@ -364,7 +378,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     "arrow",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val pm    = requirePicture(t, handler, "arrow", pos)
+        val pm    = requirePaintingPicture(t, handler, "arrow", pos)
         val opts  = proc.readOptionalParams(pos)
         val style = arrowStyleOpt(handler, opts, pos)
         val len   = opts.get("size").flatMap(points).getOrElse(7.0)
@@ -394,7 +408,7 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
     "arrowhead",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val pm    = requirePicture(t, handler, "arrowhead", pos)
+        val pm    = requirePaintingPicture(t, handler, "arrowhead", pos)
         val opts  = proc.readOptionalParams(pos)
         val style = arrowStyleOpt(handler, opts, pos)
         val len   = opts.get("size").flatMap(points).getOrElse(7.0)
@@ -503,6 +517,14 @@ private[parser] def requirePicture(t: Typesetter, handler: TypesetterHandler, na
   t.mode match
     case pm: PictureMode => pm
     case _               => handler.error(s"\\$name is only allowed inside \\picture", pos)
+
+// A command that paints something other than a path's outline — text, a glyph, an arrowhead — has no meaning in
+// the body of a \clip, which collects only an outline. It is an error there rather than being dropped or, worse,
+// painted, so a misplaced \at is found at once.
+private[parser] def requirePaintingPicture(t: Typesetter, handler: TypesetterHandler, name: String, pos: CharReader): PictureMode =
+  val pm = requirePicture(t, handler, name, pos)
+  if pm.inClip then handler.error(s"\\$name paints, so it is not allowed inside \\clip (a \\clip body takes shapes and path segments only)", pos)
+  pm
 
 // Read a coordinate group as a flat list of points (in the engine's point space). Each whitespace-separated
 // piece is either a parenthesised coordinate — Cartesian `(x,y)`, polar `(a:r)`, or a named `(name)`, each

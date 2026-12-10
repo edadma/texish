@@ -238,12 +238,22 @@ class Graphics2DTypesetter(dpi: Double = 72) extends Typesetter:
       lineJoin: Int,
       dashArray: Array[Float],
       dashPhase: Float,
+      windingRule: Int,
   )
 
   private var gstack: List[GState] = Nil
 
+  // The winding rule fills and clips use. A GeneralPath carries its rule, so it is applied to the path when it is
+  // painted or clipped, and saved and restored with the rest of the graphics state.
+  private var windingRule: Int = java.awt.geom.Path2D.WIND_NON_ZERO
+
+  override def setFillRule(rule: FillRule): Unit =
+    windingRule = rule match
+      case FillRule.NonZero => java.awt.geom.Path2D.WIND_NON_ZERO
+      case FillRule.EvenOdd => java.awt.geom.Path2D.WIND_EVEN_ODD
+
   override def gsave(): Unit =
-    gstack ::= GState(g.getTransform, g.getClip, g.getPaint, lineWidth, lineCap, lineJoin, dashArray, dashPhase)
+    gstack ::= GState(g.getTransform, g.getClip, g.getPaint, lineWidth, lineCap, lineJoin, dashArray, dashPhase, windingRule)
 
   override def grestore(): Unit =
     gstack match
@@ -257,6 +267,7 @@ class Graphics2DTypesetter(dpi: Double = 72) extends Typesetter:
         lineJoin = s.lineJoin
         dashArray = s.dashArray
         dashPhase = s.dashPhase
+        windingRule = s.windingRule
         rebuildStroke()
       case Nil => // unbalanced restore: ignore, as the rasterizer's own stack would
 
@@ -340,6 +351,7 @@ class Graphics2DTypesetter(dpi: Double = 72) extends Typesetter:
   override def closePath(): Unit = path.closePath()
 
   override def fillPath(preserve: Boolean): Unit =
+    path.setWindingRule(windingRule)
     withBaseTransform(g.fill(path))
     if !preserve then path = new GeneralPath
 
@@ -367,6 +379,7 @@ class Graphics2DTypesetter(dpi: Double = 72) extends Typesetter:
     path = new GeneralPath
 
   override def clipPath(): Unit =
+    path.setWindingRule(windingRule)
     withBaseTransform(g.clip(path))
     path = new GeneralPath
 

@@ -72,7 +72,38 @@ only inside its body.
 |---------|--------|
 | `\translate{x y}` `\scale{x y}` `\rotate{deg}` | transform the coordinate system |
 | `\group{body}` | save the graphics state, draw the body, restore it |
-| `\clip{body}` | intersect the clip region with the body's path |
+| `\clip{body}` | intersect the clip region with the outline the body builds |
+| `\fillrule{nonzero\|evenodd}` | the rule fills and clips use to decide what is inside a path (default `nonzero`); restored at the end of a `\group` |
+
+The body of `\clip` takes shapes (`\rect`, `\circle`, `\ellipse`, `\polygon`, `\polyline`, `\line`,
+`\arc`, `\arcn`), `\path`, the segment commands, and transforms. Shapes there add their outline to
+the clip and paint nothing; several shapes in one body make one clip path, so the clip is their
+union (under the fill rule). Commands that paint something other than an outline — `\at`,
+`\glyph`, `\fontglyph`, `\arrow`, `\arrowhead`, and `\path arrow:` — are an error inside `\clip`,
+because a clip has no ink to give them and silently dropping them would hide a misplaced label.
+
+## Fill rules
+
+Under `nonzero` (the default) a point is inside a path if the path winds around it at all, so an
+inner contour drawn in the same direction as the outer one is filled solid, and only an opposite
+one is a hole. Under `evenodd` a point is inside if a ray from it crosses the path an odd number
+of times, so every second nested contour is a hole whichever way it is drawn, and the middle of a
+self-intersecting star is empty. The rule governs `\clip` as well as fills, on every output (PDF,
+images, SVG).
+
+```
+\picture width:220 height:100 {
+  \nostroke \fill{black}
+  \path{\moveto{0 0} \lineto{100 0} \lineto{100 100} \lineto{0 100} \close
+        \moveto{25 25} \lineto{25 75} \lineto{75 75} \lineto{75 25} \close}
+  \fillrule{evenodd}
+  \path{\moveto{120 0} \lineto{220 0} \lineto{220 100} \lineto{120 100} \close
+        \moveto{145 25} \lineto{195 25} \lineto{195 75} \lineto{145 75} \close}
+}
+```
+
+The left square's hole is drawn in the opposite direction, so it is a hole under either rule. The
+right square's hole is drawn in the same direction, so it is a hole only because of `evenodd`.
 
 ## Text and glyphs
 

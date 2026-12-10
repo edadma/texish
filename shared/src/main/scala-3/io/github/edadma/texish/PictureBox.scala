@@ -70,6 +70,7 @@ class PictureBox(t: Typesetter, val width: Double, height: Double, ops: Vector[P
       case PictureOp.GRestore              => t.grestore()
       case PictureOp.SetLineWidth(w)       => t.setLineWidth(w)
       case PictureOp.SetDash(pattern, off) => t.setDash(pattern, off)
+      case PictureOp.SetFillRule(rule)     => t.setFillRule(rule)
       case PictureOp.SetLineCap(cap)       => t.setLineCap(cap)
       case PictureOp.SetLineJoin(join)     => t.setLineJoin(join)
       case PictureOp.Translate(dx, dy)     => t.translate(dx, dy)

@@ -4,6 +4,7 @@ import io.github.edadma.freetype.{Face as FTFace, Library, initFreeType}
 import io.github.edadma.libcairo.{
   Context,
   FontFace as CairoFontFace,
+  FillRule as CairoFillRule,
   FontOptions,
   Format,
   Glyph,
@@ -280,6 +281,11 @@ abstract class CairoTypesetter extends Typesetter:
   override def fillPath(preserve: Boolean): Unit = if preserve then ctx.fillPreserve() else ctx.fill()
   override def strokePath(): Unit                = ctx.stroke()
   override def clipPath(): Unit                  = ctx.clip()
+
+  override def setFillRule(rule: FillRule): Unit =
+    ctx.setFillRule(rule match
+      case FillRule.NonZero => CairoFillRule.WINDING
+      case FillRule.EvenOdd => CairoFillRule.EVEN_ODD)
 
   override def setDash(pattern: Seq[Double], offset: Double): Unit = ctx.setDash(pattern, offset)
 

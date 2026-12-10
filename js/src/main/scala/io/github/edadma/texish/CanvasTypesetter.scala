@@ -62,8 +62,21 @@ class CanvasTypesetter extends Typesetter:
   private var curCap: LineCap        = LineCap.Butt
   private var curJoin: LineJoin      = LineJoin.Miter
 
-  private final case class GState(color: Color, lineWidth: Double, dash: Seq[Double], cap: LineCap, join: LineJoin)
+  private final case class GState(
+      color: Color,
+      lineWidth: Double,
+      dash: Seq[Double],
+      cap: LineCap,
+      join: LineJoin,
+      fillRule: FillRule,
+  )
   private var gstack: List[GState] = Nil
+  private var curFillRule: FillRule = FillRule.NonZero
+
+  override def setFillRule(rule: FillRule): Unit = curFillRule = rule
+
+  // The canvas takes the rule as an argument of fill() and clip(), not as state, so it is passed at each call.
+  private def ruleName: String = if curFillRule == FillRule.EvenOdd then "evenodd" else "nonzero"
 
   // ─── font registration ────────────────────────────────────────────────────────
 
@@ -298,7 +311,7 @@ class CanvasTypesetter extends Typesetter:
 
   override def gsave(): Unit =
     page.ctx.save()
-    gstack ::= GState(curColor, curLineWidth, curDash, curCap, curJoin)
+    gstack ::= GState(curColor, curLineWidth, curDash, curCap, curJoin, curFillRule)
 
   override def grestore(): Unit =
     page.ctx.restore()
@@ -310,6 +323,7 @@ class CanvasTypesetter extends Typesetter:
         curDash = s.dash
         curCap = s.cap
         curJoin = s.join
+        curFillRule = s.fillRule
       case Nil =>
 
   override def translate(dx: Double, dy: Double): Unit = page.ctx.translate(dx, dy)
@@ -327,11 +341,11 @@ class CanvasTypesetter extends Typesetter:
 
   override def fillPath(preserve: Boolean): Unit =
     applyFill()
-    page.ctx.fill()
+    page.ctx.asInstanceOf[js.Dynamic].fill(ruleName)
   override def strokePath(): Unit =
     applyStroke()
     page.ctx.stroke()
-  override def clipPath(): Unit = page.ctx.clip()
+  override def clipPath(): Unit = page.ctx.asInstanceOf[js.Dynamic].clip(ruleName)
 
   override def setDash(pattern: Seq[Double], offset: Double): Unit =
     curDash = pattern
