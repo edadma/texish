@@ -1067,13 +1067,9 @@ class Processor(val handler: Handler):
   private def inlineLiterals(tokens: Vector[Token], depth: Int = 0): Vector[Token] =
     if !tokens.exists(_.isInstanceOf[Token.ControlSeq]) then tokens
     else
-      val out        = Vector.newBuilder[Token]
-      var skipSpace  = false // the space that ends a control word is not text
+      val out = Vector.newBuilder[Token]
       for t <- tokens do
-        val wasSkipping = skipSpace
-        skipSpace = false
         t match
-          case Token.Space(_, _) if wasSkipping =>
           case cs @ Token.ControlSeq(name, csPos) =>
             val replacement: Option[Vector[Token]] =
               handler.get(name) match
@@ -1092,10 +1088,8 @@ class Processor(val handler: Handler):
                         case v                           => Some(Vector(Token.Text(Value.display(v), csPos)))
                 case _ => None
             replacement match
-              case Some(ts) =>
-                out ++= ts
-                skipSpace = name.forall(_.isLetter)
-              case None => out += cs
+              case Some(ts) => out ++= ts
+              case None     => out += cs
           case other => out += other
       out.result()
 
@@ -1146,11 +1140,9 @@ class Processor(val handler: Handler):
           // A macro overrides a same-named primitive: read its arguments from the remaining tokens, expand, and
           // evaluate the body as an expression so a value-yielding macro composes inside other expressions.
           // A macro with no parameters reads nothing from what follows it, so the tokens after it are more of the
-          // value: its text, then theirs (less the space that ended its name).
+          // value: its text, then theirs, the space after its name included.
           case Value.Macro(params, body, _) if params.isEmpty && tokens.tail.exists(!isBlank(_)) =>
-            val rest = tokens.tail match
-              case Token.Space(_, _) +: r if name.forall(_.isLetter) => r
-              case r                                                 => r
+            val rest = tokens.tail
             val tail = rest match
               case Vector(Token.Text(s, _)) => s
               case r                        => Value.display(evalTokensExpr(r, pos))

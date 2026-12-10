@@ -70,44 +70,57 @@ class StringFunctionValueTests extends AnyFreeSpec with Matchers:
   }
 
   "a command that stands for a fixed string contributes that string to every string function" - {
-    "\\upcase keeps \\textendash where it stands" in {
-      run("\\upcase{a\\textendash b}").result shouldBe "A–B"
-      value("\\set x {\\upcase{x\\textendash y}}") shouldBe "X–Y"
+    "\\upcase keeps \\textendash where it stands, and the space after the command" in {
+      run("\\upcase{a\\textendash b}").result shouldBe "A– B"
+      value("\\set x {\\upcase{x\\textendash y}}") shouldBe "X– Y"
     }
-    "\\upcase keeps \\textemdash" in { value("\\set x {\\upcase{a\\textemdash b}}") shouldBe "A—B" }
-    "\\downcase keeps it too" in { value("\\set x {\\downcase{A\\textendash B}}") shouldBe "a–b" }
-    "\\size counts it" in { value("\\set x {\\size{a\\textendash b}}") shouldBe "3" }
-    "\\cat joins it" in { value("\\set x {\\cat{a\\S b}{!}}") shouldBe "a§b!" }
-    "a literal at the start and at the end of the argument" in {
-      value("\\set x {\\upcase{\\textendash a}}") shouldBe "–A"
+    "\\upcase keeps \\textemdash and the space after it" in {
+      value("\\set x {\\upcase{a\\textemdash b}}") shouldBe "A— B"
+    }
+    "\\downcase keeps it too, with the space kept" in {
+      value("\\set x {\\downcase{A\\textendash B}}") shouldBe "a– b"
+    }
+    "\\size counts it and the space kept after it" in { value("\\set x {\\size{a\\textendash b}}") shouldBe "4" }
+    "\\cat joins it, the space after it kept" in { value("\\set x {\\cat{a\\S b}{!}}") shouldBe "a§ b!" }
+    "a literal at the start and at the end of the argument, the space after it kept" in {
+      value("\\set x {\\upcase{\\textendash a}}") shouldBe "– A"
       value("\\set x {\\upcase{a\\textendash}}") shouldBe "A–"
       value("\\set x {\\upcase{\\textendash}}") shouldBe "–"
     }
-    "adjacent literals" in { value("\\set x {\\upcase{a\\textendash\\textemdash b}}") shouldBe "A–—B" }
-    "escaped specials and symbols" in {
-      value("\\set x {\\upcase{a\\&b\\%c\\$d\\#e\\S f}}") shouldBe "A&B%C$D#E§F"
+    "adjacent literals, the space after the last kept" in {
+      value("\\set x {\\upcase{a\\textendash\\textemdash b}}") shouldBe "A–— B"
     }
-    "a literal inside a nested group" in { value("\\set x {\\upcase{a{b\\textendash c}d}}") shouldBe "AB–CD" }
-    "a literal produced by a macro" in {
-      value("\\def d {\\textendash}\\set x {\\upcase{a\\d b}}") shouldBe "A–B"
+    "escaped specials and symbols, the space after \\S kept" in {
+      value("\\set x {\\upcase{a\\&b\\%c\\$d\\#e\\S f}}") shouldBe "A&B%C$D#E§ F"
     }
-    "a value holding a literal, typeset later" in {
-      run("\\set v {a\\textendash b}\\upcase{\\v}").result shouldBe "A–B"
+    "a literal inside a nested group, the space after it kept" in {
+      value("\\set x {\\upcase{a{b\\textendash c}d}}") shouldBe "AB– CD"
+    }
+    "a literal produced by a macro, the space after the macro kept" in {
+      value("\\def d {\\textendash}\\set x {\\upcase{a\\d b}}") shouldBe "A– B"
+    }
+    "a value holding a literal, typeset later, keeps the space" in {
+      run("\\set v {a\\textendash b}\\upcase{\\v}").result shouldBe "A– B"
     }
     "a variable named like a literal command wins" in {
       value("\\set S {q}\\set x {\\upcase{a\\S b}}") shouldBe "AQ B"
     }
     "a parameterless macro at the head, middle and tail of the argument" in {
-      value("\\def d {\\textendash}\\set x {\\upcase{\\d b}}") shouldBe "–B"
-      value("\\def d {\\textendash}\\set x {\\upcase{a\\d b}}") shouldBe "A–B"
+      value("\\def d {\\textendash}\\set x {\\upcase{\\d b}}") shouldBe "– B"
+      value("\\def d {\\textendash}\\set x {\\upcase{a\\d b}}") shouldBe "A– B"
       value("\\def d {\\textendash}\\set x {\\upcase{ab\\d}}") shouldBe "AB–"
       value("\\def d {\\textendash}\\set x {\\upcase{\\d}}") shouldBe "–"
     }
-    "a head macro whose body holds a group" in {
-      value("\\def d {{q\\textendash}}\\set x {\\upcase{\\d b}}") shouldBe "Q–B"
+    "a head macro whose body holds a group keeps the space after it" in {
+      value("\\def d {{q\\textendash}}\\set x {\\upcase{\\d b}}") shouldBe "Q– B"
     }
-    "a head macro followed by digits keeps them as written" in {
-      value("\\def d {a}\\set x {\\upcase{\\d 1.e4}}") shouldBe "A1.E4"
+    "a head macro followed by digits keeps them as written, and the space before them" in {
+      value("\\def d {a}\\set x {\\upcase{\\d 1.e4}}") shouldBe "A 1.E4"
+    }
+    "the form with an empty group after the command gives no space" in {
+      value("\\set x {\\upcase{a\\textendash{}b}}") shouldBe "A–B"
+      value("\\def d {\\textendash}\\set x {\\upcase{a\\d{}b}}") shouldBe "A–B"
+      value("\\def d {\\textendash}\\set x {\\upcase{\\d{}b}}") shouldBe "–B"
     }
     "a head macro that sets a variable still evaluates" in {
       value("\\def n {\\calc{2 + 3}}\\set x {\\n}") shouldBe "5"
@@ -123,14 +136,62 @@ class StringFunctionValueTests extends AnyFreeSpec with Matchers:
       proc.process(src)
       Value.display(handler.get("x"))
 
-    "\\ldots" in {
-      typeset("\\set x {\\upcase{a\\ldots b}}") shouldBe "A…B"
+    "\\ldots, the space after it kept" in {
+      typeset("\\set x {\\upcase{a\\ldots b}}") shouldBe "A… B"
       typeset("\\set x {\\size{\\ldots}}") shouldBe "1"
     }
-    "\\dots" in { typeset("\\set x {\\upcase{a\\dots b}}") shouldBe "A…B" }
-    "\\textendash under the typesetting handler" in {
-      typeset("\\set x {\\downcase{A\\textendash B}}") shouldBe "a–b"
+    "\\dots, the space after it kept" in { typeset("\\set x {\\upcase{a\\dots b}}") shouldBe "A… B" }
+    "\\textendash under the typesetting handler keeps the space after it" in {
+      typeset("\\set x {\\downcase{A\\textendash B}}") shouldBe "a– b"
     }
+  }
+
+  "a value's text is what typesetting sets, modulo case" - {
+    def typeset(src: String): String =
+      val t       = new io.github.edadma.texish.HeadlessTypesetter
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      proc.process(src)
+      Value.display(handler.get("x"))
+
+    // The text a paragraph sets for `src`: its glyphs, with each space box as one space.
+    def setText(src: String): String =
+      def chars(b: io.github.edadma.texish.Box): List[String] = b match
+        case c: io.github.edadma.texish.CharBox => List(c.text)
+        case h: io.github.edadma.texish.HBox    => h.boxes.toList.flatMap(chars)
+        case v: io.github.edadma.texish.VBox    => v.boxes.toList.flatMap(chars)
+        case _: io.github.edadma.texish.SpaceBox => List(" ")
+        case _                                   => Nil
+      val t       = new io.github.edadma.texish.HeadlessTypesetter
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      Console.withOut(new java.io.ByteArrayOutputStream) {
+        proc.process("\\noindent " + src)
+        t.paragraph()
+      }
+      t.mode.asInstanceOf[io.github.edadma.texish.Builder].list.flatMap(chars).mkString.trim
+
+    val setup = "\\def d {+}"
+
+    for cmd <- Seq("\\textendash", "\\S", "\\&", "\\ldots", "\\d") do
+      s"X$cmd Y: the value is the typeset text, space kept" in {
+        val typeset_ = setText(s"$setup x$cmd y")
+        typeset_ should include(" ")
+        typeset(s"$setup\\set x {\\upcase{x$cmd y}}").toLowerCase shouldBe typeset_.toLowerCase
+      }
+      s"X$cmd{}Y: the value is the typeset text, no space" in {
+        val typeset_ = setText(s"$setup x$cmd{}y")
+        typeset_ should not include " "
+        typeset(s"$setup\\set x {\\upcase{x$cmd{}y}}").toLowerCase shouldBe typeset_.toLowerCase
+      }
+
+    for cmd <- Seq("\\textendash", "\\S", "\\&", "\\ldots", "\\d") do
+      s"${cmd}Y at the head: the value is the typeset text, space kept" in {
+        val typeset_ = setText(s"$setup $cmd y")
+        typeset(s"$setup\\set x {\\upcase{$cmd y}}").toLowerCase shouldBe typeset_.toLowerCase
+      }
   }
 
   "an unknown command in a value is an error, as in a document" - {
