@@ -782,7 +782,7 @@ linework and the run-time overlay cannot drift out of register.
 | `\while {condition} {body}` | iteration until a condition goes false, re-read each time |
 | `\the\name` | output a variable's value (`\the\pageno`, `\the\hsize`, …) |
 | `\seq{…}` `\words{s}` `\head` `\tail` `\last` `\size` `\cat` `\range{a}{b}` | sequences; `\words` splits on whitespace, `\range` counts `a`–`b`, `\last` is the final element |
-| `\upcase{…}` `\downcase{…}` `\trim{…}` | uppercase / lowercase / strip surrounding whitespace |
+| `\upcase{…}` `\downcase{…}` `\trim{…}` | uppercase / lowercase / strip surrounding whitespace; a symbol command in the argument (`\textendash`, `\S`, `\&`, …) counts as its character, so `\upcase{a\textendash b}` is `A–B` |
 | `\map{…}` `\mapset` `\mapget` `\maphas` `\mapdel` | keyed maps |
 | `\keys{map}` `\values{map}` | a map's keys or values as a sequence |
 | `\codesyntax` | in a package, after its header: every whitespace in the package's later macro bodies only separates and never sets text |

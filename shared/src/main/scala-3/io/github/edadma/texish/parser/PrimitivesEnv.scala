@@ -141,6 +141,6 @@ object EndPrimitive extends Primitive:
 
 // ============ ESCAPE SEQUENCES ============
 
-class LiteralPrimitive(literal: String) extends Primitive:
+class LiteralPrimitive(val literal: String) extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
     proc.handler.text(literal)

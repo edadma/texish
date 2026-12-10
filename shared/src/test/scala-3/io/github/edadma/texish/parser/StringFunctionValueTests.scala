@@ -68,3 +68,36 @@ class StringFunctionValueTests extends AnyFreeSpec with Matchers:
       value("\\set n {12.50}\\set x {\\cat{\\n}{}}") shouldBe "12.5"
     }
   }
+
+  "a command that stands for a fixed string contributes that string to every string function" - {
+    "\\upcase keeps \\textendash where it stands" in {
+      run("\\upcase{a\\textendash b}").result shouldBe "A–B"
+      value("\\set x {\\upcase{x\\textendash y}}") shouldBe "X–Y"
+    }
+    "\\upcase keeps \\textemdash" in { value("\\set x {\\upcase{a\\textemdash b}}") shouldBe "A—B" }
+    "\\downcase keeps it too" in { value("\\set x {\\downcase{A\\textendash B}}") shouldBe "a–b" }
+    "\\size counts it" in { value("\\set x {\\size{a\\textendash b}}") shouldBe "3" }
+    "\\cat joins it" in { value("\\set x {\\cat{a\\S b}{!}}") shouldBe "a§b!" }
+    "a literal at the start and at the end of the argument" in {
+      value("\\set x {\\upcase{\\textendash a}}") shouldBe "–A"
+      value("\\set x {\\upcase{a\\textendash}}") shouldBe "A–"
+      value("\\set x {\\upcase{\\textendash}}") shouldBe "–"
+    }
+    "adjacent literals" in { value("\\set x {\\upcase{a\\textendash\\textemdash b}}") shouldBe "A–—B" }
+    "escaped specials and symbols" in {
+      value("\\set x {\\upcase{a\\&b\\%c\\$d\\#e\\S f}}") shouldBe "A&B%C$D#E§F"
+    }
+    "a literal inside a nested group" in { value("\\set x {\\upcase{a{b\\textendash c}d}}") shouldBe "AB–CD" }
+    "a literal produced by a macro" in {
+      value("\\def d {\\textendash}\\set x {\\upcase{a\\d b}}") shouldBe "A–B"
+    }
+    "a value holding a literal, typeset later" in {
+      run("\\set v {a\\textendash b}\\upcase{\\v}").result shouldBe "A–B"
+    }
+    "a variable named like a literal command wins" in {
+      value("\\set S {q}\\set x {\\upcase{a\\S b}}") shouldBe "AQ B"
+    }
+    "an unknown command contributes nothing, as before" in {
+      value("\\set x {\\upcase{a\\nosuchcommand b}}") shouldBe "A B"
+    }
+  }

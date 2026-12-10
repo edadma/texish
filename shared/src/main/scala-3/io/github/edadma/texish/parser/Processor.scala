@@ -1059,6 +1059,39 @@ class Processor(val handler: Handler):
       depth == 0 && !closedEarly && tokens.last.isInstanceOf[Token.EndGroup]
     }
 
+  /** Replace every command that stands for a fixed string — `\textendash`, `\S`, `\&` — and every parameterless
+    * macro whose body does, by that text, so a value built from tokens contains the characters the command sets on
+    * the page. A name that a variable or a macro with parameters has taken over is left alone. */
+  private def inlineLiterals(tokens: Vector[Token], depth: Int = 0): Vector[Token] =
+    if !tokens.exists(_.isInstanceOf[Token.ControlSeq]) then tokens
+    else
+      val out        = Vector.newBuilder[Token]
+      var skipSpace  = false // the space that ends a control word is not text
+      for t <- tokens do
+        val wasSkipping = skipSpace
+        skipSpace = false
+        t match
+          case Token.Space(_, _) if wasSkipping =>
+          case cs @ Token.ControlSeq(name, csPos) =>
+            val replacement: Option[Vector[Token]] =
+              handler.get(name) match
+                case Value.Macro(params, body, _) if params.isEmpty && depth < 32 =>
+                  // only a body that is nothing but text once its literals are in; one that does something is not a value
+                  val inlined = inlineLiterals(body, depth + 1)
+                  if inlined.exists(_.isInstanceOf[Token.ControlSeq]) then None else Some(inlined)
+                case Value.Undefined =>
+                  primitives.get(name) match
+                    case Some(l: LiteralPrimitive) => Some(Vector(Token.Text(l.literal, csPos)))
+                    case _                         => None
+                case _ => None
+            replacement match
+              case Some(ts) =>
+                out ++= ts
+                skipSpace = name.forall(_.isLetter)
+              case None => out += cs
+          case other => out += other
+      out.result()
+
   /** Evaluate a list of tokens as an expression (without outputting to handler) */
   private[parser] def evalTokensExpr(tokens: Vector[Token], pos: CharReader): Value =
     tokens match
@@ -1079,6 +1112,7 @@ class Processor(val handler: Handler):
           case Value.Undefined =>
             // Try executing as primitive that sets a result
             primitives.get(name) match
+              case Some(l: LiteralPrimitive) => Value.Text(l.literal)
               case Some(prim) =>
                 lastResult = None
                 val savedSuppress = handler.outputSuppressed
@@ -1107,6 +1141,7 @@ class Processor(val handler: Handler):
           case Value.Macro(params, body, _) => evalMacroExpr(params, body, tokens.tail, csPos)
           case _ =>
             primitives.get(name) match
+              case Some(_: LiteralPrimitive) => evalTokens(inlineLiterals(tokens), handler)
               case Some(prim) =>
                 // Run the WHOLE token run as content and take its value, exactly as a macro body is taken.
                 // Reading the arguments off a pushed source and calling the primitive once is not enough for a
@@ -1121,14 +1156,14 @@ class Processor(val handler: Handler):
                 // with the rest (`\set y {\x tail}` keeps " tail") instead of silently dropping the tail. A tail
                 // of nothing but whitespace is not content — the value passes through with its type intact.
                 handler.get(name) match
-                  case Value.Undefined => evalTokens(tokens, handler)
+                  case Value.Undefined => evalTokens(inlineLiterals(tokens), handler)
                   case v =>
                     if tokens.tail.forall(t => t.isInstanceOf[Token.Space] || t.isInstanceOf[Token.Newline]) then v
-                    else evalTokens(tokens, handler)
+                    else evalTokens(inlineLiterals(tokens), handler)
 
       case _ =>
         // Simple tokens - just interpret as text/number
-        evalTokens(tokens, handler)
+        evalTokens(inlineLiterals(tokens), handler)
 
   /** Expand a macro in expression position: push the remaining tokens so the macro can read its arguments, read
     * them, substitute into the body, then evaluate the expanded body as an expression. The pushed source is
