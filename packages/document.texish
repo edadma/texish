@@ -483,8 +483,11 @@
 // \index must be one line of source: it is written inside a paragraph, where a source
 // newline would become an interword space in the sentence it marks. It draws nothing.
 //
-// An entry is written in makeindex's syntax, and filed as its source text — \detokenize
-// keeps the markup in it unexpanded — so the index sets it with that markup:
+// An entry is written in makeindex's syntax, and filed as its expanded source text, as
+// LaTeX's \index writes it: macro parameters are substituted, macros expand, and a
+// variable or a computed value (\nth, \seq, \calc) becomes what it computes, so a term
+// built inside a macro files under its value and merges with the same term written
+// plainly. Font and markup commands stay as written and are set by the index:
 //   \index{\ttfamily ADD}           prints ADD in mono, sorted as plain ADD
 //   \index{add@\ttfamily ADD}       an explicit sort key before the @
 //   \index{registers!general}       a subentry under "registers"
@@ -502,7 +505,7 @@
 \set indexcolumns {2}
 \set indexindent {10}
 \set indexhang {20}
-\def index t {\addcontentsline{idx}{1}{}{\detokenize{\t}}}
+\def index t {\addcontentsline{idx}{1}{}{\indexterm{\t}}}
 \def see x {\italic{see} \x}
 \def seealso x {\italic{see also} \x}
 \def indexformat lvl num ttl pg {

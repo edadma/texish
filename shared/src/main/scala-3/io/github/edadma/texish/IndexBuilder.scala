@@ -10,7 +10,8 @@ import scala.collection.mutable
   *   - `!` separates the levels of an entry — a main entry, its subentry, a sub-subentry, as deep as written;
   *   - `@` separates a level's sort key from what is printed for it. With no `@` the printed text is the key, and
   *     the key sorts by its plain text: its markup (a command name, a brace) is ignored, so `\ttfamily ADD` files
-  *     under A, as `ADD` does, and prints in mono;
+  *     under A, as `ADD` does, and prints in mono. A term is found by its key alone, so every spelling of a key
+  *     is one entry, printed as its earliest spelling that differs from the bare key;
   *   - `|` introduces the page's encapsulator: `|name` sets the folio through the command `\name` (`|bold` for a
   *     principal page); `|(` opens an explicit page range and `|)` closes it, `|(name` setting the whole range
   *     through `\name`; and `|name{text}` — an encapsulator with an argument — is a cross-reference, set as
@@ -241,28 +242,42 @@ object IndexBuilder:
 
     (all.map(_.render) ++ xrefs.map((cmd, target) => s"\\$cmd{$target}")).mkString(", ")
 
-  private class Node(val level: Level):
-    val refs     = mutable.ArrayBuffer[Ref]()
-    val children = mutable.LinkedHashMap[Level, Node]()
+  /** A term of the index, found by its sort key alone: every spelling of the key files here, whatever markup each
+    * wrote around it. `spellings` are the printed forms in the order they were met.
+    */
+  private class Node(val key: String):
+    val refs      = mutable.ArrayBuffer[Ref]()
+    val spellings = mutable.ArrayBuffer[(Int, String)]()
+    val children  = mutable.LinkedHashMap[String, Node]()
+
+    /** What the term prints as: the earliest spelling that differs from the bare key — one with markup or an explicit
+      * `key@display` — and the bare key when every spelling is plain. So `\index{\ttfamily ADD}` prints in mono
+      * whether or not a plain `\index{ADD}` came first, and two differently marked spellings print as the first.
+      */
+    def level: Level =
+      val ordered = spellings.sortBy(_._1).map(_._2)
+      Level(key, ordered.find(_ != key).getOrElse(key))
 
   /** Gather entries — each its raw text and a reference to the page it was printed on — into index lines: every
     * term in order, each followed by its subterms, with a term that only has subterms listed with no pages.
     */
   def lines(entries: Seq[(String, Ref)]): Vector[Line] =
-    val root = new Node(Level("", ""))
+    val root = new Node("")
 
     for (raw, ref) <- entries do
       val p    = parse(raw)
       var node = root
-      for l <- p.levels do node = node.children.getOrElseUpdate(l, new Node(l))
+      for l <- p.levels do
+        node = node.children.getOrElseUpdate(l.key, new Node(l.key))
+        node.spellings += ((ref.order, l.display))
       node.refs += ref.copy(encap = p.encap)
 
     val out = Vector.newBuilder[Line]
 
     def walk(node: Node, depth: Int): Unit =
-      for child <- node.children.values.toVector.sortBy(_.level)(using ordering) do
+      for child <- node.children.values.toVector.map(c => (c, c.level)).sortBy(_._2)(using ordering).map(_._1) do
         val number = child.refs.sortBy(_.order).headOption.map(_.number).getOrElse("")
-        val grp    = if depth == 1 then Some(group(child.level.key)) else None
+        val grp    = if depth == 1 then Some(group(child.key)) else None
         out += Line(depth, number, child.level.display, pages(child.refs.toSeq), grp)
         walk(child, depth + 1)
 

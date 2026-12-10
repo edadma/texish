@@ -99,6 +99,7 @@ class Processor(val handler: Handler):
   registerPrimitive("size", SizePrimitive)
   registerPrimitive("accent", AccentPrimitive)
   registerPrimitive("detokenize", DetokenizePrimitive)
+  registerPrimitive("indexterm", IndexTermPrimitive)
 
   // Sequence primitives
   registerPrimitive("seq", SeqPrimitive)
@@ -875,6 +876,86 @@ class Processor(val handler: Handler):
     val minDepth = tokenSources.size
     tokenSources.push(TokenizerSource(Tokenizer(content, activeChars)))
     processTokensUntilDepth(minDepth)
+
+  /** The commands whose result is a value — arithmetic, comparison, string, sequence, map-reading, counter and
+    * number-formatting operations, and the conditionals that choose between pieces of text. [[expandToSource]]
+    * evaluates these and leaves every other primitive (a font declaration, `\bold`, `\set`, …) written as it is.
+    */
+  private val valuePrimitives: Set[String] = Set(
+    "the", "if", "ifx", "else", "fi", "+", "-", "*", "/", "calc", "round", "=", "<", ">", "<=", ">=", "!=",
+    "upcase", "downcase", "trim", "size", "accent", "detokenize", "words", "range", "cat", "head", "tail", "last",
+    "mapget", "maphas", "keys", "values", "nth", "slice", "reverse", "put", "append", "prepend", "concat", "join",
+    "chunk", "contains", "indexof", "total", "minimum", "maximum", "sort", "sortby", "filter", "transform", "split",
+    "replace", "repeat", "startswith", "endswith", "fixed", "ord", "chr", "arabic", "roman", "Roman", "alph", "Alph",
+    "fnsymbol", "value",
+  )
+
+  /** Expand a run of tokens to source text, as TeX's `\edef` does and LaTeX's `\index` writes its argument: a macro
+    * is expanded (its parameters substituted), a variable is replaced by its value and a value-producing command
+    * (`\nth`, `\seq`, `\calc`, `\if`, …) by the value it computes, while every other command — font and markup
+    * commands such as `\ttfamily` and `\bold` — stays written as its name, its braces and arguments carried over
+    * with whatever they contain expanded in turn. The result is source text: what it holds is read again by whatever
+    * consumes it, so a character such as `!` that an expansion produces is as live as one written plainly.
+    */
+  def expandToSource(tokens: Vector[Token], pos: CharReader): String =
+    val out        = new StringBuilder
+    var afterWord  = false // the last thing written is a command name that a letter would run into
+
+    def emit(s: String): Unit =
+      if s.nonEmpty then
+        if afterWord && s.head.isLetter then out += ' '
+        afterWord = false
+        out ++= s
+
+    val savedSuppress = handler.outputSuppressed
+    val savedResult   = lastResult
+    val minDepth      = tokenSources.size
+    tokenSources.push(TokenListSource(tokens))
+    handler.suppressOutput(true)
+
+    try
+      while tokenSources.size > minDepth && hasMoreTokensAtDepth(minDepth) do
+        nextToken() match
+          case Token.Text(s, _)            => emit(s)
+          case Token.Active(c, _)          => emit(c.toString)
+          case Token.Space(_, _) | Token.Newline(_) => emit(" ")
+          case Token.BeginGroup(_)         => emit("{")
+          case Token.EndGroup(_)           => emit("}")
+          case Token.EOF(_)                =>
+          case Token.ControlSeq(name, csPos) =>
+            def keep(): Unit =
+              emit("\\" + name)
+              afterWord = name.nonEmpty && name.last.isLetter
+
+            def value(v: Value): Unit = emit(Value.display(v))
+
+            handler.get(name) match
+              case Value.Macro(params, body, _) => expandMacro(name, params, body, csPos)
+              case Value.Undefined =>
+                primitives.get(name) match
+                  case Some(l: FixedText) => emit(l.text)
+                  case Some(prim) if valuePrimitives(name) =>
+                    lastResult = None
+                    prim.execute(this, csPos)
+                    takeResult.foreach(value)
+                  case _ => keep()
+              case m: Value.Map =>
+                peekTokenAbove(minDepth) match
+                  case Token.Text(s, _) if s.startsWith(".") =>
+                    nextToken()
+                    val rest     = s.drop(1)
+                    val fieldEnd = rest.indexWhere(c => !c.isLetterOrDigit && c != '_')
+                    val (field, remaining) = if fieldEnd == -1 then (rest, "") else rest.splitAt(fieldEnd)
+                    m.entries.get(field).foreach(value)
+                    emit(remaining)
+                  case _ => value(m)
+              case other => value(other)
+    finally
+      handler.suppressOutput(savedSuppress)
+      lastResult = savedResult
+      while tokenSources.size > minDepth do tokenSources.pop()
+
+    out.toString
 
   /** Push a tokenizer onto the source stack (used by \include) */
   def pushTokenizer(tokenizer: Tokenizer): Unit =

@@ -101,6 +101,25 @@ object DetokenizePrimitive extends Primitive:
     proc.setResult(Value.Text(text))
     proc.handler.text(text)
 
+/** `\indexterm{…}` — an index entry's source text, expanded: a macro parameter is replaced by what was passed, a
+  * macro expands, and a variable or a computed value (`\nth`, `\seq`, `\calc`) becomes what it computes, while font
+  * and markup commands stay as written ([[Processor.expandToSource]]). It is what `\index` files, so a term computed
+  * inside a macro files under its value and merges with the same term written plainly. The text is makeindex
+  * syntax and is read as such afterwards, expansion output included: a `!`, `@` or `|` that an expansion produces
+  * separates levels, as it would in the file makeindex reads, and is quoted the same way (`"!`, or inside braces).
+  * An entry with nothing in it — written empty, or a term that expands to nothing — is an error.
+  */
+object IndexTermPrimitive extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit =
+    val text   = proc.expandToSource(stripOuterBraces(proc.readArgument(pos)), pos).trim
+    val levels = io.github.edadma.texish.IndexBuilder.parse(text).levels
+
+    if levels.exists(l => l.key.isEmpty && l.display.isEmpty) then
+      proc.handler.error(s"an index term is empty (it expanded to '$text'); an entry needs text before any ! or |", pos)
+
+    proc.setResult(Value.Text(text))
+    proc.handler.text(text)
+
 object UpcasePrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit = stringOp(proc, pos, _.toUpperCase)
 

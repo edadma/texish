@@ -59,7 +59,8 @@ pass has not reached yet appears once the document has been set through.
 | `\begin{thebibliography}…\end{thebibliography}` | a numbered reference list, under `\bibname` |
 | `\bibitem{key}` | open one entry, numbered, and label it under `key` |
 | `\cite{key}` `\cite{key other}` | print the entry numbers in one bracketed group — `[1]`, `[1, 2]` |
-| `\index{term}` | mark this point as a place `term` is discussed; draws nothing. makeindex syntax: `key@display`, `term!sub`, `\|bold`, `\|(` … `\|)`, `\|see{…}`, `\|seealso{…}` |
+| `\indexterm{…}` | an entry's source text, expanded: macros expand, variables and computed values (`\nth`, `\seq`, `\calc`, …) become their value, markup commands stay written. What `\index` files |
+| `\index{term}` | mark this point as a place `term` is discussed; draws nothing. The entry is expanded first (see `\indexterm`), so a computed term merges with the same term written plainly. makeindex syntax: `key@display`, `term!sub`, `\|bold`, `\|(` … `\|)`, `\|see{…}`, `\|seealso{…}` |
 | `\printindex` | set the collected terms in `\indexcolumns` flowing columns, alphabetically under letter headings, each with its pages |
 | `\indexlist group:<macro> {list}{format}` | low-level: gather a named list in makeindex syntax and call `format{level}{number}{display}{pages}` once per term and subterm (`level` 1, 2, …), `pages` being the page list as source — printed order, each folio once, consecutive folios merged into `a–b` ranges, encapsulated pages set as `\cmd{…}`, cross-references `\cmd{text}` last. `group:` calls `\macro{A}` (or `Numbers` / `Symbols`) before each letter group |
 | `\marginalnote rise:… {offset}{width}{…}` | low-level: the box `\marginpar` is built on, placed at `offset` from the left edge of the text block |

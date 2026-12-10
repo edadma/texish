@@ -161,3 +161,31 @@ class IndexBuilderTests extends AnyFreeSpec with Matchers:
       pagesOf("k|seealso{x}" -> "1", "k" -> "2", "k|seealso{x}" -> "9") shouldBe "2, \\seealso{x}"
     }
   }
+
+  "spellings of one key" - {
+    "every spelling of a key is one entry, whatever markup it carries" in {
+      index("ADD" -> "1", "\\ttfamily ADD" -> "2", "{ADD}" -> "3") shouldBe Vector((1, "\\ttfamily ADD", "1–3"))
+    }
+
+    "a plain term prints as itself" in {
+      index("ADD" -> "1", "ADD" -> "2") shouldBe Vector((1, "ADD", "1–2"))
+    }
+
+    "with several marked spellings, the earliest one prints" in {
+      index("\\ttfamily ADD" -> "1", "\\bold{ADD}" -> "2").map(_._2) shouldBe Vector("\\ttfamily ADD")
+      index("ADD" -> "1", "\\bold{ADD}" -> "2", "\\ttfamily ADD" -> "3").map(_._2) shouldBe Vector("\\bold{ADD}")
+    }
+
+    "an explicit key merges with a plain term of that key" in {
+      index("add" -> "1", "add@\\ttfamily ADD" -> "2").map(l => (l._2, l._3)) shouldBe Vector(("\\ttfamily ADD", "1–2"))
+    }
+
+    "keys that differ in case stay separate" in {
+      index("ADD" -> "1", "add" -> "2").length shouldBe 2
+    }
+
+    "spellings merge at a subentry level too" in {
+      index("regs!general" -> "1", "regs!\\bold{general}" -> "2").map(l => (l._1, l._2)) shouldBe
+        Vector((1, "regs"), (2, "\\bold{general}"))
+    }
+  }

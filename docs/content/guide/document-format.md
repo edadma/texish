@@ -223,13 +223,44 @@ An entry is written in makeindex's syntax:
 
 | Entry | What it files |
 |---|---|
-| `\index{\ttfamily ADD}` | the term as written, markup and all — it prints in mono and sorts as plain `ADD` |
+| `\index{\ttfamily ADD}` | the term with its markup — it prints in mono and files under plain `ADD` |
 | `\index{add@\ttfamily ADD}` | an explicit sort key before the `@`, the printed form after it |
 | `\index{registers!general}` | a subentry, indented under its term; another `!` makes a sub-subentry |
 | `\index{opcode\|bold}` | this page set through `\bold` — the principal reference |
 | `\index{traps\|(}` … `\index{traps\|)}` | one range over every page from the first mark to the second |
 | `\index{jump\|see{branch}}` | a cross-reference, *see branch*, in place of a page |
 | `\index{jump\|seealso{call}}` | *see also call*, after the pages |
+
+**An entry is expanded before it is filed**, as LaTeX's `\index` writes its argument. A macro parameter
+is replaced by what was passed, a macro expands, and a variable or a computed value (`\nth`, `\seq`,
+`\calc`, `\upcase`, a loop variable, an `\if` choosing its text) becomes what it computes; every other
+command, such as `\ttfamily`, `\bold{…}` or `\itshape`, stays in the entry as markup, with whatever it
+holds expanded in turn. So a term built inside a macro files under its value:
+
+```texish
+\def form asm {\index{\nth{\seq{\asm}}{1}}}
+\form{ADD rd, rs}
+\index{ADD}
+```
+
+indexes `ADD` once, on both pages, not twice.
+
+- **A term is found by its sort key alone**: the plain text of the expanded term, with commands and
+  braces dropped. `\index{ADD}`, `\index{\ttfamily ADD}` and a computed `ADD` are one entry. Keys
+  that differ even in case (`ADD`, `add`) are separate, as in makeindex.
+- **What the entry prints as** is the earliest spelling that differs from the bare key — one with
+  markup, or an explicit `key@display` — and the key itself when every spelling is plain. A plain
+  `\index{ADD}` first, then `\index{\ttfamily ADD}`, prints in mono; two different markups print as
+  the first.
+- **What an expansion produces is read as makeindex syntax afterwards**, exactly as the text
+  LaTeX writes to the `.idx` file is read by makeindex. A `!`, `@` or `|` in a variable's value
+  therefore splits a level, separates key from display, or starts the page format. Quote it with `"`
+  (`a"!b`) in the value, or write the entry with the text in braces (`\index{{a!b}}`).
+- **An entry with no text is an error** — written empty, or a term whose macro expands to nothing,
+  or `!sub` with nothing before the `!` — reported as "an index term is empty".
+- `\for`, `\set` and other commands that act rather than yield a value are not run during
+  expansion: they stay written in the entry. A loop variable is a value, so
+  `\for\i{\seq{a b}}{\index{\i}}` indexes `a` and `b`.
 
 Any command can follow `|`: `|name` sets the page through `\name`, `|(name` sets a whole range
 through it, and `|name{text}` — a command with an argument — is a cross-reference, set as
