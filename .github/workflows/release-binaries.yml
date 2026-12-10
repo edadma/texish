@@ -219,3 +219,59 @@ jobs:
         if: env.TAP_TOKEN == ''
         run: |
           echo "::warning::TAP_TOKEN is not set, so the formula was rendered but not pushed to edadma/homebrew-tap. It is in this run's summary; copy it to Formula/texish.rb there."
+
+  # The reference manual is part of the release: a PDF a reader can open without installing anything.
+  # It is rendered by the release's OWN linux binary and share tarball, so the PDF is proof that what
+  # was just attached works as an installation, and it adds one asset without touching the others —
+  # no binary is rebuilt or re-uploaded here, so a checksum a formula pins is never disturbed. It
+  # waits for build and share only because it downloads their assets.
+  manual:
+    name: reference manual
+    needs: [build, share]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout texish
+        uses: actions/checkout@v7
+
+      - name: Resolve version
+        id: ver
+        run: |
+          TAG='${{ github.event.release.tag_name || inputs.tag }}'
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      # The binary is dynamically linked against cairo, freetype and TurboJPEG 3 (see the build job
+      # for why the last is built from source), so the same libraries are needed to run it.
+      - name: Install runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2-dev libfreetype-dev cmake
+          git clone --depth 1 --branch 3.0.4 https://github.com/libjpeg-turbo/libjpeg-turbo.git
+          cmake -S libjpeg-turbo -B libjpeg-turbo/build \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DWITH_SIMD=0
+          cmake --build libjpeg-turbo/build -j
+          sudo cmake --install libjpeg-turbo/build
+          sudo ldconfig
+
+      # An install prefix: bin/texish beside share/texish/, which is where the binary looks.
+      - name: Install the release as a prefix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V='${{ steps.ver.outputs.version }}'
+          gh release download '${{ steps.ver.outputs.tag }}' \
+            --pattern "texish-${V}-linux-x86_64" --pattern "texish-${V}-share.tar.gz"
+          mkdir -p prefix/bin
+          install -m 755 "texish-${V}-linux-x86_64" prefix/bin/texish
+          tar -xzf "texish-${V}-share.tar.gz" -C prefix
+
+      - name: Render the manual
+        working-directory: manual
+        run: |
+          ../prefix/bin/texish texish-reference.script
+          mv texish-reference.pdf "../texish-${{ steps.ver.outputs.version }}-reference.pdf"
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ steps.ver.outputs.tag }}" "texish-${{ steps.ver.outputs.version }}-reference.pdf" --clobber
