@@ -141,6 +141,15 @@ abstract class Typesetter:
   // and CharBox). None disables fallback; it is set once the fallback face is loaded.
   var fallbackTypeface: Option[String] = None
 
+  // The typeface consulted when neither the active font nor the fallback face has a codepoint — a math face, which
+  // carries the relations and operators (≤ ≥ ≠ and the like) that text faces leave out. None disables it.
+  var symbolFallbackTypeface: Option[String] = None
+
+  // The (codepoint, typeface) pairs already reported missing, so a character absent from every face is reported once
+  // per typesetter however many runs it appears in. Each pass of a multi-pass render has its own typesetter and
+  // only the kept pass releases its warnings, so this is once per render.
+  private val reportedMissing = mutable.HashSet.empty[(Int, String)]
+
   // The families \mono (mono) and \sans (sans) resolve to when the current typeface carries no such member —
   // the way LaTeX's \ttdefault and \sfdefault name a typewriter and a sans family independent of the text family,
   // so \mono in a Garamond paragraph sets in the document's typewriter face rather than failing. Latin Modern
@@ -1017,6 +1026,7 @@ abstract class Typesetter:
   // SFNT seam (see mathTableFor); the SMaFL cmap lets the in-browser canvas backend draw stretchy glyphs
   // through the browser's hinted text path. The extra cmap entries are inert on the outline-filling backends.
   loadFont("lmmath", "fonts/LatinModernMath/LatinModernMath-SMaFL.otf", Set(), Set())
+  symbolFallbackTypeface = Some("lmmath")
 
   }
 
@@ -1453,25 +1463,53 @@ abstract class Typesetter:
 
     if !gap then Array((text, primary))
     else
-      fallbackFontAt(primary.size, primary.style) match
-        case None => Array((text, primary))
-        case Some(fb) =>
-          val frf = fb.renderFont.asInstanceOf[RenderFont]
-          val out = new ArrayBuffer[(String, Font)]
-          val sb  = new StringBuilder
-          var cur: Font = primary
-          var j = 0
-          while j < text.length do
-            val cp     = text.codePointAt(j)
-            val n      = Character.charCount(cp)
-            val chosen = if glyphIndex(prf, cp) == 0 && glyphIndex(frf, cp) != 0 then fb else primary
-            if sb.nonEmpty && (chosen ne cur) then
-              out += ((sb.toString, cur)); sb.clear()
-            cur = chosen
-            sb ++= text.substring(j, j + n)
-            j += n
-          if sb.nonEmpty then out += ((sb.toString, cur))
-          out.toArray
+      val fb  = fallbackFontAt(primary.size, primary.style)
+      val sym = symbolFallbackFontAt(primary.size, primary.style)
+      val frf = fb.map(_.renderFont.asInstanceOf[RenderFont])
+      val srf = sym.map(_.renderFont.asInstanceOf[RenderFont])
+      val out = new ArrayBuffer[(String, Font)]
+      val sb  = new StringBuilder
+      var cur: Font = primary
+      var j = 0
+      while j < text.length do
+        val cp = text.codePointAt(j)
+        val n  = Character.charCount(cp)
+        val chosen =
+          if glyphIndex(prf, cp) != 0 then primary
+          else if frf.exists(glyphIndex(_, cp) != 0) then fb.get
+          else if srf.exists(glyphIndex(_, cp) != 0) then sym.get
+          else
+            reportMissingGlyph(cp, primary)
+            primary
+        if sb.nonEmpty && (chosen ne cur) then
+          out += ((sb.toString, cur)); sb.clear()
+        cur = chosen
+        sb ++= text.substring(j, j + n)
+        j += n
+      if sb.nonEmpty then out += ((sb.toString, cur))
+      out.toArray
+
+  /** The symbol-fallback font at a given size and style, the face consulted for a codepoint that neither the active
+    * font nor the glyph-fallback face carries. Built like [[fallbackFontAt]]: the family role is dropped and weight
+    * and slope carry over, with the nearest loaded cut standing in. */
+  def symbolFallbackFontAt(size: Double, style: Set[String] = Set.empty): Option[Font] =
+    val wanted = style.filterNot(s => axisOf(s) == StyleAxis.Role)
+    symbolFallbackTypeface.filter(typefaces.contains).map(tf => makeFont(tf, size, wanted))
+
+  /** Warn, once per codepoint and font, that no face texish consults has a glyph for `cp`, in the manner of TeX's
+    * "Missing character" diagnostic. Whitespace, control and format characters are not reported: they are not
+    * meant to draw. The glyph is still set from the primary font, which draws its missing-glyph form. */
+  private def reportMissingGlyph(cp: Int, primary: Font): Unit =
+    val kind = Character.getType(cp)
+    val silent =
+      Character.isISOControl(cp) || Character.isWhitespace(cp) || Character.isSpaceChar(cp) ||
+        kind == Character.FORMAT.toInt || kind == Character.UNASSIGNED.toInt
+
+    if !silent && reportedMissing.add((cp, primary.typeface + primary.style.toSeq.sorted.mkString("/", "/", ""))) then
+      val role  = primary.style.filterNot(_ == "regular").toSeq.sorted
+      val named = if role.isEmpty then primary.typeface else primary.typeface + " (" + role.mkString(", ") + ")"
+
+      warnAt(f"Missing character: There is no ${new String(Character.toChars(cp))} (U+$cp%04X) in font $named", null)
 
   /** A strut sized to the current baselineskip: TeX splits `\strutbox` roughly 0.7 above the baseline and 0.3 below,
     * so a strutted line stands one baselineskip tall and leading comes out regular whatever the line's glyphs are.

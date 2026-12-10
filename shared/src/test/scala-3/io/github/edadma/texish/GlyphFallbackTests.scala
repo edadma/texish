@@ -51,6 +51,7 @@ class GlyphFallbackTests extends AnyFreeSpec with Matchers:
   "coverageSegments leaves the run whole when no fallback face is registered" in {
     val (t, primary) = setup()
     t.fallbackTypeface = None
+    t.symbolFallbackTypeface = None
     t.coverageSegments("a" + alpha + "b", primary).toSeq.map(_._1) shouldBe Seq("a" + alpha + "b")
   }
 
