@@ -205,7 +205,7 @@ As shown before\cite{knuth}, and in both accounts\cite{knuth lamport}, ...
 
 `\index{term}` marks a point as a place the term is discussed, and draws nothing where it is written.
 `\printindex` sets everything collected: one line per distinct term, alphabetically, each with the
-pages it was marked on and repeats of a page dropped.
+pages it was marked on, in the order those pages were printed, and repeats of a page dropped.
 
 ```texish
 Paragraphs are broken by cost.\index{line breaking}

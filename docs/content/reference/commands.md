@@ -61,7 +61,7 @@ pass has not reached yet appears once the document has been set through.
 | `\cite{key}` `\cite{key other}` | print the entry numbers in one bracketed group — `[1]`, `[1, 2]` |
 | `\index{term}` | mark this point as a place `term` is discussed; draws nothing |
 | `\printindex` | set the collected terms alphabetically, each with its pages |
-| `\indexlist{list}{format}` | low-level: replay a named list gathered by title — one call per distinct term, sorted, with its pages deduplicated and joined — as `format{level}{number}{title}{pages}` |
+| `\indexlist{list}{format}` | low-level: replay a named list gathered by title — one call per distinct term, sorted, with its pages in the order they were printed, deduplicated and joined — as `format{level}{number}{title}{pages}` |
 | `\marginalnote rise:… {offset}{width}{…}` | low-level: the box `\marginpar` is built on, placed at `offset` from the left edge of the text block |
 
 In `book` the reference list and the index open as chapters rather than sections, and `\bibname` is

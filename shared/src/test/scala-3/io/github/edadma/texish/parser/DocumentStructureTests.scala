@@ -182,7 +182,7 @@ class DocumentStructureTests extends AnyFreeSpec with Matchers:
     t.mode.asInstanceOf[Builder].list.collect { case b: HBox => spaced(b) }
 
   "\\indexlist gathers a term's pages, in order, with repeats dropped" in {
-    replayIndex(Seq("kerning" -> 7, "kerning" -> 3, "kerning" -> 7)) shouldBe Seq("kerning|3, 7")
+    replayIndex(Seq("kerning" -> 3, "kerning" -> 7, "kerning" -> 7)) shouldBe Seq("kerning|3, 7")
   }
 
   "\\indexlist files terms alphabetically, folding case so a capital does not sort ahead of everything" in {

@@ -109,6 +109,59 @@ class FolioTests extends AnyFreeSpec with Matchers:
     settle(src, "rec")("rec") shouldBe "kerning:A-1, A-2;"
   }
 
+  private val idxRow = "\\set rec {}\\def row lvl num ti pgs {\\set rec {\\cat{\\rec}{\\ti:\\pgs;}}}"
+  private def idx(t: String) = s"\\addcontentsline{idx}{1}{}{$t}"
+
+  "\\indexlist orders section-relative folios by shipping order, not by page number" in quietly {
+    val src = idxRow + "\\global\\set pageno {1}\\global\\def thepage {6-\\the\\pageno}\\indexlist{idx}{row}\n\n" +
+      "Page six-one.\\vfill\\eject\n" +
+      "Page six-two." + idx("alpha") + idx("beta") + "\\vfill\\eject\n" +
+      "\\global\\set pageno {1}\\global\\def thepage {7-\\the\\pageno}Page seven-one." + idx("alpha") + "\\vfill\\eject\n" +
+      "Page seven-two." + idx("beta") + idx("alpha") + "\\vfill\\eject\n"
+
+    settle(src, "rec")("rec") shouldBe "alpha:6-2, 7-1, 7-2;beta:6-2, 7-2;"
+  }
+
+  "\\indexlist puts roman front matter before the arabic body" in quietly {
+    val src = idxRow + "\\def thepage {\\roman{\\the\\pageno}}\\indexlist{idx}{row}\n\n" +
+      "Title." + idx("a") + "\\vfill\\eject\nPreface." + idx("a") + "\\vfill\\eject\n" +
+      "\\global\\def thepage {\\the\\pageno}\\global\\set pageno {1}Body." + idx("a") + "\\vfill\\eject\n"
+
+    settle(src, "rec")("rec") shouldBe "a:i, ii, 1;"
+  }
+
+  "\\indexlist keeps order when a section resets the page number twice" in quietly {
+    val src = idxRow + "\\global\\def thepage {A\\the\\pageno}\\indexlist{idx}{row}\n\n" +
+      "x." + idx("t") + "\\vfill\\eject\n" +
+      "\\global\\set pageno {1}\\global\\def thepage {B\\the\\pageno}y." + idx("t") + "\\vfill\\eject\n" +
+      "\\global\\set pageno {1}\\global\\def thepage {C\\the\\pageno}z." + idx("t") + "\\vfill\\eject\n"
+
+    settle(src, "rec")("rec") shouldBe "t:A1, B1, C1;"
+  }
+
+  "\\indexlist lists a folio printed on two different shipped pages once, as makeindex would" in quietly {
+    val src = idxRow + "\\indexlist{idx}{row}\n\n" +
+      "x." + idx("t") + "\\vfill\\eject\n" +
+      "\\global\\set pageno {1}y." + idx("t") + "\\vfill\\eject\n"
+
+    settle(src, "rec")("rec") shouldBe "t:1;"
+  }
+
+  "\\indexlist on a plain arabic document lists pages in ascending order" in quietly {
+    val src = idxRow + "\\indexlist{idx}{row}\n\n" +
+      "x." + idx("t") + "\\vfill\\eject\ny.\\vfill\\eject\nz." + idx("t") + "\\vfill\\eject\n"
+
+    settle(src, "rec")("rec") shouldBe "t:1, 3;"
+  }
+
+  "\\contentslist replays entries in shipping order, not sorted by page number" in quietly {
+    val src = collect + "\\global\\def thepage {6-\\the\\pageno}\\contentslist{toc}{entry}\n\n" +
+      "x." + "\\addcontentsline{toc}{1}{a}{A}" + "\\vfill\\eject\n" +
+      "\\global\\set pageno {1}\\global\\def thepage {7-\\the\\pageno}y.\\addcontentsline{toc}{1}{b}{B}\\vfill\\eject\n"
+
+    settle(src, "rec")("rec") shouldBe "(a,6-1)(b,7-1)"
+  }
+
   "a contents entry keeps the page NUMBER beside the printed folio" in quietly {
     val t = new HeadlessTypesetter
     runOnce(t, "\\def thepage {x\\the\\pageno}\\addcontentsline{toc}{1}{1}{A}\\label{a}A.\\vfill\\eject\n")

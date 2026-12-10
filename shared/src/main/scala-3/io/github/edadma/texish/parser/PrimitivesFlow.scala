@@ -344,7 +344,8 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // \indexlist - 2 args (list, format-macro): the index form of \contentslist. Where \contentslist replays a named
   // list line by line in document order, an index wants the same entries gathered: one line per distinct term,
   // alphabetically, carrying every page the term was written on. So the entries collected for the named list are
-  // grouped by title, sorted, and their pages put in ascending order of page number and deduplicated by folio, then
+  // grouped by title, sorted, and their pages listed in the order the pages were printed (entries are recorded as
+  // their pages ship, so that order is the physical sequence whatever \pageno did) and deduplicated by folio, then
   // the format macro is called once per term as macro{level}{number}{title}{pages} — the same four-argument shape
   // \contentslist uses, so one format macro can serve either — with `pages` the comma-joined list of folios as printed
   // (the \thepage expansion when each page shipped) and `number` whatever the first
@@ -370,7 +371,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
           val src = terms
             .map { (title, es) =>
-              val pages = es.sortBy(_.page).map(_.folio).distinct.mkString(", ")
+              val pages = es.map(_.folio).distinct.mkString(", ")
               val level = es.head.level
               val num   = es.head.number
 
