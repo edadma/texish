@@ -65,3 +65,27 @@ class ErrorReportingTests extends AnyFreeSpec with Matchers:
     e.pos.line shouldBe 2      // still located, so it is known which token provoked it
     e.getCause shouldBe bug    // and the stack trace that finds the bug is not thrown away
   }
+
+  // \error is how a package refuses input in its own words: the message is expanded like \message's, the failure is
+  // a document error (not an internal one), and it is located at the \error.
+
+  "\\error stops with its expanded text as a document error at its position" in {
+    val (_, proc) = fixture()
+    val e = intercept[TexishException](proc.process("one\n\\set n {7}\\error{bad value \\n here}"))
+    e.getMessage should include("bad value 7 here")
+    e.getMessage should not include "internal error"
+    e.pos.line shouldBe 2
+  }
+
+  "\\error inside a macro reports the macro's message, with the macro's argument expanded" in {
+    val (_, proc) = fixture()
+    val e = intercept[TexishException](
+      proc.process("\\def check x {\\if {\\= {\\x} {ok}}\\else\\error{check: '\\x' is not ok}\\fi}\\check{ok}\\check{no}"),
+    )
+    e.getMessage should include("check: 'no' is not ok")
+  }
+
+  "\\error on a branch not taken does nothing" in {
+    val (t, proc) = fixture()
+    noException should be thrownBy proc.process("\\if {0}\\error{never}\\fi fine")
+  }

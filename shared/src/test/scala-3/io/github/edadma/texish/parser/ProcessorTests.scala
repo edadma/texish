@@ -408,8 +408,6 @@ class ProcessorTests extends AnyFreeSpec with Matchers:
     }
 
     "should not add a phantom element for a macro argument with a trailing space" in {
-      // a macro argument is brace-wrapped on substitution, so \seq{\x} becomes \seq{{a b c }}; stripping every
-      // wrapping layer keeps the trailing space from splitting off the closing brace as an empty element
       process("\\def f x {\\set s {\\seq{\\x}}\\the\\s}\\f{a b c}") shouldBe "[a, b, c]"
       process("\\def f x {\\set s {\\seq{\\x}}\\the\\s}\\f{a b c }") shouldBe "[a, b, c]"
     }
@@ -423,9 +421,35 @@ class ProcessorTests extends AnyFreeSpec with Matchers:
       process("\\set x {a b}\\set s {\\seq{\\x c}}\\size{\\s}") shouldBe "2"
     }
 
-    "should split a doubly-wrapped sequence like a singly-wrapped one" in {
-      // the extra brace layer (as macro substitution produces) is stripped, not split into empty elements
-      process("\\set s {\\seq{{a b c}}}\\the\\s") shouldBe "[a, b, c]"
+    "should keep a group that covers the whole argument as one item" in {
+      // only the argument's own braces delimit it; a group inside is the author's item, whatever it spans
+      process("\\set s {\\seq{{a b c}}}\\size{\\s}") shouldBe "1"
+      process("\\set s {\\seq{{a b c}}}\\nth{\\s}{1}") shouldBe "a b c"
+      process("\\set s {\\seq{{a b} c}}\\size{\\s}") shouldBe "2"
+      // the same through a macro argument, whose own braces the call removes: {{DATA IN}} is one value
+      process("\\def f x {\\set s {\\seq{\\x}}\\size{\\s}}\\f{{DATA IN}}") shouldBe "1"
+      process("\\def f x {\\set s {\\seq{\\x}}\\size{\\s}}\\f{{DATA IN} X}") shouldBe "2"
+      process("\\def f x {\\set s {\\seq{\\x}}\\size{\\s}}\\f{DATA IN}") shouldBe "2"
+      // an empty group is one empty item, and an empty argument no items
+      process("\\set s {\\seq{}}\\size{\\s}") shouldBe "0"
+    }
+
+    "should keep a whole-argument group in a map as one entry's text" in {
+      process("\\set m {\\map{{k} {v w}}}\\mapget m {k}") shouldBe "v w"
+    }
+
+    "should run a command inside a value that mixes text and commands" in {
+      // text before a value-producing primitive used to drop the primitive and leave its arguments as text
+      process("\\set v {p\\repeat{ab}{2}}\\v") shouldBe "pabab"
+      process("\\set v {p\\nth{abc}{2}q}\\v") shouldBe "pbq"
+      process("\\set v {x\\upcase{ab}}\\v") shouldBe "xAB"
+      process("\\set n {3}\\set v {p\\repeat{.}{\\n}}\\size{\\v}") shouldBe "4"
+      // a variable followed by a command, and a macro with parameters inside text
+      process("\\set a {z}\\set v {\\a\\repeat{y}{2}}\\v") shouldBe "zyy"
+      process("\\def two x {\\x\\x}\\set v {<\\two{k}>}\\v") shouldBe "<kk>"
+      // what read as text before still does: interpolated variables, literals, glue
+      process("\\set n {5}\\set v {n=\\n!}\\v") shouldBe "n=5!"
+      process("\\set v {a\\S b}\\v") shouldBe "a§ b"
     }
 
     "should handle \\head with string" in {

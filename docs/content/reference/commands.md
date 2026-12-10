@@ -357,7 +357,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\vcenter{…}` | set a box centred on the math axis rather than on the baseline |
 | `\overset{a}{b}` `\underset{a}{b}` `\substack{a \\ b}` | stack material above / below / in a script pile |
 | `\boxed{…}` | a framed formula |
-| `\overline{…}` `\underline{…}` | a rule over / under the content (`\underline` also works in text) |
+| `\overline{…}` `\underline{…}` | a rule over / under the content; both also work in text, where `\overline` is the bar of an active-low signal name (`R/\overline{W}`) |
 | `\text{…}` `\mathcal{…}` | upright / calligraphic |
 | `\mathbf` `\mathit` `\mathrm` `\mathsf` `\mathtt` `\mathbb` `\mathfrak` | math alphabets (bold, italic, roman, sans, mono, blackboard, fraktur) |
 | `\phantom` `\hphantom` `\vphantom` | reserve a box's size without drawing it |
@@ -738,6 +738,33 @@ Configured with `\set` after `\use{music}`: `musicgap`, `musicnote`, `musicleft`
 Both bracket arguments are optional: with no colour (or `[]`) a series takes the next
 palette colour, and a label adds a legend entry.
 
+## Timing diagrams *(`\use{timing}`)*
+
+Digital timing diagrams over the `\picture` layer: signals stacked on one time axis in clock
+periods, each waveform a string of letters. See the [timing guide](/guide/timing/).
+
+| Command | Effect |
+|---------|--------|
+| `\timing{ … }` | draw a diagram: the body declares the signals top to bottom, and the guides, states and arrows |
+| `\signal[key]{label}{wave}` | a signal; a label beginning `/` is active low (drawn barred, referred to without the `/`) |
+| `\bus[key]{label}{wave}{values}` | a signal whose `=`/`2`–`9` letters hold the values in turn (`{…}` groups a value with spaces) |
+| `\clock[key]{label}{cycles}` | a clock of whole periods, rising first, whatever the step |
+| `\guides{t t …}` | dashed vertical lines at those times (in periods), under the waveforms |
+| `\states[start][width]{S0 S1 …}` | names along the top, one per `width` periods from `start` |
+| `\timearrow[row][shift]{KEY t}{KEY t}{label}` | a double-headed arrow between edges on two signals, in the gap below the lower one (or below `row`), raised `shift` points |
+| `\timingparam{name}{value}` | define a timing parameter once |
+| `\tname{name}` `\tval{name}` `\tparam{name}` | its symbol *t*<sub>name</sub>, its value with `timingunit`, or both |
+
+Wave letters, one per step of `timingstep` periods: `h`/`1` high, `l`/`0` low, `p`/`n` a clock
+cycle rising/falling first, `z` high impedance, `x` don't care, `=` a bus value, `2`–`9` a tinted
+bus value, `.` continue, `|` continue with a break mark; spaces are ignored and any other letter is
+an error. Configured with `\set` after `\use{timing}`: `timingperiod`, `timingstep`, `timingrowh`,
+`timingrowgap`, `timingslope`, `timinglabelw`, `timingpad`, `timingstateh`, `timinglinewidth`,
+`timingcolor`, `timingguidecolor`, `timingarrowcolor`, `timingbusfill`, `timingxstyle`,
+`timinghatchcolor`, `timinghatchgap`, `timingshade`, `timinglabelsize`, `timingvaluesize`,
+`timingarrowsize`, `timingstatesize`, `timingunit`; the faces are the redefinable declarations
+`timinglabelfont`, `timingvaluefont`, `timingarrowfont`, `timingstatefont`.
+
 ## Geographic maps *(`\use{map}`)*
 
 Draws maps over the `\picture` layer in the Web Mercator projection the OpenStreetMap
@@ -788,6 +815,7 @@ linework and the run-time overlay cannot drift out of register.
 | `\codesyntax` | in a package, after its header: every whitespace in the package's later macro bodies only separates and never sets text |
 | `\space` | one ordinary interword space — how a `\codesyntax` package sets a space it means |
 | `\message{…}` | write expanded text to standard error (a diagnostic; no page output) |
+| `\error{…}` | stop with the expanded text as a document error at this position — how a package rejects input in its own words |
 | `\oklch{L}{C}{h}` `\oklchof{color}` | build / read a colour in the Oklch space (lightness, chroma, hue) — derive shades by varying L |
 | `\newcounter` `\setcounter` `\addtocounter` `\stepcounter` `\value` `\counterwithin` | named counters; `\counterwithin` resets a child when its parent steps |
 | `\arabic`/`\roman`/`\Roman`/`\alph`/`\Alph`/`\fnsymbol` | format a number as digits / roman / letters / footnote symbols |

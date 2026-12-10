@@ -179,8 +179,11 @@ private def orderMismatch(a: Value, b: Value, num: (Double, Double) => Boolean, 
 
 /** Whether a value is an absence rather than a thing: an unset variable is Undefined, an empty argument `{}` is
   * Nil, and no document can tell the two apart — they display alike and test alike. */
+// The empty string is absent too: `\= {\trim{ }} {}` compares the empty text a string function returns with the
+// nothing an empty argument is, and those are alike exactly as an unset name and `{}` are.
 private def absent(v: Value): Boolean = v match
   case Value.Nil | Value.Undefined => true
+  case Value.Text("")              => true
   case _                           => false
 
 /** Equality across value kinds, shared by `\=` and `\!=` so they stay exact negations.

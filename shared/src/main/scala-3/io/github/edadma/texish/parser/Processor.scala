@@ -103,6 +103,7 @@ class Processor(val handler: Handler):
   registerPrimitive("seq", SeqPrimitive)
   registerPrimitive("words", WordsPrimitive)
   registerPrimitive("message", MessagePrimitive)
+  registerPrimitive("error", ErrorPrimitive)
 
   // \codesyntax - declare the rest of the loading module to be code (see codeSyntax). Only a module can say it.
   registerPrimitive(
@@ -1150,7 +1151,7 @@ class Processor(val handler: Handler):
           case Value.Macro(params, body, _) => evalMacroExpr(params, body, tokens.tail, csPos)
           case _ =>
             primitives.get(name) match
-              case Some(_: FixedText) => evalTokens(inlineLiterals(tokens), handler)
+              case Some(_: FixedText) => evalMixedTokens(tokens, pos)
               case Some(prim) =>
                 // Run the WHOLE token run as content and take its value, exactly as a macro body is taken.
                 // Reading the arguments off a pushed source and calling the primitive once is not enough for a
@@ -1165,14 +1166,31 @@ class Processor(val handler: Handler):
                 // with the rest (`\set y {\x tail}` keeps " tail") instead of silently dropping the tail. A tail
                 // of nothing but whitespace is not content — the value passes through with its type intact.
                 handler.get(name) match
-                  case Value.Undefined => evalTokens(inlineLiterals(tokens), handler)
+                  case Value.Undefined => evalMixedTokens(tokens, pos)
                   case v =>
                     if tokens.tail.forall(t => t.isInstanceOf[Token.Space] || t.isInstanceOf[Token.Newline]) then v
-                    else evalTokens(inlineLiterals(tokens), handler)
+                    else evalMixedTokens(tokens, pos)
 
       case _ =>
         // Simple tokens - just interpret as text/number
-        evalTokens(inlineLiterals(tokens), handler)
+        evalMixedTokens(tokens, pos)
+
+  /** A value written as text and commands together — `{p\repeat{.}{3}}`, `{\x-\nth{\s}{2}}`. When every command in
+    * it is a literal or a variable, it is read as text by [[evalTokens]], which interpolates the variables and keeps
+    * glue specs and colour codes as they are. When a command in it does something — a primitive or a macro — that
+    * reading would drop the command and leave its arguments behind as text (`{p\repeat{ab}{2}}` was `pab2`), so the
+    * value is run as content instead and is the text it sets, as a macro body's is. */
+  private def evalMixedTokens(tokens: Vector[Token], pos: CharReader): Value =
+    val inlined = inlineLiterals(tokens)
+    val runs = inlined.exists {
+      case Token.ControlSeq(name, _) =>
+        handler.get(name) match
+          case Value.Macro(_, _, _) => true
+          case Value.Undefined      => primitives.get(name).exists(!_.isInstanceOf[FixedText])
+          case _                    => false
+      case _ => false
+    }
+    if runs then evalBodyExpr(tokens, pos) else evalTokens(inlined, handler)
 
   /** Expand a macro in expression position: push the remaining tokens so the macro can read its arguments, read
     * them, substitute into the body, then evaluate the expanded body as an expression. The pushed source is

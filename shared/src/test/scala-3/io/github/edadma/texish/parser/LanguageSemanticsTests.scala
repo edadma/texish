@@ -116,6 +116,18 @@ class LanguageSemanticsTests extends AnyFreeSpec with Matchers:
     out("\\set x {}\\if {\\= {\\x} {}}absent\\fi") shouldBe "absent"
   }
 
+  "the empty text a string function returns is absent too" in {
+    out("\\if {\\= {\\trim{ }} {}}absent\\fi") shouldBe "absent"
+    out("\\if {\\= {\\upcase{}} {}}absent\\fi") shouldBe "absent"
+    out("\\if {\\= {\\slice{abc}{5}{1}} {}}absent\\fi") shouldBe "absent"
+    out("\\set e {\\trim{  }}\\if {\\= {\\e} {}}absent\\fi") shouldBe "absent"
+    out("\\if {\\= {\\trim{ }} {\\x}}absent\\fi") shouldBe "absent" // empty text and an unset name
+    out("\\if {\\!= {\\trim{ }} {}}set\\else unset\\fi") shouldBe "unset"
+    // a space, a zero and an empty sequence are not empty text
+    out("\\if {\\= {\\trim{ a }} {}}absent\\else present\\fi").trim shouldBe "present"
+    out("\\if {\\= {\\trim{0}} {}}absent\\else present\\fi").trim shouldBe "present"
+  }
+
   "a value is not absent" in {
     out("\\set x {0}\\if {\\= {\\x} {}}absent\\else present\\fi").trim shouldBe "present"
     out("\\if {\\!= {\\x} {}}set\\else unset\\fi") shouldBe "unset"

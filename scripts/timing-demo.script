@@ -1,0 +1,80 @@
+// timing-demo — bus-cycle timing diagrams drawn with \use{timing}.
+//
+// Render with:  texish-cli scripts/timing-demo.script
+//
+// The two diagrams are the read cycle and the write cycle (with a wait state) of a 1979-style
+// 16-bit microprocessor with an asynchronous bus. Every ns figure is a \timingparam defined once,
+// at the top, the way a data sheet keeps its AC characteristics in one table: change a value there
+// and both diagrams and the table follow.
+
+\use{document}
+\use{timing}
+
+\timingparam{CLK}{125}
+\timingparam{AS}{30}
+\timingparam{AH}{20}
+\timingparam{DS}{25}
+\timingparam{DH}{10}
+\timingparam{RWS}{20}
+
+\title{Bus Cycle Timing}
+\author{A demonstration of the timing package}
+\maketitle
+
+\section{Read cycle}
+
+A read takes eight states, S0 to S7, of half a clock period each. The processor drives the
+address in S1 and asserts \overline{AS} and \overline{DS} in S2. The addressed device places its
+data on D0–D15 and answers with \overline{DTACK}; the processor latches the data at the end of
+S6 and releases the bus in S7.
+
+\set timingstep {0.5}
+\set timingperiod {44}
+\timing{
+  \states[0][0.5]{S0 S1 S2 S3 S4 S5 S6 S7}
+  \guides{0.5 1 3 3.5 4}
+  \clock{CLK}{5}
+  \bus[A]{A1–A23}{x=......x.}{ADDRESS}
+  \signal{/AS}{h.l....h..}
+  \signal[RW]{R/\overline{W}}{h.........}
+  \signal{/DS}{h.l....h..}
+  \bus[D]{D0–D15}{z.....=.z.}{{DATA IN}}
+  \signal{/DTACK}{h...l...h.}
+  \timearrow{A 0.5}{AS 1}{\tname{AS}}
+  \timearrow{AS 3.5}{A 4}{\tname{AH}}
+  \timearrow[DS]{D 3}{DS 3.5}{\tname{DS}}
+  \timearrow{DS 3.5}{D 4}{\tname{DH}}
+}
+
+\section{Write cycle with a wait state}
+
+A write drives R/\overline{W} low before \overline{DS}, and the data is valid before
+\overline{DS} falls. Here the device is slow: \overline{DTACK} is late, so the processor
+inserts two wait states (one clock) between S4 and S5.
+
+\timing{
+  \states[0][0.5]{S0 S1 S2 S3 S4 Sw Sw S5 S6 S7}
+  \guides{0.5 2 4.5}
+  \clock{CLK}{6}
+  \bus[A]{A1–A23}{x=........x.}{ADDRESS}
+  \signal{/AS}{h.l......h..}
+  \signal[RW]{R/\overline{W}}{h.l........h}
+  \signal{/DS}{h...l....h..}
+  \bus[D]{D0–D15}{z..4.......z}{{DATA OUT}}
+  \signal{/DTACK}{h.....l...h.}
+  \timearrow{RW 1}{DS 2}{\tname{RWS}}
+  \timearrow[D]{D 1.5}{DS 2}{\tname{DS}}
+  \timearrow{CLK 2}{CLK 3}{\tparam{CLK}}
+}
+
+\section{AC characteristics}
+
+\halign{#\hfil\quad & \hfil#\quad & #\hfil\cr
+\bold{Parameter} & \bold{Min} & \bold{Symbol}\cr
+Clock period & \tval{CLK} & \tname{CLK}\cr
+Address valid to \overline{AS} low & \tval{AS} & \tname{AS}\cr
+\overline{AS} high to address invalid & \tval{AH} & \tname{AH}\cr
+Data valid to \overline{DS} high (read) & \tval{DS} & \tname{DS}\cr
+Data hold after \overline{DS} high & \tval{DH} & \tname{DH}\cr
+R/\overline{W} low to \overline{DS} low & \tval{RWS} & \tname{RWS}\cr
+}

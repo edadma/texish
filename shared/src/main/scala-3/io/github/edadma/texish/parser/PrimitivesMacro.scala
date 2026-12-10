@@ -255,11 +255,10 @@ def isSingleWrappingGroup(tokens: Vector[Token]): Boolean =
     depth == 0 && !closedEarly
   }
 
-/** Strip every brace layer that wraps the whole token vector — `{{x}}` → `x` — while leaving inner groups that
-  * are only part of the content (`{a {b} c}` → `a {b} c`, no further). Primitives that split their argument into
-  * pieces (\seq, \map) need this: macro-parameter substitution wraps an argument in an extra `{…}` layer, and a
-  * lone strip would leave that wrapper's braces to split off as spurious empty pieces. */
-def stripWrappingGroups(tokens: Vector[Token]): Vector[Token] =
-  var cur = tokens
-  while isSingleWrappingGroup(cur) do cur = cur.tail.init
-  cur
+/** The items of a splitting primitive's argument (\seq, \map): the argument's own brace pair removed and nothing
+  * more, so a group inside it is one item however much of the argument it covers — `\seq{{DATA IN}}` is the one
+  * item `DATA IN`, exactly as `\seq{{DATA IN} X}` makes it one of two. Stripping every wrapping layer instead dated
+  * from when macro substitution wrapped an argument in braces of its own; arguments arrive without them now, so
+  * an inner group is always the author's grouping. */
+def stripArgumentBraces(tokens: Vector[Token]): Vector[Token] =
+  if isSingleWrappingGroup(tokens) then tokens.tail.init else tokens

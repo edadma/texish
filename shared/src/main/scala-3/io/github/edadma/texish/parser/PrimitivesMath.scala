@@ -235,10 +235,12 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
       },
     )
 
-  // overline - 1 body arg: a rule across the full width of the argument, the bar of \overline{x + y}. Math-mode
-  // only; the content is typeset by a nested math mode in the cramped current style (nothing rises above the
-  // bar) and a default-thickness rule is set over it with a small gap. Enters as an Ord atom. Its companion
-  // \underline (which also works in text) lives with the other box-wrapping primitives.
+  // overline - 1 body arg: a rule across the full width of the argument, the bar of \overline{x + y}. In math the
+  // content is typeset by a nested math mode in the cramped current style (nothing rises above the bar) and a
+  // default-thickness rule is set over it with a small gap; it enters as an Ord atom. In text it wraps the content
+  // in an hbox with a bar over it (an active-low signal name, R/\overline{W}), scaled to the current font: the rule
+  // is 0.06 em thick and clears the content's height by 0.1 em. Its companion \underline lives with the other
+  // box-wrapping primitives.
   proc.registerPrimitive(
     "overline",
     new Primitive {
@@ -248,7 +250,16 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
             val inner = handler.mathSubFormula(proc, parent.style.cramp, proc.readArgument(pos))
 
             if inner ne null then parent.addNode(MathAtom(MathClass.Ord, parent.makeBar(inner, over = true)))
-          case _ => handler.error("\\overline is only allowed in math mode", pos)
+          case _ =>
+            val body = proc.readArgument(pos)
+            // horizontal material: in vertical mode it opens a paragraph, as \underline does
+            t.leaveVmode
+            handler.flushPendingSpace()
+            val size = t.currentFont.size
+            t.hbox(null)
+            proc.processTokenList(body)
+            val box = t.mode.exit
+            if box ne null then handler.addBox(new OverlineBox(t, box, size * 0.06, size * 0.1))
     },
   )
 

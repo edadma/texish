@@ -1,0 +1,538 @@
+// timing — digital timing diagrams in the manner of WaveDrom and tikz-timing, written entirely in the
+// document language over the \picture vector-graphics layer. It is the companion of plot (whose \stepplot
+// draws one-bit lines only): a stack of named signals against a common time axis in clock periods, each
+// signal's waveform written as a compact string of letters. Import it with:
+//
+//     \use{timing}
+//
+// A diagram is drawn by \timing, whose body declares the signals from top to bottom and anything drawn
+// across them:
+//
+//     \timingparam{AS}{35}
+//     \timing{
+//       \states{T1 T2 T3 T4}
+//       \guides{1 2 3}
+//       \clock{CLK}{4}
+//       \bus{A1--A23}{x=..x}{ADDRESS}
+//       \signal{/AS}{hl.h}
+//       \timearrow{CLK 1}{AS 1.25}{\tname{AS}}
+//     }
+//
+// Wave letters. Each letter occupies one STEP, timingstep clock periods long (1 by default; set it to 0.5
+// for half-period resolution):
+//   h 1   high                       l 0   low
+//   p     one clock cycle, rising first   n   one clock cycle, falling first
+//   z     high impedance (a line at mid level)
+//   x     don't-care / invalid: a band hatched (or shaded, timingxstyle) between the levels
+//   =     a bus value: a hexagon holding the next of the signal's values
+//   2-9   a bus value as =, its hexagon tinted from the timingFill palette
+//   .     the previous state goes on for another step (after p or n, another clock cycle)
+//   |     as ., with a break mark across the row: time cut out of the drawing (wait states)
+// Spaces in a wave are ignored, so a long wave may be grouped for reading. Any other letter is an error.
+//
+// Two successive bus values meet in the X-shaped crossover; a level running into a bus value slants to the
+// hexagon's point; every edge is a slope timingslope points wide centred on its time, so an edge at time t
+// is drawn crossing mid level exactly at t, which is where \guides and \timearrow put it.
+//
+// Signals are named by their label. A label beginning with a slash is active low: /AS is drawn as AS with a
+// bar over it and is referred to as AS. A label that is more than plain text takes a key to be referred to
+// by, in brackets: \signal[RW]{R/\overline{W}}{…}.
+//
+// Every ns figure comes from \timingparam, which a data sheet can keep in one file of its own and \include:
+// \tname{AS} sets the parameter's name, \tval{AS} its value with the unit, \tparam{AS} both.
+//
+// How \timing works: its body runs three times. The first run, into a discarded box, only measures — it
+// counts the rows, finds the widest label and the latest time, and records the guides and states. Then the
+// picture is opened at the size that measured, the guides and states are drawn under everything, the second
+// run draws the signals, and the third the timing arrows over them, so an arrow may refer to a signal
+// declared after it.
+
+// ---- Configuration (override with \set after \use, before \timing) -----------------------------------
+// Sizes are in points.
+\set timingperiod {32}       // the width of one clock period
+\set timingstep {1}          // clock periods per wave letter (0.5 = half-period resolution)
+\set timingrowh {12}         // the height of a waveform, low level to high level
+\set timingrowgap {14}       // the space below each row, where its timing arrows run
+\set timingslope {3}         // the horizontal run of an edge (rise and fall time)
+\set timingpad {6}           // padding around the label column and at the right
+\set timinglabelw {0}        // the label column's width; 0 = the widest label (set it to align diagrams)
+\set timingstateh {12}       // the band along the top that \states labels sit in
+\set timinglinewidth {0.8}
+\set timingcolor {black}
+\set timingguidecolor {gray}
+\set timingarrowcolor {black}
+\set timingbusfill {white}   // the fill of a plain = bus value
+\set timingxstyle {hatch}    // hatch | shade — how an x (don't care) region is drawn
+\set timinghatchcolor {gray}
+\set timinghatchgap {3}      // the spacing of the hatch lines
+\set timingshade {gainsboro} // the fill of an x region when timingxstyle is shade
+\set timinglabelsize {8}     // signal names
+\set timingvaluesize {7}     // the values written in bus hexagons
+\set timingarrowsize {7}     // timing arrow labels
+\set timingstatesize {7}     // \states labels
+\set timingunit {ns}         // the unit \tval writes after a parameter's value
+
+// The faces are declarations, applied before the size, so they follow the document's own font choices:
+// \ttfamily is whatever typewriter the document set (\ttdefault), and an empty one is the body face.
+\def timinglabelfont {\ttfamily}
+\def timingvaluefont {\ttfamily}
+\def timingarrowfont {}
+\def timingstatefont {}
+
+// The tints of the bus letters 2-9.
+\global\mapset timingFill {2} {lemonchiffon}
+\global\mapset timingFill {3} {lightcyan}
+\global\mapset timingFill {4} {mistyrose}
+\global\mapset timingFill {5} {honeydew}
+\global\mapset timingFill {6} {lavender}
+\global\mapset timingFill {7} {linen}
+\global\mapset timingFill {8} {aliceblue}
+\global\mapset timingFill {9} {whitesmoke}
+
+// ---- Parameters --------------------------------------------------------------------------------------
+// \timingparam{name}{value} defines a timing parameter once; \tname, \tval and \tparam set it in text, in a
+// diagram's arrow label or anywhere in the document, so changing the value changes every place it shows.
+\def timingparam name value {\global\mapset timingPV {\name} {\value}}
+\def tname n {\italic{t}\textsub{\n}}
+\def tval n {\timingNeedParam{\n}\mapget timingPV {\n}~\timingunit}
+\def tparam n {\tname{\n} = \tval{\n}}
+\def timingNeedParam n {\if {\maphas timingPV {\n}}\else\error{timing: no parameter '\n' — define it with timingparam first}\fi}
+
+// ---- The diagram -------------------------------------------------------------------------------------
+\def timing body {{
+  \global\set timingPass {1}
+  \global\set timingN {0}
+  \global\set timingEndMax {0}
+  \global\set timingLblMax {0}
+  \global\set timingGuides {\seq{}}
+  \global\set timingStatesOn {0}
+  \global\set timingRowOf {\map{}}
+  \setbox timingScratch \hbox{\body}
+
+  \set timingTop {\calc{4 + timingStatesOn * timingstateh}}
+  \if {\> {\timinglabelw} {0}} \global\set timingLblMax {\timinglabelw} \fi
+  \set timingOx {\calc{timingLblMax + 2 * timingpad}}
+  \set timingPitch {\calc{timingrowh + timingrowgap}}
+  \set timingH {\calc{timingTop + timingN * timingPitch}}
+  \set timingW {\calc{timingOx + timingEndMax * timingperiod + timingpad}}
+
+  \picture width:{\timingW} height:{\timingH} {
+    \timingDrawGuides
+    \timingDrawStates
+    \global\set timingPass {2}
+    \global\set timingRow {0}
+    \body
+    \global\set timingPass {3}
+    \body
+  }
+}}
+
+// Row geometry: the high, low and middle levels of row r (0 at the top).
+// Each binds its argument first, since \calc reads names, not commands.
+\def timingRowH r {\set trR {\r}\calc{timingH - timingTop - trR * timingPitch}}
+\def timingRowL r {\set trR {\r}\calc{timingH - timingTop - trR * timingPitch - timingrowh}}
+\def timingRowM r {\set trR {\r}\calc{timingH - timingTop - trR * timingPitch - timingrowh / 2}}
+// A time, in clock periods, as an x coordinate.
+\def timingX t {\set txT {\t}\calc{timingOx + txT * timingperiod}}
+
+// ---- Signals -----------------------------------------------------------------------------------------
+// \signal[key]{label}{wave}, \bus[key]{label}{wave}{values}, \clock[key]{label}{cycles}.
+// A bus's values become a sequence here, where its own braces still group a value with spaces in it.
+\def signal [key:] label wave {
+  \set timingVals {\seq{}}
+  \timingSignal{\key}{\label}{\wave}
+}
+\def bus [key:] label wave values {
+  \set timingVals {\seq{\values}}
+  \timingSignal{\key}{\label}{\wave}
+}
+// A clock is drawn in whole periods whatever the step, so its letters are read one period each.
+\def clock [key:] label cycles {{
+  \set timingstep {1}
+  \set timingVals {\seq{}}
+  \set ckW {\repeat{p}{\cycles}}
+  \timingSignal{\key}{\label}{\ckW}
+}}
+
+\def timingSignal key label wave {
+  \set tsKey {\key}
+  \set tsLow {0}
+  \if {\startswith{\label}{/}} \set tsLow {1} \fi
+  \if {\= {\tsKey} {}}
+    \set tsKey {\label}
+    \if {\= {\tsLow} {1}} \set tsKey {\slice{\tsKey}{2}{\size{\tsKey}}} \fi
+  \fi
+  \if {\= {\timingPass} {1}}
+    \if {\maphas timingRowOf {\tsKey}}
+      \error{timing: two signals are named '\tsKey' — give one a key in brackets}
+    \fi
+    \global\mapset timingRowOf {\tsKey} {\timingN}
+    \global\set timingN {\calc{timingN + 1}}
+    \set tsW {\timingLabelWidth{\label}{\tsLow}}
+    \global\set timingLblMax {\calc{max(timingLblMax, tsW)}}
+    \timingParse{\wave}{\tsKey}
+    \global\set timingEndMax {\calc{max(timingEndMax, timingEnd)}}
+  \fi
+  \if {\= {\timingPass} {2}}
+    \set tsRow {\timingRow}
+    \global\set timingRow {\calc{timingRow + 1}}
+    \set timingYH {\timingRowH{\tsRow}}
+    \set timingYL {\timingRowL{\tsRow}}
+    \set timingYM {\timingRowM{\tsRow}}
+    \if {\= {\tsLow} {1}}
+      \at anchor:west {\timingpad \timingYM}{\timingLabelLow{\label}}
+    \else
+      \at anchor:west {\timingpad \timingYM}{\timingLabelPlain{\label}}
+    \fi
+    \timingParse{\wave}{\tsKey}
+    \timingDrawWave
+  \fi
+}
+
+\def timingLabelPlain label {{\timinglabelfont\fontsize{\timinglabelsize}\label}}
+\def timingLabelLow label {{\timinglabelfont\fontsize{\timinglabelsize}\overline{\slice{\label}{2}{\size{\label}}}}}
+\def timingLabelWidth label low {\if {\= {\low} {1}}\setbox timingLblBox \hbox{\timingLabelLow{\label}}\else\setbox timingLblBox \hbox{\timingLabelPlain{\label}}\fi\wd timingLblBox}
+
+// ---- Reading a wave ----------------------------------------------------------------------------------
+// \timingParse turns a wave into RUNS — stretches of one state, each a kind (h, l, z, x, or d for a bus
+// value), a start and an end time, and for a bus value its value index and letter — kept in the index-keyed
+// maps timingRK, timingRA, timingRB, timingRV, timingRC, timingRN of them. Successive steps of one level
+// merge into one run, so hh draws no edge; successive bus values never merge, so == draws the crossover.
+// Break marks go to timingG (timingGN of them). timingEnd is the time the wave ends.
+\def timingParse wave key {
+  \global\set timingRN {0}
+  \global\set timingGN {0}
+  \global\set timingVI {0}
+  \global\set timingI {0}
+  \global\set timingLast {}
+  \for\c{\split{\wave}{}}{\timingLetter{\c}{\key}}
+  \global\set timingEnd {\calc{timingI * timingstep}}
+}
+
+\def timingLetter c key {
+  \if {\= {\trim{\c}} {}} \else
+    \if {\contains{\seq{h 1 l 0 p n z x = 2 3 4 5 6 7 8 9 . |}}{\c}} \else
+      \error{timing: unknown wave letter '\c' in signal '\key' — the letters are h 1 l 0 p n z x = 2-9 . |}
+    \fi
+    \global\set timingA {\calc{timingI * timingstep}}
+    \global\set timingB {\calc{timingA + timingstep}}
+    \global\set timingI {\calc{timingI + 1}}
+    \if {\contains{\seq{. |}}{\c}}
+      \timingDot{\key}
+      \if {\= {\c} {|}}
+        \global\mapset timingG {\timingGN} {\calc{(timingA + timingB) / 2}}
+        \global\set timingGN {\calc{timingGN + 1}}
+      \fi
+    \else
+      \timingStep{\c}
+      \global\set timingLast {\c}
+    \fi
+  \fi
+}
+
+// One step of a letter other than . and |, over timingA to timingB.
+\def timingStep c {
+  \if {\contains{\seq{h 1}}{\c}} \timingLevel{h}{\timingA}{\timingB} \fi
+  \if {\contains{\seq{l 0}}{\c}} \timingLevel{l}{\timingA}{\timingB} \fi
+  \if {\= {\c} {z}} \timingLevel{z}{\timingA}{\timingB} \fi
+  \if {\= {\c} {x}} \timingLevel{x}{\timingA}{\timingB} \fi
+  \if {\= {\c} {p}}
+    \set tsMid {\calc{(timingA + timingB) / 2}}
+    \timingLevel{h}{\timingA}{\tsMid}
+    \timingLevel{l}{\tsMid}{\timingB}
+  \fi
+  \if {\= {\c} {n}}
+    \set tsMid {\calc{(timingA + timingB) / 2}}
+    \timingLevel{l}{\timingA}{\tsMid}
+    \timingLevel{h}{\tsMid}{\timingB}
+  \fi
+  \if {\contains{\seq{= 2 3 4 5 6 7 8 9}}{\c}}
+    \timingPush{d}{\timingA}{\timingB}
+    \global\mapset timingRV {\calc{timingRN - 1}} {\timingVI}
+    \global\mapset timingRC {\calc{timingRN - 1}} {\c}
+    \global\set timingVI {\calc{timingVI + 1}}
+  \fi
+}
+
+// . and | carry the previous state on: a clock goes on clocking, anything else lengthens its run.
+\def timingDot key {
+  \if {\= {\timingRN} {0}}
+    \error{timing: the wave of signal '\key' starts with '.' or '|' — there is no state yet to continue}
+  \fi
+  \if {\contains{\seq{p n}}{\timingLast}}
+    \timingStep{\timingLast}
+  \else
+    \global\mapset timingRB {\calc{timingRN - 1}} {\timingB}
+  \fi
+}
+
+// A run of a level kind, merged into the run before it when that is the same level and ends where this
+// one starts.
+\def timingLevel kind a b {
+  \set tlMerge {0}
+  \if {\> {\timingRN} {0}}
+    \set tlPrev {\calc{timingRN - 1}}
+    \if {\= {\mapget timingRK {\tlPrev}} {\kind}}
+      \if {\= {\mapget timingRB {\tlPrev}} {\a}} \set tlMerge {1} \fi
+    \fi
+  \fi
+  \if {\= {\tlMerge} {1}}
+    \global\mapset timingRB {\tlPrev} {\b}
+  \else
+    \timingPush{\kind}{\a}{\b}
+  \fi
+}
+
+\def timingPush kind a b {
+  \global\mapset timingRK {\timingRN} {\kind}
+  \global\mapset timingRA {\timingRN} {\a}
+  \global\mapset timingRB {\timingRN} {\b}
+  \global\set timingRN {\calc{timingRN + 1}}
+}
+
+// ---- Drawing a wave ----------------------------------------------------------------------------------
+// The runs of the parsed wave, on the row whose levels are timingYH / timingYL / timingYM. s2 is half the
+// width of an edge: the slope, but never more than half the shortest run a step can make.
+\def timingDrawWave {
+  \set tdVals {\timingVals}
+  \set sh {\calc{min(timingslope, timingperiod * timingstep / 2) / 2}}
+  \for\k{\range{1}{\timingRN}}{\set tdK {\calc{\k - 1}}\timingDrawRun{\tdK}}
+  \for\g{\range{1}{\timingGN}}{\set tdG {\calc{\g - 1}}\timingDrawGap{\mapget timingG {\tdG}}}
+}
+
+\def timingLevelY kind {\if {\= {\kind} {h}}\timingYH\else\if {\= {\kind} {l}}\timingYL\else\timingYM\fi\fi}
+
+\def timingDrawRun k {
+  \set rkI {\k}
+  \set rk {\mapget timingRK {\rkI}}
+  \set ra {\mapget timingRA {\rkI}}
+  \set rb {\mapget timingRB {\rkI}}
+  \set xa {\timingX{\ra}}
+  \set xb {\timingX{\rb}}
+  \set pk {}
+  \set nk {}
+  \set rkP {\calc{rkI - 1}}
+  \set rkN {\calc{rkI + 1}}
+  \if {\> {\rkI} {0}} \set pk {\mapget timingRK {\rkP}} \fi
+  \if {\< {\rkN} {\timingRN}} \set nk {\mapget timingRK {\rkN}} \fi
+  \nofill \stroke{\timingcolor} \linewidth{\timinglinewidth} \linejoin{miter} \linecap{butt} \linetype{solid}
+  \if {\contains{\seq{h l z}}{\rk}}
+    \timingDrawLevel
+  \else
+    \timingDrawBus{\k}
+  \fi
+}
+
+// A level run: its line, the edge into it from a level before it, and the slants that join it to the point
+// of a bus value on either side.
+\def timingDrawLevel {
+  \set y {\timingLevelY{\rk}}
+  \set xs {\xa}
+  \set xe {\xb}
+  \if {\> {\size{\pk}} {0}} \set xs {\calc{xa + sh}} \fi
+  \if {\> {\size{\nk}} {0}} \set xe {\calc{xb - sh}} \fi
+  \if {\contains{\seq{h l z}}{\pk}}
+    \set py {\timingLevelY{\pk}}
+    \line{\calc{xa - sh} \py \xs \y}
+  \fi
+  \if {\contains{\seq{x d}}{\pk}} \line{\xa \timingYM \xs \y} \fi
+  \if {\contains{\seq{x d}}{\nk}} \line{\xe \y \xb \timingYM} \fi
+  \line{\xs \y \xe \y}
+}
+
+// A bus value or a don't-care: a hexagon whose points sit on the boundaries it shares with a neighbour, and
+// whose end is square where it has none. Two of them side by side make the crossover.
+\def timingDrawBus k {
+  \set lp {0}
+  \set rp {0}
+  \set lx {\xa}
+  \set rx {\xb}
+  \if {\> {\size{\pk}} {0}} \set lp {1} \set lx {\calc{xa + sh}} \fi
+  \if {\> {\size{\nk}} {0}} \set rp {1} \set rx {\calc{xb - sh}} \fi
+  \if {\= {\rk} {x}}
+    \if {\= {\timingxstyle} {shade}}
+      \group{\fill{\timingshade} \nostroke \path{\timingHexPath}}
+    \else
+      \timingHatch
+    \fi
+  \else
+    \set rc {\mapget timingRC {\k}}
+    \set bf {\timingbusfill}
+    \if {\maphas timingFill {\rc}} \set bf {\mapget timingFill {\rc}} \fi
+    \group{\fill{\bf} \nostroke \path{\timingHexPath}}
+    \set rv {\mapget timingRV {\k}}
+    \set rv {\calc{rv + 1}}
+    \if {\<= {\rv} {\size{\tdVals}}}
+      \set tv {\nth{\tdVals}{\rv}}
+      \group{
+        \clip{\timingHexPath}
+        \at anchor:center {\calc{(xa + xb) / 2} \timingYM}{{\timingvaluefont\fontsize{\timingvaluesize}\tv}}
+      }
+    \fi
+  \fi
+  \path{\timingHexPath}
+}
+
+\def timingHexPath {
+  \if {\= {\lp} {1}}
+    \moveto{\xa \timingYM}
+    \lineto{\lx \timingYH}
+  \else
+    \moveto{\xa \timingYH}
+  \fi
+  \lineto{\rx \timingYH}
+  \if {\= {\rp} {1}} \lineto{\xb \timingYM} \fi
+  \lineto{\rx \timingYL}
+  \lineto{\lx \timingYL}
+  \close
+}
+
+// Diagonal lines a hatch gap apart, clipped to the hexagon.
+\def timingHatch {
+  \group{
+    \clip{\timingHexPath}
+    \stroke{\timinghatchcolor} \linewidth{0.4}
+    \set hh {\calc{timingYH - timingYL}}
+    \set hn {\calc{floor((xb - xa + hh) / timinghatchgap) + 1}}
+    \for\i{\range{0}{\hn}}{
+      \set hx {\calc{xa - hh + \i * timinghatchgap}}
+      \line{\hx \timingYL \calc{hx + hh} \timingYH}
+    }
+  }
+}
+
+// A break mark: a white slanted band across the row, edged by two lines.
+\def timingDrawGap t {
+  \set gx {\timingX{\t}}
+  \set gb {\calc{timingYL - 2}}
+  \set gt {\calc{timingYH + 2}}
+  \group{
+    \fill{white} \nostroke
+    \path{
+      \moveto{\calc{gx - 3} \gb} \lineto{\calc{gx} \gb}
+      \lineto{\calc{gx + 3} \gt} \lineto{\gx \gt} \close
+    }
+  }
+  \line{\calc{gx - 3} \gb \gx \gt}
+  \line{\gx \gb \calc{gx + 3} \gt}
+}
+
+// ---- Guides and states -------------------------------------------------------------------------------
+// \guides{t t …} — dashed vertical lines at those times, through every row, drawn under the waveforms.
+// \states[start][width]{T1 T2 …} — names along the top, the first centred on the period from start (0 by
+// default) to start + width (width 1), each after it one width on.
+\def guides times {
+  \if {\= {\timingPass} {1}}
+    \global\set timingGuides {\concat{\timingGuides}{\seq{\times}}}
+    \set gMax {\maximum{\seq{\times}}}
+    \global\set timingEndMax {\calc{max(timingEndMax, gMax)}}
+  \fi
+}
+\def states [start:0] [width:1] names {
+  \if {\= {\timingPass} {1}}
+    \global\set timingStatesOn {1}
+    \global\set timingStStart {\calc{\start}}
+    \global\set timingStWidth {\calc{\width}}
+    \global\set timingStNames {\seq{\names}}
+    \set stN {\size{\seq{\names}}}
+    \global\set timingEndMax {\calc{max(timingEndMax, timingStStart + stN * timingStWidth)}}
+  \fi
+}
+
+\def timingDrawGuides {
+  \if {\> {\size{\timingGuides}} {0}} \timingDrawGuideLines \fi
+}
+\def timingDrawGuideLines {
+  \group{
+    \nofill \stroke{\timingguidecolor} \linewidth{0.4} \linetype{dashed}
+    \set gTop {\calc{timingH - timingTop + 2}}
+    \set gLast {\calc{timingN - 1}}
+    \set gBot {\timingRowL{\gLast}}
+    \set gBot {\calc{gBot - 2}}
+    \for\t{\timingGuides}{
+      \set gx {\timingX{\t}}
+      \line{\gx \gTop \gx \gBot}
+    }
+  }
+}
+
+\def timingDrawStates {
+  \if {\= {\timingStatesOn} {1}}
+    \set sy {\calc{timingH - 2 - timingstateh / 2}}
+    \for\s{\timingStNames}{
+      \set sI {\forloop.indexz}
+      \set sT {\calc{timingStStart + (sI + 0.5) * timingStWidth}}
+      \set sx {\timingX{\sT}}
+      \at anchor:center {\sx \sy}{{\timingstatefont\fontsize{\timingstatesize}\s}}
+    }
+  \fi
+}
+
+// ---- Timing arrows -----------------------------------------------------------------------------------
+// \timearrow[row][shift]{KEY t}{KEY t}{label} — a double-headed arrow from an edge at time t on one signal to
+// an edge on another (or the same), with dotted lines carrying each edge down to it and the label set on
+// it. It runs through the gap below the lower of the two signals, or below the signal named by row, raised
+// by shift points. Too short to hold its heads, it is drawn as two arrows pointing in from outside; too
+// short for its label, the label goes to the right.
+\def timearrow [row:] [shift:0] from to label {
+  \if {\= {\timingPass} {3}}
+    \timingArrow{\row}{\shift}{\from}{\to}{\label}
+  \fi
+}
+
+\def timingRowOfKey key {\if {\maphas timingRowOf {\key}}\else\error{timing: no signal '\key' in this diagram}\fi\mapget timingRowOf {\key}}
+
+\def timingArrow row shift from to label {
+  \set taF {\words{\from}}
+  \set taT {\words{\to}}
+  \if {\!= {\size{\taF}} {2}} \error{timing: a timearrow end is 'KEY time', not '\from'} \fi
+  \if {\!= {\size{\taT}} {2}} \error{timing: a timearrow end is 'KEY time', not '\to'} \fi
+  \set taFr {\timingRowOfKey{\nth{\taF}{1}}}
+  \set taTr {\timingRowOfKey{\nth{\taT}{1}}}
+  \set taR {\calc{max(taFr, taTr)}}
+  \if {\> {\size{\row}} {0}} \set taR {\timingRowOfKey{\row}} \fi
+  \set taShift {\shift}
+  \set taY {\timingRowL{\taR}}
+  \set taY {\calc{taY - timingrowgap / 2 + taShift}}
+  \set xf {\timingX{\nth{\taF}{2}}}
+  \set xt {\timingX{\nth{\taT}{2}}}
+  \set xl {\calc{min(xf, xt)}}
+  \set xr {\calc{max(xf, xt)}}
+  \set yf {\timingRowM{\taFr}}
+  \set yt {\timingRowM{\taTr}}
+  \group{
+    \nofill \stroke{\timingarrowcolor} \linewidth{0.4} \linetype{dotted}
+    \line{\xf \yf \xf \taY}
+    \line{\xt \yt \xt \taY}
+  }
+  // the decision is made outside the group, which would otherwise take it back at its close
+  \set taOut {1}
+  \if {\> {\calc{xr - xl}} {9}} \set taOut {0} \fi
+  \group{
+    \stroke{\timingarrowcolor} \linewidth{0.5} \linetype{solid}
+    \if {\= {\taOut} {0}}
+      \arrow head:stealth size:4 heads:both {\xl \taY \xr \taY}
+    \else
+      \arrow head:stealth size:4 {\calc{xl - 8} \taY \xl \taY}
+      \arrow head:stealth size:4 {\calc{xr + 8} \taY \xr \taY}
+    \fi
+  }
+  \setbox timingArrowBox \hbox{\timingArrowLabel{\label}}
+  \set taW {\wd timingArrowBox}
+  \if {\= {\taOut} {0}}
+    \if {\> {\calc{xr - xl - 10}} {\taW}}
+      \set taCx {\calc{(xl + xr) / 2}}
+      \group{
+        \fill{white} \nostroke
+        \rect{\calc{taCx - taW / 2 - 1.5} \calc{taY - timingarrowsize / 2 - 1} \calc{taW + 3} \calc{timingarrowsize + 2}}
+      }
+      \at anchor:center {\taCx \taY}{\timingArrowLabel{\label}}
+    \else
+      \at anchor:west {\calc{xr + 3} \taY}{\timingArrowLabel{\label}}
+    \fi
+  \else
+    \at anchor:west {\calc{xr + 10} \taY}{\timingArrowLabel{\label}}
+  \fi
+}
+
+\def timingArrowLabel label {{\timingarrowfont\fontsize{\timingarrowsize}\label}}

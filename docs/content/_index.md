@@ -33,7 +33,7 @@ coherent family across prose, equations, and code.
 
 - **[Getting Started](/getting-started/)** — install texish and render your first document.
 - **[Guide](/guide/)** — the document format, text and markup, mathematics, figures and
-  images, the inline vector-graphics mode, chemistry, chess, and data plotting.
+  images, the inline vector-graphics mode, chemistry, chess, data plotting, and timing diagrams.
 - **[Reference](/reference/)** — the command-line tool and a command cheat sheet.
 
 ## What it does
@@ -53,6 +53,9 @@ coherent family across prose, equations, and code.
   same pipeline as the text.
 - **Chemistry and plotting** — `\use{chem}` sets reaction equations and structures;
   `\use{plot}` draws line, scatter, bar, and function plots with labelled axes.
+- **Timing diagrams** — `\use{timing}` draws digital timing diagrams from waveforms written as
+  text (clocks, levels, buses, high-Z, don't-care), with clock guides, state names, and timing
+  arrows whose figures come from parameters defined once.
 - **Railroad diagrams** — `\use{railroad}` turns a W3C-style EBNF grammar into a railroad
   (syntax) diagram, one picture per rule.
 - **Chess** — `\use{chess}` reads algebraic notation, plays it into a position, and draws

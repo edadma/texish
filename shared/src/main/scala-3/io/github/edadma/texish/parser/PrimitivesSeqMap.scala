@@ -36,7 +36,7 @@ private def splitItems(groupTokens: Vector[Token], handler: Handler): Vector[Val
   * number, a sequence) is one item, as before. */
 object SeqPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
-    val groupTokens = stripWrappingGroups(proc.readArgument(pos))
+    val groupTokens = stripArgumentBraces(proc.readArgument(pos))
     def words(s: String): Vector[Value] =
       s.split("\\s+").toVector.filter(_.nonEmpty).map(w => evalTokens(Vector(Token.Text(w, pos)), proc.handler))
     val items = splitItems(groupTokens, proc.handler) match
@@ -62,6 +62,14 @@ object MessagePrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
     val tokens = proc.readArgument(pos)
     System.err.println(proc.handler.capture(proc.processTokenList(tokens)))
+
+/** \error{text} — expand the argument as \message does and stop with it as a document error, reported at the
+  * position of the \error. This is how a package rejects input it cannot draw (an unknown letter, a reference to
+  * something never declared) with a message in its own words, instead of drawing something silently wrong. */
+object ErrorPrimitive extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit =
+    val tokens = proc.readArgument(pos)
+    proc.handler.error(proc.handler.capture(proc.processTokenList(tokens)), pos)
 
 object RangePrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
@@ -113,7 +121,7 @@ object MapPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
     // Read key-value pairs from brace group - space separated
     // Syntax: \map{key1 value1 key2 value2}
-    val groupTokens = stripWrappingGroups(proc.readArgument(pos))
+    val groupTokens = stripArgumentBraces(proc.readArgument(pos))
     val pairs       = splitItems(groupTokens, proc.handler)
     if pairs.length % 2 != 0 then
       proc.handler.error("Map requires an even number of elements (key-value pairs)", pos)

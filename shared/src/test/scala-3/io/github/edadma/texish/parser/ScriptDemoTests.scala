@@ -69,6 +69,13 @@ class ScriptDemoTests extends AnyFreeSpec with Matchers:
     noException should be thrownBy process("scripts/plot-demo.script")
   }
 
+  // The timing demo is the timing package's worked example: a read cycle and a write cycle with a wait state at
+  // half-period resolution, arrows labelled from \timingparam, active-low names, and the AC table set from the same
+  // parameters, so a broken wave letter or an undefined parameter shows up here.
+  "the timing demo processes without error" in {
+    noException should be thrownBy process("scripts/timing-demo.script")
+  }
+
   // The QR demo is the qrcode package end to end: \use, the option bracket, the verbatim URL and the picture.
   // It was an engine primitive until the package replaced it, so this is also what says the replacement still
   // draws something — a broken encoder throws here rather than shipping a symbol that quietly will not scan.
