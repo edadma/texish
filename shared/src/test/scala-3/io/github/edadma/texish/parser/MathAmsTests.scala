@@ -307,11 +307,9 @@ class MathAmsTests extends AnyFreeSpec with Matchers:
     noException should be thrownBy proc.process("$\\overline{x + y} + \\underline{a + b}$")
   }
 
-  "\\underline still wraps text outside math, and \\overline is math-only" in {
+  "\\underline and \\overline both wrap text outside math" in {
     val (_, proc) = fixture()
     noException should be thrownBy proc.process("\\underline{hello}") // the text path is preserved
-    the[TexishException] thrownBy {
-      val (_, p) = fixture()
-      p.process("\\overline{x}")
-    }
+    // \overline's text path is the bar of an active-low signal name; TextOverlineTests covers its box
+    noException should be thrownBy fixture()._2.process("\\overline{x}")
   }
