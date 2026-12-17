@@ -42,6 +42,12 @@ class MathMode(
   /** Which margin the equation number is flushed to: the right for `\eqno`, the left for `\leqno`. */
   var eqnoLeft: Boolean = false
 
+  /** Whether this list was opened by a `$` or `$$` (set by [[Typesetter.enterMath]]), and so is the one a `$` may
+    * close. A nested list — a script, a fraction part, a braced group, a matrix cell — is closed by its own
+    * construct, never by a `$`; a `$` met while one of those is open is an error (see `TypesetterHandler.toggleMath`).
+    */
+  var shifted: Boolean = false
+
   /** The base math font scaled to a given style's size level — the font a sub-list set in that style uses. */
   private def fontForStyle(s: MathStyle): MathFont =
     baseMathFont.atScale(s.scale(baseMathFont.scriptPercentScaleDown, baseMathFont.scriptScriptPercentScaleDown))
@@ -189,6 +195,19 @@ class MathMode(
     * around it spans it symmetrically. Columns are centred for a matrix, flush left for `\cases`. */
   def makeMatrix(rows: Vector[Vector[Box]], leftAlign: Boolean): Box =
     makeArray(rows, if leftAlign then MathArrayAlign.Left else MathArrayAlign.Center)
+
+  /** Build plain TeX's `\cases` array — `\ialign{$#\hfil$&\quad#\hfil\cr…}`: every column flush left, and no
+    * gap between columns but the `quad` the text column opens with (the caller passes a quad of the text font,
+    * as TeX's `\quad` is). The rows are spaced as any array's. */
+  def makeCases(rows: Vector[Vector[Box]], quad: Double): Box =
+    val nCols = if rows.isEmpty then 0 else rows.map(_.size).max
+    new MatrixBox(
+      rows,
+      mathFont.axisHeight,
+      0.45 * mathFont.size,
+      Vector.fill(nCols)(ColumnAlign.Left),
+      Vector.fill(math.max(0, nCols - 1))(quad),
+    )
 
   /** Build a math array under a named alignment pattern — the engine behind both the brace forms (`\matrix`,
     * `\cases`) and the `\begin{…}` array environments (`aligned`, `pmatrix`, `smallmatrix`, …). A centred or

@@ -280,7 +280,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
       def execute(proc: Processor, pos: CharReader): Unit =
         t.mode match
           case parent: MathMode =>
-            val inner = handler.mathSubFormula(proc, parent.style, proc.readArgument(pos))
+            val inner = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
             if inner ne null then parent.addNode(MathAtom(MathClass.Ord, parent.makeBar(inner, over = false)))
           case _ =>
             val body = proc.readArgument(pos)

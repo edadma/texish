@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
-import io.github.edadma.texish.{Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, Typesetter, VSpaceBox, VerticalMode}
+import io.github.edadma.texish.{Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, TexishException, Typesetter, VSpaceBox, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -479,24 +479,42 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * consumed the second `$` of a display delimiter and passes `display` accordingly. Entering inline flushes
     * any pending interword space (a newline just before the `$` is a space, as in text) and clears the
     * pending-newline state so the math box joins the line cleanly; entering display ends the paragraph and
-    * sets the formula on its own line. Exiting lays the math list out and places the resulting box. */
-  def toggleMath(display: Boolean): Unit =
-    if typesetter.mode.isInstanceOf[MathMode] then
-      typesetter.exitMath()
-      newlineCount = 0
-    else
-      if !display then pendingSpace()
-      newlineCount = 0
-      typesetter.enterMath(display)
+    * sets the formula on its own line. Exiting lays the math list out and places the resulting box.
+    *
+    * Only a list a `$` opened may be closed by one. Met inside a nested list — a matrix cell, a script, a fraction
+    * part, a braced group — a `$` would pop that list out from under the construct building it, which then pops
+    * a mode it never pushed (in 0.34.0, `\cases{ a & if $b = 0$ }` crashed in `ParagraphMode.result`); so it is
+    * an error, at the `$`, as TeX's "Display math should end with $$" / "Missing } inserted" are. Text inside
+    * math (`\text{…}`, `\hbox{…}`, `\cases`'s second column) is not math, so a `$` there opens a new formula. */
+  def toggleMath(display: Boolean, pos: CharReader = null): Unit =
+    typesetter.mode match
+      case m: MathMode if !m.shifted =>
+        error(
+          s"a ${if display then "$$" else "$"} cannot open or close math inside a sub-formula (a matrix or array cell, " +
+            "a script, a fraction part or a {…} group in a formula); to set words with math in a formula, use \\text{…}",
+          pos,
+        )
+      case _: MathMode =>
+        typesetter.exitMath()
+        newlineCount = 0
+      case _ =>
+        if !display then pendingSpace()
+        newlineCount = 0
+        typesetter.enterMath(display)
 
   /** Typeset a math sub-formula — a script field, a fraction numerator, a radicand — by running its tokens
     * through a nested [[MathMode]] at the given style (so it is set at the right smaller size), and return
-    * the laid-out box. Must be called with a math mode on top, which it scales from. */
+    * the laid-out box. Must be called with a math mode on top, which it scales from. The body must leave that
+    * nested mode on top, as it found it; if it did not, closing "the sub-formula" would pop someone else's mode,
+    * so that is reported here, at the construct, rather than surfacing later as a mode-stack crash. */
   def mathSubFormula(proc: Processor, style: MathStyle, body: Vector[Token]): Box | Null =
     typesetter.mode match
       case parent: MathMode =>
-        typesetter.push(new MathMode(typesetter, parent.baseMathFont, style))
+        val sub = new MathMode(typesetter, parent.baseMathFont, style)
+        typesetter.push(sub)
         proc.processTokenList(body)
+        if typesetter.mode ne sub then
+          throw TexishException("a math sub-formula ended in a different mode than it began in (an unbalanced $ or group)")
         typesetter.mode.exit // pop the sub-formula's mode and lay its list out
       case _ => null
 

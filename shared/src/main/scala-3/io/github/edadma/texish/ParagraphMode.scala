@@ -4,7 +4,11 @@ import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
 
 class ParagraphMode(val t: Typesetter) extends HorizontalMode:
-  def result: Box = ???
+  // A paragraph is never a box of its own: it is broken into lines on the enclosing list by done(). Only a mode
+  // popped out of order (something closing a mode it did not open) asks for its result; that is reported as an
+  // ordinary error, which the dispatcher positions at the token being processed, never as a crash.
+  def result: Box =
+    throw TexishException("a paragraph was closed as if it were a box (a mode was ended out of order)")
 
   // Where the paragraph began, so a line that will not fit says which lines of the source it came from.
   private val origin: SourceLoc | Null = t.sourceLocation

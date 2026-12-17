@@ -101,7 +101,7 @@ def registerTypesettingPrimitives(proc: Processor, handler: TypesetterHandler): 
           case Token.Active('$', _) => proc.nextToken(); true
           case _                    => false
 
-        handler.toggleMath(display)
+        handler.toggleMath(display, pos)
     },
   )
 
