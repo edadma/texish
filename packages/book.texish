@@ -110,11 +110,12 @@
 }
 
 // ---- Opening pages -------------------------------------------------------------
-// A published book opens with up to three pages before its contents, in this order:
+// A published book opens with up to four pages before its contents, in this order:
 //
 //     \halftitle              // recto: the title alone; its verso blank
 //     \maketitle              // recto: title, author, date
 //     \copyrightpage{...}     // the title's verso: copyright, licence, ISBN, edition
+//     \dedication{...}        // recto: the dedication; its verso blank
 //
 // None of them carries a running head or a folio, though each counts as a page: the
 // head and foot are emptied inside a group that the page ships within, as
@@ -203,6 +204,38 @@
     \noindent\ignorespaces\t\par
     \eject
   }
+}
+
+// The dedication is a page of its own after the copyright page and before the
+// contents: a recto, with its verso left blank so the contents open on a recto too
+// (in a one-sided book, simply the next page). Like the other opening pages it has no
+// running head and no folio but counts in the front matter's numbering. The text is
+// set centred, each line centred and ragged, at text size, a third of the way down
+// the page; it may run to several lines or paragraphs. Two settings style it:
+//
+//     dedicationfont t     how the text is set (italic)
+//     dedicationdrop       the space above it, as a fraction of the text height (0.33)
+//
+// \def dedicationfont t {\smallcaps{\t}} restyles it; \set dedicationdrop {0.25}
+// raises it.
+\def dedicationfont t {\italic{\t}}
+\set dedicationdrop {0.33}
+
+\def dedication t {
+  \openpage
+  {
+    \def headline {}
+    \def footline {}
+    \vskip \calc{vsize * dedicationdrop}
+    \set parindent {0}
+    \set leftskip {0 plus 1fil}
+    \set rightskip {0 plus 1fil}
+    \set parfillskip {0}
+    \noindent\dedicationfont{\ignorespaces\t}\par
+    \vfill
+    \eject
+  }
+  \openpage
 }
 
 // ---- Covers --------------------------------------------------------------------

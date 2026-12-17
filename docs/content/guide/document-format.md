@@ -795,7 +795,7 @@ The package turns two-sided printing on with `\geometry twoside:on`, and a `\geo
 names neither `twoside` nor an `inner` or `outer` margin leaves the setting alone — so a
 book's own `\geometry paper:a5 margin:18mm` changes the page and keeps it two-sided.
 
-A published book opens with up to three pages before its contents, and the package has a
+A published book opens with up to four pages before its contents, and the package has a
 command for each:
 
 ```texish
@@ -812,6 +812,7 @@ ISBN 978-0-00-000000-0
 
 First edition.
 }
+\dedication{For my parents}
 \contents
 ```
 
@@ -820,8 +821,14 @@ First edition.
 - `\maketitle` sets title, author and date on the next recto.
 - `\copyrightpage{…}` is the title page's verso. Its paragraphs — the copyright line, the
   licence, the ISBN, the edition — are set small, flush left, and pushed to the foot.
+- `\dedication{…}` is a recto of its own after the copyright page, its verso left blank so
+  the contents also open on a recto (one-sided, simply the next page). The text is set
+  centred, in italic at text size, a third of the way down; it may run to several lines or
+  paragraphs, each line centred. `\def dedicationfont t {\smallcaps{\t}}` restyles it and
+  `\set dedicationdrop {0.25}` moves it (the space above it, as a fraction of the text
+  height; 0.33 by default).
 
-None of the three carries a running head or a folio, though each counts as a page. Without a
+None of the four carries a running head or a folio, though each counts as a page. Without a
 copyright page the title's verso stays blank, because whatever follows — the contents, a
 chapter, `\mainmatter` — opens on the next recto. A recto opening inserts at most one blank
 leaf, so no arrangement of these pages leaves two blank pages in a row (print-on-demand

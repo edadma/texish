@@ -165,6 +165,51 @@ class BookTests extends AnyFreeSpec with Matchers:
     y should be > t.getNumber("voffset") + t.getNumber("vsize") / 2
   }
 
+  "\\dedication" - {
+    val opening =
+      "\\title{Name}\n\\maketitle\n\\copyrightpage{Copyright 2026 Someone.}\n" +
+        "\\dedication{To Wanda\n\nand to everyone who ever waited for a long build}\n\\chapter{One}\nbody"
+
+    "is a recto of its own after the copyright page, with no head or folio, and a blank verso after it" in {
+      val t = run(opening)
+      t.sheetText.length shouldBe 5 // title, copyright, dedication, its blank verso, the chapter
+      t.sheetText(1) should contain("Copyright")
+      t.sheetText(2) should contain allOf ("Wanda", "build")
+      t.sheetText(2) should not contain "Copyright"
+      t.sheetText(3) shouldBe empty
+      t.sheetText(4) should contain("One")
+      t.folios.map(_._1) shouldBe Seq("5") // counted, but only the chapter's page shows its folio
+    }
+
+    "leaves its verso blank whatever follows, not only a division that opens a recto itself" in {
+      val t = run("\\title{Name}\n\\maketitle\n\\copyrightpage{Copyright.}\n\\dedication{To Wanda}\nafter")
+      t.sheetText.length shouldBe 5
+      t.sheetText(2) shouldBe Seq("To", "Wanda")
+      t.sheetText(3) shouldBe empty
+      t.sheetText(4) should contain("after")
+    }
+
+    "one-sided, the page after it follows at once" in {
+      val t = run(s"\\geometry twoside:off\n$opening")
+      t.sheetText.length shouldBe 4
+      t.sheetText(3) should contain("One")
+      t.folios.map(_._1) shouldBe Seq("4")
+    }
+
+    "sets its lines centred, a third of the way down the page" in {
+      val t     = run(opening)
+      val left  = t.getNumber("hoffset")
+      val hsize = t.getNumber("hsize")
+      val short = t.drawn.find(_._1 == "To").get
+      val long  = t.drawn.find(_._1 == "and").get
+      short._2 should be > long._2              // the shorter line starts further in: both are centred
+      long._2 should be > left + 1.0            // even the long line is not flush left
+      short._2 should be > left + hsize * 0.25
+      val top = t.getNumber("voffset")
+      short._3 should (be > top + t.getNumber("vsize") * 0.25 and be < top + t.getNumber("vsize") * 0.45)
+    }
+  }
+
   "\\copyrightpage's text may start on the line after the brace and still set flush left" in {
     val t = run(
       "\\title{Name}\n\\maketitle\n\\copyrightpage{\nCopyright 2026 Someone.\n\nAll rights reserved.\n}\n\\chapter{One}\nbody",

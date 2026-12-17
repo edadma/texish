@@ -49,6 +49,7 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 | `\halftitle` | the title alone on a recto, no head or folio; its verso left blank (`\set halftitlesubtitle {1}` adds the subtitle) |
 | `\maketitle` | the title page, on a recto, no head or folio; the subtitle under the title. A title (or subtitle, author, date) wider than the measure breaks onto centred lines, as do a half-title and a part title; a long chapter title breaks flush left |
 | `\copyrightpage{…}` | the title page's verso: its paragraphs set small at the foot, no head or folio |
+| `\dedication{…}` | after the copyright page, a recto of its own with a blank verso (no head or folio, counted in the numbering): the text centred, line by line, a third of the way down. `\dedicationfont` (a one-argument style macro, italic) and `dedicationdrop` (the space above it, a fraction of the text height, 0.33) restyle it |
 | `\epigraph{text}{source}` | an opening quotation after a `\chapter`: italic, on a narrower measure at the right, the source flush right after an em dash (`epigraphwidth` 0.55 of the measure, `epigraphskip` 18pt after, `\epigraphfont` and `\epigraphsourcefont` one-argument style macros). The text after it opens flush left, as after a heading, and on the same page |
 
 Without a `\copyrightpage` the title's verso is left blank by whatever opens next; no
