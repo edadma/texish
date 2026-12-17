@@ -34,7 +34,9 @@ Declare the title, author, and date, then typeset the block with `\maketitle`:
 \maketitle
 ```
 
-Each is optional; `\maketitle` centers whichever were given.
+Each is optional; `\maketitle` centers whichever were given. A `\subtitle{…}` is set under
+the title, smaller. What each recorded is available again as `\thetitle`, `\thesubtitle`,
+`\theauthor` and `\thedate`, for a cover or a running head.
 
 ## Abstract
 
@@ -584,6 +586,67 @@ chapter, `\mainmatter` — opens on the next recto. A recto opening inserts at m
 leaf, so no arrangement of these pages leaves two blank pages in a row (print-on-demand
 services reject a run of blanks mid-book). `\contents`, `\listoffigs` and `\listoftabs` open
 like an unnumbered chapter in a book, as do the bibliography and the index.
+
+A `\subtitle{…}` goes under the title on the title page, smaller; the half-title leaves it
+out unless the book says `\set halftitlesubtitle {1}`.
+
+### Covers
+
+`\frontcover` makes one page that covers the whole trim, written before `\frontmatter`. It
+has no margins, no running head and no folio, and it is outside the page numbering, so the
+half-title after it is still page i. Its optional first argument paints the page in any
+colour `\fill` accepts, and its body is a `\picture` the size of the page: shapes draw the
+artwork, and `\at` places anything typeset — a title in any `\font` and `\textcolor`, an
+`\includegraphics` image — at a point of its own. The origin is the trim's bottom-left
+corner, y runs up, and `coverwidth` and `coverheight` are the trim's size in points:
+
+```texish
+\title{A Course in Computer Programming}
+\subtitle{From Euclid to Actors, in Avin}
+\author{Edward A. Maxedon}
+
+\frontcover[#14213d]{
+  \stroke{#e9c46a}\linewidth{2}
+  \circle{\calc{coverwidth / 2} \calc{coverheight * 0.4} 90}
+  \at {\calc{coverwidth / 2} \calc{coverheight * 0.78}}
+      {\font lmroman 30 bold \textcolor{white}{\thetitle}}
+  \at {\calc{coverwidth / 2} \calc{coverheight * 0.72}}
+      {\font lmroman 16 italic \textcolor{white}{\thesubtitle}}
+  \at {\calc{coverwidth / 2} \calc{coverheight * 0.1}}
+      {\font lmroman 14 regular \textcolor{white}{\theauthor}}
+}
+\frontmatter
+\halftitle
+\maketitle
+```
+
+`\backcover` is the same page for the end of the book. Both are built on the engine's
+`\shipout{…}`, which ships a box as a page of its own at the page's corner without advancing
+the folio.
+
+A printer wants a cover with a **bleed**: artwork running past the trim, to be cut off. Set
+the cover in a file of its own whose paper is the trim plus the bleed on every side, and give
+the bleed as the second argument — for a 7.5×9.25in book with a 0.125in bleed,
+`\geometry paper:7.75x9.5` and `\frontcover[#14213d][0.125in]{…}`. The trim is then inset by
+the bleed: the origin, `coverwidth` and `coverheight` are still the trim's, `coverbleed` is
+the bleed, and the background and anything drawn below 0 or past the trim's size run out into
+it. The same drawing in the book itself, with no bleed, lands on the trim unchanged.
+
+### Epigraphs
+
+`\epigraph{text}{source}`, written straight after a `\chapter`, sets an opening quotation:
+the text in italic on a narrower measure at the right of the page, and the source under it,
+flush right after an em dash.
+
+```texish
+\chapter{Euclid's Algorithm}
+\epigraph{An algorithm must be seen to be believed.}{Donald E. Knuth}
+```
+
+`\set epigraphwidth {0.5}` changes the measure (a fraction of the text width, 0.55 by
+default) and `\set epigraphskip {24}` the space after it (18pt). The text and the source are
+set by two one-argument macros, `\def epigraphfont t {\italic{\t}}` and `\def
+epigraphsourcefont s {\s}`; redefine either to restyle it.
 
 ### Exercises with solutions at the back
 

@@ -107,19 +107,35 @@
 }
 
 // ---- Title block ---------------------------------------------------------------
-// \title / \author / \date record their argument (markup preserved) in a macro;
+// \title / \subtitle / \author / \date record their argument (markup preserved) in a macro;
 // \maketitle typesets whichever of them were given, centred. The title is roman,
 // not bold, as in `article`.
 \def doctitle {}
+\def docsubtitle {}
 \def docauthor {}
 \def docdate {}
 \def title t {\def doctitle {\t}}
+\def subtitle s {\def docsubtitle {\s}}
 \def author a {\def docauthor {\a}}
 \def date d {\def docdate {\d}}
 
+// The same four, under the names a document uses to set them somewhere of its own —
+// a cover, a running head, a colophon: \thetitle, \thesubtitle, \theauthor, \thedate.
+\def thetitle {\doctitle}
+\def thesubtitle {\docsubtitle}
+\def theauthor {\docauthor}
+\def thedate {\docdate}
+
+// A subtitle, when there is one, sits under the title, smaller; with none the title
+// block is exactly what it always was.
 \def maketitle {
   \bigskip
   \centerline{\font lmroman 17 regular \doctitle}
+  \if {\= {\docsubtitle} {}}
+  \else
+    \smallskip
+    \centerline{\font lmroman 13 regular \docsubtitle}
+  \fi
   \medskip
   \centerline{\font lmroman 12 regular \docauthor}
   \smallskip

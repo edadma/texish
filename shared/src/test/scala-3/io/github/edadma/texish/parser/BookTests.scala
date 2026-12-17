@@ -196,6 +196,67 @@ class BookTests extends AnyFreeSpec with Matchers:
     blankRuns(bare) shouldBe 0
   }
 
+  "a subtitle is set under the title on the title page, and on the half-title only when asked" in {
+    val t = run("\\title{Name}\n\\subtitle{Sub}\n\\frontmatter\n\\halftitle\n\\maketitle\n\\chapter{One}\nbody")
+    t.sheetText(0) shouldBe Seq("Name")       // the half-title leaves it to the title page by default
+    t.sheetText(2) shouldBe Seq("Name", "Sub") // the title page: title, then subtitle
+
+    val withSub = run("\\title{Name}\n\\subtitle{Sub}\n\\set halftitlesubtitle {1}\n\\frontmatter\n\\halftitle\n\\maketitle")
+    withSub.sheetText(0) shouldBe Seq("Name", "Sub")
+  }
+
+  "\\thetitle, \\thesubtitle and \\theauthor give back what was recorded" in {
+    render("\\title{Name}\n\\subtitle{Sub}\n\\author{Who}\n\\mainmatter\n\\thetitle\\ \\thesubtitle\\ \\theauthor") should
+      contain allOf ("Name", "Sub", "Who")
+  }
+
+  "\\shipout ships a page of its own at the page's corner without advancing the folio" in {
+    val t = run("\\geometry twoside:off\n\\mainmatter\n\\shipout{S}\nbody\n\n\\vfill\\eject")
+    t.sheetText(0) shouldBe Seq("S")
+    t.drawn.find(_._1 == "S").get._2 shouldBe 0.0 +- 0.01 // no margin
+    t.folios.map(_._1) shouldBe Seq("1")                  // the next page is still page 1
+  }
+
+  "\\frontcover fills the trim, has no folio and leaves the half-title on page i" in {
+    val t = run(
+      "\\title{Name}\n\\geometry paper:5x7\n" +
+        "\\frontcover[navy]{\\at anchor:southwest {0 0}{Cover \\thetitle}}\n" +
+        "\\frontmatter\n\\halftitle\n\\maketitle\n\\chapter{Preface}\nbody",
+    )
+    t.sheetText(0) shouldBe Seq("Cover", "Name")
+    t.sheetText(1) shouldBe Seq("Name") // the half-title follows at once, on the next leaf
+    t.folios.map(_._1) shouldBe Seq("v") // half-title i, blank ii, title iii, blank iv, preface v
+  }
+
+  "a cover's bleed insets the trim, and coverwidth is the trim's width" in {
+    val t = run(
+      "\\geometry paper:5x7\n" +
+        "\\frontcover[#14213d][0.5in]{\\at {0 0}{\\the\\coverbleed\\ \\the\\coverwidth\\ \\the\\coverheight}}\n" +
+        "\\mainmatter\nbody",
+    )
+    // the bleed in points, and the trim: the 5x7in paper less a 0.5in bleed on every side
+    t.sheetText(0) shouldBe Seq("36", "288", "432")
+
+    val none = run("\\geometry paper:5x7\n\\frontcover{\\at {0 0}{\\the\\coverbleed\\ \\the\\coverwidth}}\n\\mainmatter\nbody")
+    none.sheetText(0) shouldBe Seq("0", "360") // with no bleed the trim is the paper
+  }
+
+  "\\backcover ships the cover's counterpart after the last page" in {
+    val t = run("\\geometry twoside:off\n\\mainmatter\nbody\n\n\\backcover{\\at {50 50}{Back}}")
+    t.sheetText.last shouldBe Seq("Back")
+    t.sheetText.init.flatten should contain("body")
+  }
+
+  "an epigraph is set on a narrower measure to the right, its source flush right after a dash" in {
+    val t = run("\\geometry twoside:off\n\\mainmatter\n\\chapter{One}\n\\epigraph{Quoted}{Source}\nbody")
+    val left  = t.getNumber("hoffset")
+    val hsize = t.getNumber("hsize")
+    t.drawn.find(_._1 == "Quoted").get._2 should be >= left + hsize * 0.45 - 0.01 // the measure is 0.55 wide, at the right
+    t.drawn.exists(_._1.contains("\u2014")) shouldBe true
+    t.drawn.find(_._1 == "Source").get._2 should be > left + hsize * 0.8 // flush right
+    t.drawn.find(_._1 == "body").get._2 should be < left + hsize * 0.2  // the text after it is back on the full measure
+  }
+
   "the title page's empty foot does not outlast it" in {
     val drawn = render("\\title{The Title}\n\\frontmatter\n\\maketitle\nbody\n\n\\vfill\\eject\nmore\n\n\\vfill\\eject")
     drawn should contain("ii")

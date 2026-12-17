@@ -12,8 +12,9 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 
 | Command | Effect |
 |---------|--------|
-| `\title{…}` `\author{…}` `\date{…}` | set the title-block fields |
-| `\maketitle` | typeset the centered title block |
+| `\title{…}` `\subtitle{…}` `\author{…}` `\date{…}` | set the title-block fields |
+| `\thetitle` `\thesubtitle` `\theauthor` `\thedate` | what those recorded, to set anywhere else (a cover, a running head) |
+| `\maketitle` | typeset the centered title block (a subtitle, if given, under the title, smaller) |
 | `\begin{abstract}…\end{abstract}` | a centered, indented summary |
 | `\section{…}` `\subsection{…}` `\subsubsection{…}` | auto-numbered headings (each has a starred, unnumbered form) |
 | `\paragraph{…}` `\subparagraph{…}` | bold run-in headings below the numbered levels |
@@ -42,9 +43,11 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 |---------|--------|
 | `\frontmatter` `\mainmatter` `\backmatter` | open a matter division on a recto: roman folios from i and unnumbered chapters; arabic from 1 and numbered; unnumbered with the folio running on |
 | `\part{…}` `\part*{…}` `\chapter{…}` `\chapter*{…}` | a part page (numbered in roman, a `\label` after it captures the numeral, listed in the contents; the starred form is title only), a chapter opening on a recto (the starred form unnumbered and out of the contents) |
-| `\halftitle` | the title alone on a recto, no head or folio; its verso left blank |
-| `\maketitle` | the title page, on a recto, no head or folio |
+| `\frontcover[colour][bleed]{…}` `\backcover[colour][bleed]{…}` | a page covering the whole trim — no margins, head or folio, outside the page numbering — painted `colour` and drawing its body as a page-sized `\picture` (origin at the trim's bottom-left; `coverwidth`, `coverheight`, `coverbleed` in points); a `bleed` insets the trim by that much on a paper that includes it |
+| `\halftitle` | the title alone on a recto, no head or folio; its verso left blank (`\set halftitlesubtitle {1}` adds the subtitle) |
+| `\maketitle` | the title page, on a recto, no head or folio; the subtitle under the title |
 | `\copyrightpage{…}` | the title page's verso: its paragraphs set small at the foot, no head or folio |
+| `\epigraph{text}{source}` | an opening quotation after a `\chapter`: italic, on a narrower measure at the right, the source flush right after an em dash (`epigraphwidth` 0.55 of the measure, `epigraphskip` 18pt after, `\epigraphfont` and `\epigraphsourcefont` one-argument style macros) |
 
 Without a `\copyrightpage` the title's verso is left blank by whatever opens next; no
 arrangement of these pages leaves two blank pages in a row.
@@ -439,6 +442,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\leaders` `\cleaders` `\xleaders` | fill space by tiling a box |
 | `\dotfill` `\hrulefill` | a dotted / ruled leader (e.g. contents lines) |
 | `\discretionary{pre}{post}{no}` `\softhyphen` | author-controlled break points |
+| `\shipout{…}` | set the material as an hbox and ship it at once as a page of its own at the page's top-left corner — no margins, no head or foot, no advance of `pageno`; what is still on the current page waits for the next one (TeX's `\shipout`) |
 | `\penalty` `\nobreak` `\eject` | page- and line-break control (breaks are chosen by cost); in a paragraph `\penalty -10000` ends the line there, keeping the glue before it, so `\hfil\penalty -10000` leaves the line ragged |
 | `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these) |
 | `\mark{…}` | drop a mark for running heads (`topmark`/`firstmark`/`botmark`) |

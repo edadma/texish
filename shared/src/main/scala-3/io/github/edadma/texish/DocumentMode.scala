@@ -41,6 +41,18 @@ class DocumentMode(val t: Typesetter) extends Mode:
     // closes, leaving the next page with a stale folio.
     t.setGlobal("pageno", t.getNumber("pageno").toInt + 1)
 
+  /** Ship `box` as one whole logical page, bypassing the page builder: its top-left at the page's top-left corner,
+    * with no text-block offset, no running header or footer, and no mirroring. This is TeX's `\shipout` — the page
+    * goes to the arrangement as it stands, so an n-up or booklet arrangement places it like any other page. It does
+    * not advance `pageno`: as in TeX, numbering a page is the page builder's business, so a cover shipped this way
+    * leaves the folio of the next page untouched. Anything the box draws beyond the page's edges is cut off by the
+    * sheet.
+    */
+  def shipFrame(box: Box): Unit =
+    val (pw, ph) = pageSize
+    arrangement.add(new SheetBox(pw, ph, Seq((box, 0.0, 0.0))), this)
+    page += 1
+
   /** Assemble one logical page into a single page-sized box: the body at the text origin, and — when a page
     * decorator is installed — the running header above the text block and the footer below it. Positions match what
     * the page builder computes from `hoffset`/`voffset`/`headsep`/`vsize`/`footskip`, so a composed simple page ships

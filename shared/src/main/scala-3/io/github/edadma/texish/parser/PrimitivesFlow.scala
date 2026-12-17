@@ -145,6 +145,25 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     }),
   )
 
+  // shipout {material} - set the material as an hbox and ship it at once as a page of its own, its top-left at the
+  // page's top-left corner: no margins, no running head or foot, and no advance of the folio (pageno). Like TeX's
+  // \shipout it bypasses the page builder, so whatever is still on the galley waits for the next page; a caller
+  // that wants the page to stand alone ends the current one first with \eject. A full-page drawing is a \picture
+  // width:\paperwidth height:\paperheight inside it, and what the drawing puts beyond the page's edges is cut off by
+  // the sheet. The book package's \frontcover is built on it.
+  proc.registerPrimitive(
+    "shipout",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val body = proc.readArgument(pos)
+        t.hbox(null)
+        proc.handler.uncaptured(proc.processTokenList(body))
+        t.mode.exit match
+          case b: Box => t.shipFrame(b)
+          case null   =>
+    },
+  )
+
   // mark - 1 arg: label this point in the document; as pages ship, topmark/firstmark/botmark track which
   // labels each page covers, so a running header can show e.g. "\the\firstmark — \the\botmark"
   proc.registerPrimitive(

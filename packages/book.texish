@@ -1,8 +1,9 @@
 // book — a LaTeX `book`-class document format, layered over the `document` package.
 //
 //     \use{book}
-//     \title{...} \author{...} \date{...}
+//     \title{...} \subtitle{...} \author{...} \date{...}
 //
+//     \frontcover[#14213d]{...} // optional: a full-page cover, outside the numbering
 //     \frontmatter            // lowercase-roman folios, unnumbered chapters
 //     \halftitle              // optional: the title alone, on its own leaf
 //     \maketitle
@@ -16,6 +17,7 @@
 //
 //     \backmatter             // unnumbered chapters, folios continue
 //     \chapter{Bibliography} ...
+//     \backcover{...}         // optional: the cover's counterpart, last
 //
 // It adds a chapter level above the article sectioning, numbers sections within
 // chapters (1.1, 1.2, ...) and figures and tables within chapters (Figure 1.1),
@@ -112,7 +114,11 @@
 //
 // The half-title is the title alone, smaller than on the title page and set a third
 // of the way down, with no author or date. Its verso is left blank, so the title page
-// after it still falls on a recto.
+// after it still falls on a recto. A book that wants its subtitle there too, under the
+// title and smaller again, says \set halftitlesubtitle {1}; by default it is left to
+// the title page.
+\set halftitlesubtitle {0}
+
 \def halftitle {
   \openpage
   {
@@ -120,6 +126,13 @@
     \def footline {}
     \vfil
     \centerline{\font lmroman 17 regular \doctitle}
+    \if {\= {\calc{halftitlesubtitle}} {1}}
+      \if {\= {\docsubtitle} {}}
+      \else
+        \vskip 8pt
+        \centerline{\font lmroman 12 regular \docsubtitle}
+      \fi
+    \fi
     \vfil
     \vfil
     \eject
@@ -145,6 +158,11 @@
   \def footline {}
   \vfil
   \centerline{\font lmroman 24 bold \doctitle}
+  \if {\= {\docsubtitle} {}}
+  \else
+    \vskip 12pt
+    \centerline{\font lmroman 16 regular \docsubtitle}
+  \fi
   \vskip 36pt
   \centerline{\font lmroman 14 regular \docauthor}
   \vskip 14pt
@@ -175,6 +193,59 @@
     \eject
   }
 }
+
+// ---- Covers --------------------------------------------------------------------
+// \frontcover[background][bleed]{drawing} makes one page that covers the whole
+// trim: no margins, no running head, no folio, and outside the page numbering, so a
+// half-title after it is still page i. It is built on the engine's \shipout, which
+// ships a box as a page of its own at the page's top-left corner without advancing
+// the folio. The page it was on is ended first, so the cover always stands alone.
+//
+// The drawing is the body of a \picture the size of the page, so everything in it is
+// placed absolutely: \rect, \line, \path and the rest draw the artwork, and \at puts
+// anything typeset — a title in any \font and \textcolor, or an \includegraphics
+// image — at a point of its own. The origin is the bottom-left corner of the trim and
+// y runs up. The drawing can read three variables, in points:
+//
+//     coverwidth, coverheight   the trim's width and height
+//     coverbleed                the bleed, 0 unless one was given
+//
+// so \at {\calc{coverwidth / 2} \calc{coverheight * 0.7}} {...} centres a title
+// across the page seven tenths of the way up. \thetitle, \thesubtitle and \theauthor
+// give back what \title, \subtitle and \author recorded, so the cover need not repeat
+// them.
+//
+// The background is any colour \fill accepts (a CSS name or #rrggbb); with none the
+// page is left unpainted. It is painted under the drawing across the trim and the
+// bleed.
+//
+// The bleed is for a cover sent to a printer on its own. Such a file's paper is the
+// trim plus the bleed on every side — \geometry paper:7.75x9.5 for a 7.5x9.25 book
+// with a 0.125in bleed — and \frontcover[#14213d][0.125in]{...} then insets the trim
+// by the bleed: the origin, coverwidth and coverheight are the trim's, while the
+// background and anything drawn below 0 or beyond coverwidth or coverheight run
+// out into the bleed, to be trimmed off. The same drawing set in the book itself,
+// with no bleed, lands on the trim unchanged.
+//
+// \backcover is the same page at the end of the book.
+\def coverpage bg bleed body {
+  \eject
+  {
+    \set coverbleed {\calc{\bleed}}
+    \set coverwidth {\calc{paperwidth - 2 * coverbleed}}
+    \set coverheight {\calc{paperheight - 2 * coverbleed}}
+    \shipout{\picture width:\calc{paperwidth} height:\calc{paperheight} {
+      \translate{\calc{coverbleed} \calc{coverbleed}}
+      \if {\= {\bg} {}}
+      \else
+        \group{\nostroke\fill{\bg}\rect{\calc{0 - coverbleed} \calc{0 - coverbleed} \calc{paperwidth} \calc{paperheight}}}
+      \fi
+      \body
+    }}
+  }
+}
+\def frontcover [background:] [bleed:0] body {\coverpage{\background}{\bleed}{\body}}
+\def backcover [background:] [bleed:0] body {\coverpage{\background}{\bleed}{\body}}
 
 // ---- Parts ---------------------------------------------------------------------
 // A part is a page of its own: "Part <roman>" over the part title, both centred and
@@ -249,6 +320,40 @@
   \submark{}
   \vskip 20pt plus 4pt minus 2pt
   \noindent\par
+}
+
+// ---- Epigraph ------------------------------------------------------------------
+// \epigraph{text}{source} sets an opening quotation, written straight after a
+// \chapter heading: the text on a narrower measure pushed to the right of the page,
+// and under it the source after an em dash, flush right. Four settings style it:
+//
+//     epigraphwidth        the measure, as a fraction of the text width (0.55)
+//     epigraphskip         the space after it, in points, before the text (18)
+//     epigraphfont t       how the text is set (italic)
+//     epigraphsourcefont s how the source is set (upright, as given)
+//
+// The first two are variables (\set epigraphwidth {0.5}); the last two are macros of
+// one argument (\def epigraphfont t {\small\italic{\t}}).
+\set epigraphwidth {0.55}
+\set epigraphskip {18}
+\def epigraphfont t {\italic{\t}}
+\def epigraphsourcefont s {\s}
+
+\def epigraph text source {
+  \par
+  {
+    \set leftskip {\calc{hsize * (1 - epigraphwidth)}}
+    \set rightskip {0 plus 1fil}
+    \set parindent {0}
+    \set parskip {0}
+    \noindent\epigraphfont{\text}\par
+    \vskip 3pt
+    \set leftskip {0}
+    \set rightskip {0}
+    \set parfillskip {0}
+    \noindent\hfill--- \epigraphsourcefont{\source}\par
+  }
+  \vskip \epigraphskip
 }
 
 // ---- Running head --------------------------------------------------------------

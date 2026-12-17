@@ -1557,6 +1557,12 @@ abstract class Typesetter:
     mode add box
     this
 
+  /** Ship `box` as a page of its own, bypassing the page builder — see [[DocumentMode.shipFrame]]. */
+  def shipFrame(box: Box): Typesetter =
+    ensureInitializedForContent()
+    document.shipFrame(box)
+    this
+
   def glue(
       naturalWidth: Double,
       stretch: Double = 0,
