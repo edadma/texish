@@ -5,7 +5,7 @@ import java.nio.file.{Files, Paths}
 
 import scala.collection.mutable.ArrayBuffer
 
-import io.github.edadma.texish.{Box, CharBox, CodeFile, Color, HBox, HeadlessTypesetter, TexishException, Typesetter}
+import io.github.edadma.texish.{Box, CharBox, CodeFile, Color, HBox, HeadlessTypesetter, ListingStrip, TexishException, Typesetter}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -106,6 +106,22 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
 
     "refuses a range and a region together" in {
       err(source, range = Some("1-2"), region = Some("main")) should include("not both")
+    }
+  }
+
+  "CodeFile.expandTabs" - {
+    "expands each tab to the next 8-column stop, as a terminal shows it" in {
+      CodeFile.expandTabs("one\ttwo\tthree") shouldBe "one     two     three"
+      CodeFile.expandTabs("\tx") shouldBe "        x"
+      CodeFile.expandTabs("1234567\tx") shouldBe "1234567 x"
+      CodeFile.expandTabs("12345678\tx") shouldBe "12345678        x"
+      CodeFile.expandTabs("a\t\tb") shouldBe "a               b"
+      CodeFile.expandTabs("no tabs") shouldBe "no tabs"
+    }
+
+    "is applied to a file's lines before dedenting, so the file's own columns are kept" in {
+      CodeFile.select("\tif x:\n\t\ty\n", None, None) shouldBe Right(Seq("if x:", "        y"))
+      CodeFile.select("  a\n\tb\n", None, None) shouldBe Right(Seq("a", "      b"))
     }
   }
 
@@ -242,10 +258,76 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
       }
     }
 
+    "takes the verbatim listing style, not the code one, exactly as the verbatim environment does" in {
+      val styles = "\\set codebackground {#f2f2f2}\n\\set verbatimbar {#9a9a9a}\n"
+      def strips(t: Capture) = t.added.collect { case s: ListingStrip => s }.toSeq
+      withFiles("hello.out" -> "out\n") { (t, proc) =>
+        proc.process(styles + "\\begin{verbatim}\nout\n\\end{verbatim}\n")
+        val viaEnv = strips(t)
+        viaEnv.length shouldBe 1
+        viaEnv.head.inset shouldBe 2.0 + 4.0 // the verbatim bar and the default padding
+        t.added.clear()
+        proc.process("\\verbatimfile{hello.out}")
+        val viaFile = strips(t)
+        viaFile.length shouldBe 1
+        viaFile.head.inset shouldBe viaEnv.head.inset // the bar, not the code tint (which would be 4.0)
+      }
+      withFiles("hello.out" -> "out\n") { (t, proc) =>
+        proc.process("\\set codebackground {#f2f2f2}\n\\verbatimfile{hello.out}")
+        strips(t) shouldBe empty // the code family does not reach a verbatim listing
+      }
+    }
+
+    "accepts the region and line options as \\codefile does" in {
+      withFiles("p.txt" -> source) { (t, proc) =>
+        proc.process("\\verbatimfile region:other {p.txt}")
+        lineTexts(t) shouldBe Seq("done()")
+      }
+    }
+
     "refuses lang:" in {
       withFiles("hello.out" -> "x\n") { (_, proc) =>
         (the[TexishException] thrownBy proc.process("\\verbatimfile lang:zap {hello.out}")).getMessage should
           include("unknown option 'lang:'")
+      }
+    }
+  }
+
+  "a tab in any listing expands to the next 8-column stop, not one space" - {
+    val expanded = "one     two     three"
+
+    "the verbatim environment" in {
+      withFiles() { (t, proc) =>
+        proc.process("\\begin{verbatim}\none\ttwo\tthree\n\\end{verbatim}\n")
+        lineTexts(t) shouldBe Seq(expanded)
+      }
+    }
+
+    "\\verbatimfile" in {
+      withFiles("tabs.out" -> "one\ttwo\tthree\n") { (t, proc) =>
+        proc.process("\\verbatimfile{tabs.out}")
+        lineTexts(t) shouldBe Seq(expanded)
+      }
+    }
+
+    "\\code and the code environment" in {
+      withFiles() { (t, proc) =>
+        proc.process("\\code{one\ttwo\tthree}")
+        lineTexts(t) shouldBe Seq(expanded)
+        t.added.clear()
+        proc.process("\\begin{code}\none\ttwo\tthree\n\\end{code}\n")
+        lineTexts(t) shouldBe Seq(expanded)
+      }
+    }
+
+    "\\codefile, highlighted or plain" in {
+      withFiles("zap.tmLanguage.json" -> zapGrammar, "a.zap" -> "zap\ttwo\n", "a.qqq" -> "one\ttwo\tthree\n") {
+        (t, proc) =>
+          proc.process("\\codefile{a.qqq}")
+          lineTexts(t) shouldBe Seq(expanded)
+          t.added.clear()
+          proc.process("\\codefile{a.zap}")
+          lineTexts(t) shouldBe Seq("zap     two")
       }
     }
   }

@@ -114,9 +114,12 @@ object NewEnvironmentPrimitive extends Primitive:
 /** Raw environments declared by the document live in their own global map `rawEnvStore`: name → a parameterless
   * `Macro` holding the unevaluated code run after the body has been read. The body itself goes to the global
   * variable `rawbody` as a `Text` value — never tokens — so backslashes, unbalanced braces and `//` survive
-  * exactly as written, ready to be stored and later re-read with `\scantokens`. */
+  * exactly as written, ready to be stored and later re-read with `\scantokens`. Beside it, the global variable
+  * `rawdir` holds the directory of the file the body was written in, so a replay can read the body as if from there
+  * (`\scantokens dir:{…}`) and its relative paths resolve as they would have where it was written. */
 private val RawEnvStoreName = "rawEnvStore"
 private val RawBodyName     = "rawbody"
+private val RawDirName      = "rawdir"
 
 private def rawEnvCode(proc: Processor, name: String): Option[Vector[Token]] =
   proc.handler.get(RawEnvStoreName) match
@@ -128,8 +131,10 @@ private def rawEnvCode(proc: Processor, name: String): Option[Vector[Token]] =
 
 /** `\newrawenvironment name {code}` — define an environment whose body is NOT processed where it is written:
   * `\begin{name}` reads the source literally up to the matching `\end{name}` (as the `verbatim` and `code`
-  * environments do), puts that text in the variable `rawbody`, and runs `code` in a group. The code typically
-  * stores the text (`\global\set store {\append{\store}{\rawbody}}`) for a later `\scantokens` to set — the
+  * environments do), puts that text in the variable `rawbody` and the directory of the file it was read from in
+  * `rawdir`, and runs `code` in a group. The code typically stores the text
+  * (`\global\set store {\append{\store}{\rawbody}}`), and the directory beside it, for a later
+  * `\scantokens dir:{…}` to set — the
   * mechanism LaTeX's answers/xsim packages build from writing a file and reading it back. Like every raw read,
   * the `\begin` must be on the input directly, not produced by a macro. The definition is global. */
 object NewRawEnvironmentPrimitive extends Primitive:
@@ -145,11 +150,28 @@ object NewRawEnvironmentPrimitive extends Primitive:
 /** `\scantokens{text}` — read a string as fresh input, in place: the argument is evaluated to its text and that
   * text is tokenized and processed as if it had been written here. This is ε-TeX's `\scantokens`, the counterpart
   * of `\newrawenvironment` (and of `\detokenize`): because the text is live input again, the raw readers inside it
-  * — `\code`, `\verb`, `\begin{code}` — read their bodies exactly as they would have from the file. */
+  * — `\code`, `\verb`, `\begin{code}` — read their bodies exactly as they would have from the file.
+  *
+  * `\scantokens dir:D {text}` reads the text as if from a file in directory `D`: a path inside it that resolves
+  * against the file holding the command (`\codefile`, `\verbatimfile`) resolves against `D`, as it would have where
+  * the text was written. That directory is what `\newrawenvironment` leaves in `rawdir`. Without `dir:` the text
+  * belongs to the file reading it now. (`\include`, `\use` and images resolve against the document, wherever they are
+  * read, so a replay does not change them.) The value is taken as text, not as a quantity, so `dir:{.}` is `.`. */
 object ScanTokensPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
+    proc.skipSpaces()
+    val dir: String | Null =
+      if !proc.hasMoreTokens then null
+      else
+        proc.peekToken() match
+          case Token.Text(s, _) if s.startsWith("dir:") =>
+            proc.nextToken()
+            val rest = s.substring(4)
+            val d    = if rest.nonEmpty then rest else Value.display(evalArg(proc, pos))
+            if d.trim.isEmpty then null else d.trim
+          case _ => null
     val text = Value.display(evalArg(proc, pos))
-    if text.nonEmpty then proc.processContent(text)
+    if text.nonEmpty then proc.processContent(text, dir)
 
 /** `\begin{name}` — open a fresh scope and run the environment's begin-code inside it, after reading and
   * substituting any declared arguments. The synthetic `BeginGroup` drives the normal scope machinery, so locals
@@ -167,8 +189,10 @@ object BeginPrimitive extends Primitive:
     // code in a group with the body held, as text, in `rawbody`.
     rawEnvCode(proc, name) match
       case Some(code) =>
+        val dir  = proc.sourceDir // the file the body is written in, while it is still on the stack
         val body = proc.readRawUntilEnd(name, pos)
         proc.handler.setGlobal(RawBodyName, Value.Text(body))
+        proc.handler.setGlobal(RawDirName, Value.Text(dir))
         proc.pushBack((Token.BeginGroup(pos) +: code) :+ Token.EndGroup(pos))
         return
       case None =>
