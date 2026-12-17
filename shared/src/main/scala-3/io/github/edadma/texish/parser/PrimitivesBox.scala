@@ -61,6 +61,8 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
   // hrule - 0 args but optional params. As in TeX the rule is 0.4pt high and 0pt deep unless height:/depth: say
   // otherwise (ascent:/descent: are accepted as synonyms). With no width: it runs to the width of the box it lands
   // in (the table width inside an \halign's \noalign; otherwise the hsize fallback). With width: that exact width.
+  // A horizontal rule is a vertical command, as in TeX (TeXbook ch. 25): met inside a paragraph it ends the
+  // paragraph first and goes on the vertical list below it, rather than into the line as a box.
   proc.registerPrimitive(
     "hrule",
     new Primitive {
@@ -69,6 +71,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val explicitWidth = opts.get("width").flatMap(points)
         val ascent        = opts.get("height").orElse(opts.get("ascent")).flatMap(points).getOrElse(0.4)
         val descent       = opts.get("depth").orElse(opts.get("descent")).flatMap(points).getOrElse(0.0)
+        t.paragraph()
         t.add(
           new RuleBox(t, explicitWidth.getOrElse(t.getNumber("hsize")), ascent, descent, t.currentColor,
             running = explicitWidth.isEmpty),

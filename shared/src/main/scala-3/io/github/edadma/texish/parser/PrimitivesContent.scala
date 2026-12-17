@@ -169,7 +169,8 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
     },
   )
 
-  // image - 1 arg
+  // image - 1 arg: an image at its natural size. Horizontal material, as \includegraphics is: met between
+  // paragraphs it begins one.
   proc.registerPrimitive(
     "image",
     new Primitive {
@@ -177,6 +178,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
         val arg = evalArg(proc, pos)
         arg match
           case Value.Text(path) =>
+            t.leaveVmode
             try t.image(resolveImagePath(proc, path))
             catch case e: ImageLoadException => handler.error(s"\\image: ${e.getMessage}", pos)
           case _                => handler.error("\\image expects a path", pos)
@@ -229,7 +231,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
 
   // usebitmap [width:… height:…] {name} — place a bitmap defined by \defbitmap, sized like \includegraphics
   // (one of width/height keeps the aspect ratio). An undefined name places nothing, so an image-less backend
-  // simply shows whatever the document drew instead.
+  // simply shows whatever the document drew instead. Like \includegraphics, a bitmap met between paragraphs begins one.
   proc.registerPrimitive(
     "usebitmap",
     new Primitive {
@@ -240,6 +242,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
         val name = Value.display(evalArg(proc, pos))
         proc.handler.get(name) match
           case Value.Native(b: InlineBitmap) =>
+            t.leaveVmode
             t.add(new HandleImageBox(t, b.handle, b.width, b.height, reqW, reqH, None))
           case _ =>
     },
@@ -249,13 +252,16 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
   // `urlcolor` changes it, and an empty one leaves the text its surrounding colour, as a printed book wants) and wrap
   // it so that, in PDF output, the drawn region becomes a clickable annotation pointing at uri. The uri is read
   // verbatim — it may contain // (otherwise a comment), ~, % and other specials — while the text is ordinary
-  // markup. On a backend without annotations the text just draws blue.
+  // markup. On a backend without annotations the text just draws blue. The link is horizontal material, so in
+  // vertical mode it begins a paragraph, as hyperref's does — on the vertical list it would stand as a line of its
+  // own, apart from the text after it.
   proc.registerPrimitive(
     "href",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val uri  = proc.readRawArgument(pos)
         val body = proc.readArgument(pos)
+        handler.leaveVmode()
         handler.flushPendingSpace()
         t.hbox(null)
         t.enter()
@@ -269,11 +275,13 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
 
   // url {uri} - typeset the URL itself, in the monospaced face and blue (or `urlcolor`), as a link to itself. The argument is
   // read verbatim and set literally (no ligatures, no re-tokenizing), so the address appears exactly as written.
+  // Like \href it begins a paragraph in vertical mode.
   proc.registerPrimitive(
     "url",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val uri = proc.readRawArgument(pos)
+        handler.leaveVmode()
         handler.flushPendingSpace()
         t.hbox(null)
         t.enter()

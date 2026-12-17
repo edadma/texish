@@ -348,7 +348,7 @@ object Bibtex:
             sb += c // \& \% \$ \# \_ \{ \} and \\
             i += 2
         case '{' | '}' => i += 1
-        case '~'       => sb += ' '; i += 1
+        case '~'       => sb += '\u00A0'; i += 1
         case '-' if raw.startsWith("---", i) => sb += '—'; i += 3
         case '-' if raw.startsWith("--", i)  => sb += '–'; i += 2
         case '`' if raw.startsWith("``", i)  => sb += '“'; i += 2

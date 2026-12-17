@@ -574,6 +574,11 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       typesetter add box
       newlineCount = 0
 
+  /** Begin a paragraph for horizontal material met in vertical mode, as [[link]] does — but not while output is
+    * suppressed or captured, where nothing is set and a paragraph opened would be empty. */
+  def leaveVmode(): Unit =
+    if !suppressed && !capturing then typesetter.leaveVmode
+
   /** Set what `emit` produces as a hyperlink: in a box of its own, wrapped in a [[LinkBox]] to `target` — a URI, or
     * with `internal` the name of a destination in this document — and drawn in `color` when there is one (the
     * surrounding colour otherwise). Where a box cannot go — output suppressed while an expression is evaluated, text

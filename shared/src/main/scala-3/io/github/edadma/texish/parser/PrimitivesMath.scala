@@ -669,12 +669,15 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
   proc.registerPrimitive("omit", SimplePrimitive(() => t.op("omit")))
 
   // halign - 1 body arg: a template line, then rows. The body's braces are a group, as in TeX; each cell is a
-  // group of its own inside it.
+  // group of its own inside it. Its rows are lines of the vertical list, so — like \hrule, and as in TeX, where
+  // \halign is a vertical command — met inside a paragraph it ends the paragraph first.
   proc.registerPrimitive(
     "halign",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        runAlignment(proc, t, stripOuterBraces(proc.readArgument(pos)))
+        val body = stripOuterBraces(proc.readArgument(pos))
+        t.paragraph()
+        runAlignment(proc, t, body)
     },
   )
 

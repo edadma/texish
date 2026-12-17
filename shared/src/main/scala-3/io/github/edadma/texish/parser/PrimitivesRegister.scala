@@ -109,13 +109,16 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
 
   // unhbox name / unvbox name - splice the saved box's contents directly into the current list (rather than
   // nesting the box itself), then empty the register. unhbox requires an \hbox register, unvbox a \vbox.
+  // As in TeX, \unhbox is a horizontal command — in vertical mode it begins a paragraph, so the spliced material
+  // lands in a line rather than loose on the vertical list — and \unvbox a vertical one: inside a paragraph it ends
+  // the paragraph first, as \vskip does, so the vertical material lands on the vertical list, not in a line.
   proc.registerPrimitive(
     "unhbox",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = proc.readIdentifier(pos)
         boxRegister(proc, handler, name, "unhbox", pos) match
-          case hb: HBox => hb.boxes.foreach(t.add)
+          case hb: HBox => t.leaveVmode; hb.boxes.foreach(t.add)
           case _        => handler.error(s"\\unhbox: '$name' is not an \\hbox", pos)
         proc.handler.set(name, Value.Undefined)
     },
@@ -126,7 +129,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = proc.readIdentifier(pos)
         boxRegister(proc, handler, name, "unvbox", pos) match
-          case vb: VerticalBox => vb.boxes.foreach(t.add)
+          case vb: VerticalBox => t.paragraph(); vb.boxes.foreach(t.add)
           case _               => handler.error(s"\\unvbox: '$name' is not a \\vbox or \\vtop", pos)
         proc.handler.set(name, Value.Undefined)
     },
@@ -196,11 +199,13 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
 
   // \discretionary{pre}{post}{no-break} — the author's break point. If the line breaker breaks here, `pre` ends
   // the line and `post` opens the next; otherwise `no-break` shows in place. Compound words, breakable URLs, and
-  // respelled hyphenations all reduce to this.
+  // respelled hyphenations all reduce to this. A horizontal command, as in TeX: in vertical mode it begins a
+  // paragraph (on the vertical list a discretionary is meaningless, and its no-break text vanished).
   proc.registerPrimitive(
     "discretionary",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
+        t.leaveVmode
         val pre     = typesetGroupBoxes(proc, t, pos)
         val post    = typesetGroupBoxes(proc, t, pos)
         val noBreak = typesetGroupBoxes(proc, t, pos)
@@ -211,11 +216,13 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
   // \softhyphen — a discretionary hyphen: a break point that, if taken, ends the line with a hyphen in the
   // current font and nothing on the next line. It is \discretionary{-}{}{} with the hyphen drawn from the active
   // face. (TeX spells this \-, but texish reserves \- for subtraction, so the command is named in full.) In a
-  // monospace face the break stays but draws no hyphen, as TeX's \- does in a font whose \hyphenchar is -1.
+  // monospace face the break stays but draws no hyphen, as TeX's \- does in a font whose \hyphenchar is -1. Like
+  // \discretionary it begins a paragraph in vertical mode.
   proc.registerPrimitive(
     "softhyphen",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
+        t.leaveVmode
         val pre = if t.isMonospace(t.currentFont) then Seq.empty else Seq(new CharBox(t, "-"))
         t.add(new DiscretionaryBox(pre, Seq.empty, Seq.empty))
     },
@@ -224,7 +231,9 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
   // Leaders fill a flexible space with repeated copies of a box instead of leaving it blank — TeX's \leaders
   // (\cleaders, \xleaders) family. Each reads the unit box (the next \hbox/\vbox) then a glue spec giving the
   // space to fill (usually a fil-stretch glue so it spans whatever slack the line has). \leaders aligns copies to
-  // a page-anchored grid, \cleaders centres them, \xleaders spreads the leftover space between them.
+  // a page-anchored grid, \cleaders centres them, \xleaders spreads the leftover space between them. Leaders here
+  // are horizontal glue only, so like \hskip they begin a paragraph in vertical mode — and so do \dotfill and
+  // \hrulefill, which LaTeX opens with \leavevmode.
   def leaderPrimitive(kind: LeaderKind): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
@@ -233,6 +242,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
             val argPos = argumentPos(proc, pos)
             glueArg(proc, pos) match
               case Some(g) =>
+                t.leaveVmode
                 t.add(new LeaderGlue(b, kind, g.naturalSize, g.stretch, g.shrink, g.stretchOrder, g.shrinkOrder))
               case None => handler.error("leaders expect a glue after the unit box", argPos)
           case null =>
@@ -249,6 +259,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val unit = new HBox(Seq(new CharBox(t, "."), HSpaceBox(t.currentFont.size * 0.4)))
+        t.leaveVmode
         t.add(new LeaderGlue(unit, LeaderKind.Centered, 0, 1, 0, 1))
     },
   )
@@ -259,6 +270,7 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     "hrulefill",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
+        t.leaveVmode
         t.add(new LeaderGlue(new RuleBox(t, 0, 0.4, 0), LeaderKind.Aligned, 0, 1, 0, 1))
     },
   )
@@ -266,10 +278,13 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
   // The TeX math-spacing commands: \, thin (3mu), \: medium (4mu), \; thick (5mu), \! negative thin (-3mu).
   // A mu is 1/18 em and em is the current font size, so these scale with the font. Rigid horizontal spaces that
   // work in math or text — the manual spaces you reach for between a coefficient and a species, around an
-  // operator, and so on.
-  def mathSpace(mu: Double): Primitive =
+  // operator, and so on. In vertical mode they begin no paragraph, as LaTeX's do not: there \, is a \kern, which in
+  // vertical mode is a vertical kern.
+  def mathSpace(mu: Double, horizontal: Boolean = false): Primitive =
     new Primitive {
-      def execute(proc: Processor, pos: CharReader): Unit = t.add(HSpaceBox(t.currentFont.size * mu / 18))
+      def execute(proc: Processor, pos: CharReader): Unit =
+        if horizontal then t.leaveVmode
+        t.add(HSpaceBox(t.currentFont.size * mu / 18))
     }
   proc.registerPrimitive(",", mathSpace(3))
   proc.registerPrimitive(":", mathSpace(4))
@@ -277,9 +292,10 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
   proc.registerPrimitive("!", mathSpace(-3))
 
   // \quad is a 1em space and \qquad a 2em space (18mu and 36mu, since a mu is 1/18 em) — the wide manual gaps
-  // TeX uses to set formulas or examples apart on a line.
-  proc.registerPrimitive("quad", mathSpace(18))
-  proc.registerPrimitive("qquad", mathSpace(36))
+  // TeX uses to set formulas or examples apart on a line. Plain TeX defines them as \hskip, so unlike \, they are
+  // horizontal commands: in vertical mode they begin a paragraph, the space opening its first line.
+  proc.registerPrimitive("quad", mathSpace(18, horizontal = true))
+  proc.registerPrimitive("qquad", mathSpace(36, horizontal = true))
 
   // lower / raise - shift the following box (an \hbox or \vbox) down / up by a dimension, e.g.
   // \lower.5ex\hbox{E}. The box keeps its own width and height; only where it draws moves. A shifted box is
