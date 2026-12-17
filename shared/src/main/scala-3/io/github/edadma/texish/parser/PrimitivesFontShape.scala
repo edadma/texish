@@ -218,6 +218,59 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
     },
   )
 
+  // \codefile lang:L lines:A-B region:R {path} and \verbatimfile lines:A-B region:R {path} - a listing read from a
+  // file, so a book shows the very source its tests run. The path is relative to the directory of the file holding
+  // the command (an \include'd chapter names its code relative to itself); an absolute path is used as given. The
+  // whole file is taken, or a 1-based inclusive line range, or a region marked in the source by `// tag::R[]` …
+  // `// end::R[]` comment lines (see CodeFile); marker lines never appear, and the selection's common indentation is
+  // stripped. \codefile highlights it as \code[L] does, the language defaulting to the file's extension when a
+  // grammar of that name exists (else plain); \verbatimfile sets it plain, as the verbatim environment does.
+  def readListing(cmd: String, allowed: Set[String], pos: CharReader): (Map[String, String], String, Seq[String]) =
+    val dir  = proc.sourceDir // before the arguments are read, while the command's own file is still on the stack
+    val opts = proc.readOptionalParams(pos).map { (k, v) =>
+      if !allowed(k) then
+        handler.error(s"\\$cmd: unknown option '$k:' (it takes ${allowed.toSeq.sorted.map(_ + ":").mkString(", ")})", pos)
+      k -> (v match
+        case Value.Num(n) if n == n.toLong => n.toLong.toString
+        case _                              => Value.display(v).trim)
+    }
+    val path = evalArg(proc, pos) match
+      case Value.Text(p) if p.trim.nonEmpty => p.trim
+      case _                                => handler.error(s"\\$cmd expects a file path", pos)
+    val file =
+      val p = io.github.edadma.path.Path(path)
+      if p.isAbsolute then path else (io.github.edadma.path.Path(dir) / p).toPlatformString
+    val text =
+      try new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)), "UTF-8")
+      catch case _: Exception => handler.error(s"\\$cmd: cannot read file '$path' (looked for $file)", pos)
+    CodeFile.select(text, opts.get("lines"), opts.get("region")) match
+      case Right(lines) => (opts, path, lines)
+      case Left(msg)    => handler.error(s"\\$cmd{$path}: $msg", pos)
+
+  proc.registerPrimitive(
+    "codefile",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val (opts, path, lines) = readListing("codefile", Set("lang", "lines", "region"), pos)
+        val lang = opts.getOrElse(
+          "lang", {
+            val guess = CodeFile.languageFor(path)
+            if guess.nonEmpty && CodeHighlight.forLanguage(guess, proc.currentDir).isRight then guess else ""
+          },
+        )
+        handler.placeCode(lang, lines.mkString("\n"), pos, proc.currentDir)
+    },
+  )
+
+  proc.registerPrimitive(
+    "verbatimfile",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val (_, _, lines) = readListing("verbatimfile", Set("lines", "region"), pos)
+        handler.placeVerbatim(lines)
+    },
+  )
+
   // underline - 1 body arg. In math mode it draws a full-width rule under a math sub-formula (the companion of
   // \overline); in text it wraps the content in an underlined hbox. The rule case keeps the content's class
   // spacing by entering as an Ord atom.

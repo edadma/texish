@@ -1,0 +1,251 @@
+package io.github.edadma.texish.parser
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Paths}
+
+import scala.collection.mutable.ArrayBuffer
+
+import io.github.edadma.texish.{Box, CharBox, CodeFile, Color, HBox, HeadlessTypesetter, TexishException, Typesetter}
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should.Matchers
+
+/** Listings read from a file: `\codefile` and `\verbatimfile`, and the CodeFile selection behind them (line ranges,
+  * `// tag::name[]` … `// end::name[]` regions, marker stripping, dedent). */
+class CodeFileTests extends AnyFreeSpec with Matchers:
+
+  private val source =
+    """object Main:
+      |  // tag::main[]
+      |  def main(): Unit =
+      |    // tag::body[]
+      |    val x = 1
+      |
+      |    println(x)
+      |    // end::body[]
+      |    # tag::other[]
+      |    done()
+      |    # end::other[]
+      |  // end::main[]
+      |""".stripMargin
+
+  private def sel(range: Option[String] = None, region: Option[String] = None): Seq[String] =
+    CodeFile.select(source, range, region).fold(msg => fail(msg), identity)
+
+  private def err(text: String, range: Option[String] = None, region: Option[String] = None): String =
+    CodeFile.select(text, range, region).fold(identity, ls => fail(s"expected an error, got $ls"))
+
+  "CodeFile.select" - {
+    "takes the whole file without its marker lines" in {
+      sel() shouldBe Seq("object Main:", "  def main(): Unit =", "    val x = 1", "", "    println(x)", "    done()")
+    }
+
+    "takes an inclusive 1-based line range, numbered as in the file" in {
+      sel(range = Some("5-7")) shouldBe Seq("val x = 1", "", "println(x)")
+      sel(range = Some("1")) shouldBe Seq("object Main:")
+    }
+
+    "takes open-ended ranges" in {
+      sel(range = Some("10-")) shouldBe Seq("done()")
+      sel(range = Some("-1")) shouldBe Seq("object Main:")
+    }
+
+    "drops marker lines inside a range" in {
+      sel(range = Some("3-6")) shouldBe Seq("def main(): Unit =", "  val x = 1")
+    }
+
+    "takes a region, dedented" in {
+      sel(region = Some("body")) shouldBe Seq("val x = 1", "", "println(x)")
+    }
+
+    "strips the markers of nested and other regions from a region" in {
+      sel(region = Some("main")) shouldBe Seq("def main(): Unit =", "  val x = 1", "", "  println(x)", "  done()")
+    }
+
+    "recognises # markers as well as //" in {
+      sel(region = Some("other")) shouldBe Seq("done()")
+    }
+
+    "joins the pieces of a region tagged more than once" in {
+      val text = "// tag::a[]\none\n// end::a[]\ntwo\n// tag::a[]\nthree\n// end::a[]\n"
+      CodeFile.select(text, None, Some("a")) shouldBe Right(Seq("one", "three"))
+    }
+
+    "keeps a line that merely mentions a marker" in {
+      CodeFile.marker("""println("// tag::x[]")""") shouldBe None
+      CodeFile.marker("  // tag::x[]  ") shouldBe Some(("tag", "x"))
+      CodeFile.marker("-- end::x.y-z[]") shouldBe Some(("end", "x.y-z"))
+    }
+
+    "dedents by the common leading whitespace only" in {
+      CodeFile.dedent(Seq("    a", "      b", "", "    c")) shouldBe Seq("a", "  b", "", "c")
+    }
+
+    "tolerates CRLF line endings" in {
+      CodeFile.select("a\r\n// tag::r[]\r\n  b\r\n// end::r[]\r\n", None, Some("r")) shouldBe Right(Seq("b"))
+    }
+
+    "reports an unknown region, naming the ones there are" in {
+      val e = err(source, region = Some("nope"))
+      e should include("no region 'nope'")
+      e should include("main, body, other")
+    }
+
+    "reports an unclosed region" in {
+      err("// tag::r[]\nx\n", region = Some("r")) should include("never closed")
+    }
+
+    "reports an empty region" in {
+      err("// tag::r[]\n// end::r[]\n", region = Some("r")) should include("region 'r' is empty")
+    }
+
+    "reports an empty range" in {
+      err(source, range = Some("7-5")) should include("empty line range")
+      err(source, range = Some("40-50")) should include("empty line range")
+      err(source, range = Some("x")) should include("bad line range")
+    }
+
+    "refuses a range and a region together" in {
+      err(source, range = Some("1-2"), region = Some("main")) should include("not both")
+    }
+  }
+
+  "CodeFile.languageFor" - {
+    "takes the extension, mapping the few that differ from a grammar name" in {
+      CodeFile.languageFor("programs/ch01/hello.avin") shouldBe "avin"
+      CodeFile.languageFor("a/b.py") shouldBe "python"
+      CodeFile.languageFor("Makefile") shouldBe ""
+    }
+  }
+
+  // ---- the primitives ----
+
+  private class Capture extends HeadlessTypesetter:
+    val added = ArrayBuffer[Box]()
+    override infix def add(box: Box): Typesetter =
+      added += box
+      super.add(box)
+
+  private def lineTexts(t: Capture): Seq[String] =
+    t.added.collect { case h: HBox => h.boxes.map(_.asInstanceOf[CharBox].text).mkString }.toSeq
+
+  private val zapGrammar =
+    """{"scopeName": "source.zap", "patterns": [{"match": "\\bzap\\b", "name": "keyword.control.zap"}]}"""
+
+  /** A fixture whose document directory is a fresh temp directory holding the given (relative path -> content) files. */
+  private def withFiles(files: (String, String)*)(body: (Capture, Processor) => Unit): Unit =
+    val dir = Files.createTempDirectory("texish-codefile-")
+    files.foreach { (name, content) =>
+      val p = dir.resolve(name)
+      Files.createDirectories(p.getParent)
+      Files.write(p, content.getBytes(StandardCharsets.UTF_8))
+    }
+    val t       = new Capture
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    proc.setBaseDir(dir.toString)
+    body(t, proc)
+
+  "\\codefile" - {
+    "sets a whole file, one line box per line, in the code face" in {
+      withFiles("hello.txt" -> "first\n  second\n") { (t, proc) =>
+        proc.process("\\codefile{hello.txt}")
+        lineTexts(t) shouldBe Seq("first", "  second")
+        proc.process("\\code{x}")
+        val fonts = t.added.collect { case h: HBox => h.boxes.head.asInstanceOf[CharBox].font }
+        fonts.distinct.length shouldBe 1 // the face \code sets in
+      }
+    }
+
+    "takes lines: and region: options" in {
+      withFiles("p.txt" -> source) { (t, proc) =>
+        proc.process("\\codefile lines:5-7 {p.txt}")
+        lineTexts(t) shouldBe Seq("val x = 1", " ", "println(x)") // an empty line is set as one space
+        t.added.clear()
+        proc.process("\\codefile region:other {p.txt}")
+        lineTexts(t) shouldBe Seq("done()")
+        t.added.clear()
+        proc.process("\\codefile lines:3 {p.txt}")
+        lineTexts(t) shouldBe Seq("def main(): Unit =")
+      }
+    }
+
+    "highlights by the file's extension when a grammar of that name is found" in {
+      withFiles("zap.tmLanguage.json" -> zapGrammar, "a.zap" -> "zap here\n") { (t, proc) =>
+        proc.process("\\codefile{a.zap}")
+        val runs = t.added.collect { case h: HBox => h }.head.boxes.map(_.asInstanceOf[CharBox])
+        runs.find(_.text == "zap").get.color shouldBe Color("#a626a4")
+      }
+    }
+
+    "takes an explicit lang:" in {
+      withFiles("zap.tmLanguage.json" -> zapGrammar, "a.txt" -> "zap here\n") { (t, proc) =>
+        proc.process("\\codefile lang:zap {a.txt}")
+        val runs = t.added.collect { case h: HBox => h }.head.boxes.map(_.asInstanceOf[CharBox])
+        runs.find(_.text == "zap").get.color shouldBe Color("#a626a4")
+      }
+    }
+
+    "sets an unknown extension plain rather than failing" in {
+      withFiles("a.qqq" -> "x y\n") { (t, proc) =>
+        proc.process("\\codefile{a.qqq}")
+        lineTexts(t) shouldBe Seq("x y")
+      }
+    }
+
+    "resolves its path against the directory of the included file that holds it" in {
+      withFiles(
+        "chapters/ch01.texish" -> "\\codefile{../code/ch01/hello.txt}\n\\verbatimfile{hello.out}\n",
+        "chapters/hello.out"   -> "chapter output\n",
+        "hello.out"            -> "document output\n",
+        "code/ch01/hello.txt"  -> "chapter code\n",
+      ) { (t, proc) =>
+        proc.process("\\include{chapters/ch01.texish}\n\\verbatimfile{hello.out}\n")
+        lineTexts(t) shouldBe Seq("chapter code", "chapter output", "document output")
+      }
+    }
+
+    "reports a missing file" in {
+      withFiles() { (_, proc) =>
+        val e = the[TexishException] thrownBy proc.process("\\codefile{gone.avin}")
+        e.getMessage should include("cannot read file 'gone.avin'")
+      }
+    }
+
+    "reports an unknown region, an empty range and an unknown option" in {
+      withFiles("p.txt" -> source) { (_, proc) =>
+        (the[TexishException] thrownBy proc.process("\\codefile region:nope {p.txt}")).getMessage should
+          include("no region 'nope'")
+        (the[TexishException] thrownBy proc.process("\\codefile lines:9-2 {p.txt}")).getMessage should
+          include("empty line range")
+        (the[TexishException] thrownBy proc.process("\\codefile colour:red {p.txt}")).getMessage should
+          include("unknown option 'colour:'")
+      }
+    }
+  }
+
+  "\\verbatimfile" - {
+    "sets a file plain in the typewriter face, like the verbatim environment" in {
+      withFiles("hello.out" -> "Hello, world!\n") { (t, proc) =>
+        proc.process("\\verbatimfile{hello.out}")
+        lineTexts(t) shouldBe Seq("Hello, world!")
+      }
+      withFiles() { (t, proc) =>
+        proc.process("\\begin{verbatim}\nHello, world!\n\\end{verbatim}")
+        val viaEnv = t.added.collect { case h: HBox => h }.head.boxes.head.asInstanceOf[CharBox]
+        withFiles("hello.out" -> "Hello, world!\n") { (t2, proc2) =>
+          proc2.process("\\verbatimfile{hello.out}")
+          val viaFile = t2.added.collect { case h: HBox => h }.head.boxes.head.asInstanceOf[CharBox]
+          viaFile.font shouldBe viaEnv.font
+          viaFile.color shouldBe viaEnv.color
+        }
+      }
+    }
+
+    "refuses lang:" in {
+      withFiles("hello.out" -> "x\n") { (_, proc) =>
+        (the[TexishException] thrownBy proc.process("\\verbatimfile lang:zap {hello.out}")).getMessage should
+          include("unknown option 'lang:'")
+      }
+    }
+  }

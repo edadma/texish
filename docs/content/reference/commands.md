@@ -477,8 +477,21 @@ penalties, and so on).
 |---------|--------|
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
+| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) |
+| `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — for a program's output |
 
-Both read their text raw from the input, so — like LaTeX's `\verb` — they cannot be produced by a
+`\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
+holds the command, so an `\include`d chapter names its code relative to itself. All options are
+optional: with none the whole file is set. `lines:` takes a 1-based inclusive range — `5`, `3-10`,
+`3-` (to the end) or `-10` — numbered as an editor shows the file. `region:` takes the lines between
+`tag::R[]` and `end::R[]` marker lines (Asciidoctor's convention), each a line comment on its own
+line: `// tag::loop[]`, `# end::loop[]` (`//`, `#`, `--` and `;` open one). A region may be tagged
+more than once (its pieces are joined) and regions may nest. Marker lines — of every region — never
+appear in the listing; leading and trailing blank lines are dropped and the common indentation is
+stripped. A missing file, an unknown or unclosed region, an empty range, and `lines:` with
+`region:` together are errors.
+
+`\verb` and `\code` read their text raw from the input, so — like LaTeX's `\verb` — they cannot be produced by a
 macro. `\code` styles a listing by the theme named in `codetheme` (`\set codetheme {print}`); the
 `code` environment takes its language from `codelang`.
 

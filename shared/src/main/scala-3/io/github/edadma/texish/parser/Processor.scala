@@ -960,9 +960,17 @@ class Processor(val handler: Handler):
 
     out.toString
 
-  /** Push a tokenizer onto the source stack (used by \include) */
-  def pushTokenizer(tokenizer: Tokenizer): Unit =
-    tokenSources.push(TokenizerSource(tokenizer))
+  /** Push a tokenizer onto the source stack (used by \include); `dir` is the directory of the file it reads. */
+  def pushTokenizer(tokenizer: Tokenizer, dir: String | Null = null): Unit =
+    tokenSources.push(TokenizerSource(tokenizer, dir))
+
+  /** The directory of the FILE whose text is being read right now — the innermost `\include`d file or `\use`d
+    * module still on the source stack, else [[currentDir]]. Unlike [[currentDir]] (which `\include` leaves alone, so
+    * `\use`, `\image` and `\include` in an included file keep resolving against the document), this follows
+    * `\include`; it is what a listing read from a file (`\codefile`) resolves its path against, so a chapter file
+    * names its code relative to itself. A macro's tokens count as the file that invokes the macro. */
+  def sourceDir: String =
+    tokenSources.iterator.collectFirst { case s: TokenizerSource if s.dir != null => s.dir.nn }.getOrElse(currentDir)
 
   /** The directory of the file currently being processed — the innermost active `\use` module, or the top-level
     * document's directory, or "." if the host set no base. Relative `\use` resolution starts here. */
@@ -989,7 +997,7 @@ class Processor(val handler: Handler):
     val savedCode   = codeSyntax
     val minDepth    = tokenSources.size
     dirStack.push(dir)
-    tokenSources.push(TokenizerSource(Tokenizer(content, activeChars)))
+    tokenSources.push(TokenizerSource(Tokenizer(content, activeChars), dir))
     handler.suppressOutput(true)
     inModuleLoad = true
     codeSyntax = false
@@ -1510,7 +1518,9 @@ trait TokenSource:
   def readRawUntilEnd(name: String): Option[String] = None
   def readOptionalRawBracket(): Option[String] = None
 
-class TokenizerSource(val tokenizer: Tokenizer) extends TokenSource:
+/** A tokenizer on the source stack. `dir` is the directory of the file it reads, when it reads one (an `\include`d
+  * file, a `\use`d module) — what [[Processor.sourceDir]] answers while its tokens are being read. */
+class TokenizerSource(val tokenizer: Tokenizer, val dir: String | Null = null) extends TokenSource:
   def peek: Token = tokenizer.peek
   def next(): Token = tokenizer.next()
   def atEnd: Boolean = tokenizer.atEnd
