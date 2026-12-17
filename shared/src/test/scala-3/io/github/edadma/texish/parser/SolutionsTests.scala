@@ -4,6 +4,9 @@ import io.github.edadma.texish.{HeadlessTypesetter, Passes}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+
 import scala.collection.mutable.ArrayBuffer
 
 /** The `solutions` package (packages/solutions.texish) and the two engine primitives it is built from:
@@ -24,7 +27,7 @@ class SolutionsTests extends AnyFreeSpec with Matchers:
   /** Run a document to a fixed point, returning each shipped sheet's drawn text with the spaces removed (so a check
     * does not depend on how the drawer splits a line into strings).
     */
-  private def run(src: String): Seq[String] =
+  private def run(src: String, baseDir: Option[String] = None): Seq[String] =
     var out = Seq.empty[String]
 
     Console.withOut(new java.io.ByteArrayOutputStream) {
@@ -32,6 +35,7 @@ class SolutionsTests extends AnyFreeSpec with Matchers:
         val handler = new TypesetterHandler(t)
         val proc    = new Processor(handler)
         registerTypesettingPrimitives(proc, handler)
+        baseDir.foreach(proc.setBaseDir)
         proc.process(src + "\n")
         t.end()
         out = t.sheets.map(_.mkString.replace(" ", "")).toSeq.filter(_.nonEmpty)
@@ -141,4 +145,60 @@ class SolutionsTests extends AnyFreeSpec with Matchers:
     pages.mkString should include("KEPTRAW")
     // ... and read back as input, where \code reads its own body raw and a // outside it is a comment again
     pages.mkString should include("""BEFOREa{b}\cAFTER""")
+  }
+
+  /** A fresh document directory holding the given (relative path -> content) files. */
+  private def docDir(files: (String, String)*): String =
+    val dir = Files.createTempDirectory("texish-solutions-")
+    files.foreach { (name, content) =>
+      val p = dir.resolve(name)
+      Files.createDirectories(p.getParent)
+      Files.write(p, content.getBytes(StandardCharsets.UTF_8))
+    }
+    dir.toString
+
+  "a solution written in an included chapter resolves its file paths against that chapter when printed at the back" in {
+    val dir = docDir(
+      "chapters/c.texish" ->
+        """\chapter{Gamma}
+          |\section{Third}
+          |\begin{exercise}
+          |Do GAMMAONE.
+          |\end{exercise}
+          |\begin{solution}
+          |SOLCODE
+          |\codefile{../code/x.avin}
+          |\verbatimfile{out.txt}
+          |\end{solution}
+          |""".stripMargin,
+      "code/x.avin"      -> "CHAPCODE\n",
+      "chapters/out.txt" -> "CHAPOUT\n",
+      "out.txt"          -> "DOCOUT\n", // where the printing file would look: must NOT be the one set
+    )
+    val pages = run(
+      preamble + "\\mainmatter\n\\include{chapters/c.texish}\n\\backmatter\n\\chapter{Solutions}\n\\printsolutions\n",
+      Some(dir),
+    )
+    val back = pages.last
+    pages.init.mkString should not include "SOLCODE"
+    back should include("SOLCODE")
+    back should include("CHAPCODE")
+    back should include("CHAPOUT")
+    back should not include "DOCOUT"
+  }
+
+  "\\newrawenvironment leaves the body's directory in \\rawdir, and \\scantokens dir: reads a text as if from there" in {
+    val dir = docDir(
+      "sub/part.texish" -> "\\begin{keep}\\verbatimfile{here.txt}\\end{keep}\n",
+      "sub/here.txt"    -> "SUBFILE\n",
+      "here.txt"        -> "TOPFILE\n",
+    )
+    val src =
+      "\\newrawenvironment keep {\\global\\set kept {\\rawbody}\\global\\set keptdir {\\rawdir}}\n" +
+        "\\include{sub/part.texish}\n" +
+        "\\scantokens{\\kept}\n" +                     // no dir: the text belongs to the file reading it
+        "\\scantokens dir:{\\keptdir} {\\kept}\n"      // as if from the file it was written in
+    val all = run(src, Some(dir)).mkString
+    all.indexOf("TOPFILE") should be >= 0
+    all.indexOf("SUBFILE") should be > all.indexOf("TOPFILE")
   }
