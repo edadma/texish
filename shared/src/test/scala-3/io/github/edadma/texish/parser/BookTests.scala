@@ -311,3 +311,40 @@ class BookTests extends AnyFreeSpec with Matchers:
     drawn should contain("ii")
     drawn should contain("iii")
   }
+
+  "a float in an unnumbered chapter numbers plainly, not as chapter 0; a numbered chapter prefixes its number" in {
+    val t = run(
+      "\\mainmatter\n\\chapter*{Introduction}\n\\table[h]{x\\caption{Intro}\\label{tbl:i}}\nSee \\ref{tbl:i}.\n\n" +
+        "\\chapter{One}\n\\table[h]{y\\caption{First}\\label{tbl:a}}\nSee \\ref{tbl:a}.\n\n" +
+        "\\chapter*{Afterword}\n\\figure[h]{z\\caption{Late}}\nend",
+    )
+    val drawn = t.drawn.map(_._1).toSeq
+    drawn should not contain "0.1:"
+    drawn.count(_ == "1:") shouldBe 2 // Table 1 in the Introduction, Figure 1 in the Afterword
+    drawn should contain("1.1:")
+    drawn should contain("1.1.") // the \ref to the chapter's table
+    drawn should contain("1.")   // and to the Introduction's
+  }
+
+  "a caption written straight after a picture sets beneath it, flush with the margin" in {
+    val t       = run("\\mainmatter\n\\chapter{One}\n\\figure[h]{\\vrule width:60pt height:20pt \\caption{A picture.}}\nend")
+    val chapter = t.drawn.find(_._1 == "Chapter").get
+    val figure  = t.drawn.find(_._1 == "Figure").get
+    figure._2 shouldBe chapter._2 // not beside the rule, not indented
+  }
+
+  "a float kept here is held off the text above and below by intextsep" in {
+    val t      = run("\\mainmatter\n\\chapter{One}\nbefore\n\n\\table[h]{\\noindent inside}\n\n\\noindent after")
+    def y(s: String) = t.drawn.find(_._1 == s).get._3
+    val bls    = t.getGlue("baselineskip").naturalSize
+    val sep    = t.getGlue("intextsep").naturalSize
+    (y("inside") - y("before")) should be >= (bls + sep - 1e-6)
+    (y("after") - y("inside")) should be >= (bls + sep - 1e-6)
+  }
+
+  "\\addvspace adds space between blocks but nothing inside a line" in {
+    val t = run("\\mainmatter\n\\chapter{One}\n\\noindent a\n\n\\addvspace{30}\\noindent b\\hbox{c\\addvspace{30}\\hskip 2pt d}")
+    def at(s: String) = t.drawn.find(_._1 == s).get
+    (at("b")._3 - at("a")._3) should be >= 30.0
+    (at("d")._2 - at("c")._2) should be < 30.0
+  }

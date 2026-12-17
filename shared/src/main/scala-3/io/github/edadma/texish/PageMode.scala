@@ -137,8 +137,15 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       // block; otherwise it falls back to its next listed edge (and then floats like any top/bottom insert). With
       // no further preference it floats to the top, so a here-only float that does not fit is never lost — the
       // plain-TeX \midinsert rule, "leave it here if it fits, else turn it into a \topinsert".
+      // A float kept here is held off the text around it by \intextsep above and below, as LaTeX sets one; at the
+      // head of a page there is no text above, so no space either.
       case f: FloatBox if f.placement.headOption.contains('h') =>
-        if shippedSize(boxes) + f.content.height <= t.getNumber("vsize") then add(f.content)
+        val sep = t.getGlue("intextsep")
+        def gap = Glue(sep.naturalSize, sep.stretch, sep.shrink, sep.stretchOrder, sep.shrinkOrder)
+        if shippedSize(boxes) + f.content.height + 2 * sep.naturalSize <= t.getNumber("vsize") then
+          if hasContent then add(gap)
+          add(f.content)
+          add(gap)
         else
           val rest = f.placement.tail
           add(new FloatBox(f.content, if rest.isEmpty then List('t') else rest))

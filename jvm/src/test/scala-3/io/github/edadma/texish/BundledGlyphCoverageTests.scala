@@ -63,3 +63,25 @@ class BundledGlyphCoverageTests extends AnyFreeSpec with Matchers:
     t.symbolFallbackTypeface shouldBe Some("lmmath")
     t.fallbackTypeface shouldBe Some("newcm")
   }
+
+  // The marks a text sets as symbols — the stars of an exercise's difficulty, check marks and crosses — that no
+  // text or math face carries. The pictograph fallback, Noto Sans Symbols 2, has every one.
+  private val pictographs = "★☆✓✗".map(_.toInt)
+
+  "the body face lacks the pictographs, and the pictograph fallback face carries them" in {
+    def cmap(p: String) = new OtfFont(Files.readAllBytes(Paths.get(p)))
+    val body    = cmap("fonts/LatinModernRoman/lmroman10-regular.otf")
+    val symbols = cmap("fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf")
+
+    pictographs.foreach { cp =>
+      withClue(f"U+$cp%04X: ") {
+        body.glyphIndex(cp) shouldBe 0
+        symbols.glyphIndex(cp) should not be 0
+      }
+    }
+  }
+
+  "the pictograph fallback is registered when the font tree has the face, and absent when it does not" in {
+    new HeadlessTypesetter().pictographFallbackTypeface shouldBe Some("chess")
+    new HeadlessTypesetter(catalogue = false).pictographFallbackTypeface shouldBe None
+  }

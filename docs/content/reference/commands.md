@@ -24,7 +24,7 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 | `\begin{quote}` `\begin{quotation}` | indented quotation blocks |
 | `\footnote{…}` | a numbered footnote |
 | `\marginpar{…}` | a note in the margin beside the line, taking no room in the text |
-| `\figure[htb]{…}` `\table[htb]{…}` `\caption{…}` | floats with numbered captions |
+| `\figure[htb]{…}` `\table[htb]{…}` `\caption{…}` | floats with numbered captions. A float body has no paragraph indent. A caption is a paragraph of its own, set flush (or centred under `\centering`) `abovecaptionskip` (10pt) below what precedes it — so written straight after a picture or table it sets beneath it; inside a line (`\centerline{\caption{…}}`) it sets in place. `\captionnumber` is the number it prints and records |
 
 List labels change with depth and each is a macro of its own, so redefining one changes that level
 throughout: `\labelenumi`…`\labelenumiv` are `1.`, `(a)`, `i.`, `A.`, and `\labelitemi`…`\labelitemiv`
@@ -247,7 +247,7 @@ faces there:
 Naming a catalogue face on an installation that has no font tree is an error that says so, naming the
 file it went looking for. Any face texish does not bundle is brought in with `\loadfont{name}{path}`.
 
-### Glyph fallback (Cyrillic, Greek)
+### Glyph fallback (Cyrillic, Greek, symbols)
 
 A codepoint the current face has no glyph for is set from New Computer Modern (`\font newcm`) rather
 than drawn as a missing-glyph box, so **Cyrillic and Greek work in ordinary text with no setup** —
@@ -259,6 +259,13 @@ heading is set from the fallback's bold cut, so the weight does not break mid-ph
 is the one thing not carried over — the fallback stands in for a face's *coverage*, not its family, so
 Cyrillic inside `\mono` is set in the fallback's roman rather than sent to the typewriter family, which
 is no likelier to have the glyph.
+
+A codepoint New Computer Modern lacks too is looked for next in Latin Modern Math (the relations
+`≤ ≥ ≠` and the like), and last in **Noto Sans Symbols 2** (`\font chess`, SIL OFL), which carries the
+pictorial marks a text sets as symbols: stars `★ ☆` (an exercise's difficulty), check marks and crosses
+`✓ ✗`, card suits, dice and geometric shapes. That last face is part of the font tree, so on an
+installation with no tree such a mark still draws its missing-glyph box, with a "Missing character"
+warning.
 
 ## Chinese, Japanese and Korean
 
@@ -480,6 +487,8 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\shipout{…}` | set the material as an hbox and ship it at once as a page of its own at the page's top-left corner — no margins, no head or foot, no advance of `pageno`; what is still on the current page waits for the next one (TeX's `\shipout`) |
 | `\penalty` `\nobreak` `\eject` | page- and line-break control (breaks are chosen by cost); in a paragraph `\penalty -10000` ends the line there, keeping the glue before it, so `\hfil\penalty -10000` leaves the line ragged |
 | `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these) |
+| `\set intextsep {12pt plus 2pt minus 2pt}` | the space above and below a float kept here (`h` placement) in the running text (default 1.2em plus 0.2em minus 0.2em, LaTeX's `\intextsep`); none above at the head of a page. Top and bottom floats keep `floatsep` / `textfloatsep` |
+| `\addvspace{glue}` | vertical space between blocks: ends an open paragraph and adds the glue to the vertical list, but inside a horizontal box (an `\hbox`, a `\centerline`) does nothing, where `\vskip` would set the glue sideways. `\caption` sets its space above with it |
 | `\mark{…}` | drop a mark for running heads (`topmark`/`firstmark`/`botmark`) |
 | `\submark{…}` | the same in a second, independent stream (`topsubmark`/`firstsubmark`/`botsubmark`), so a two-sided head can name a division on one side of an opening and a subdivision on the other |
 
@@ -508,7 +517,10 @@ penalties, and so on).
 | `\halign{template \cr rows}` | a column-aligned table; `#` marks the cell slot in the template, `&` separates cells, `\cr` ends a row. Each cell — its template around the entry — is set in a group of its own, so a declaration in a cell ends with it and `{\ttfamily#}` sets the entry in mono; a `\vrule` with no height runs the full height and depth of its row |
 | `\noalign{…}` | between rows of an `\halign`, insert material (often an `\hrule`) outside the column alignment |
 | `\omit` | at the start of a cell, skip its template and set the cell plain |
-| `\tabular{cols}{body}` | the LaTeX form: `cols` is `l`/`c`/`r` columns and `\|` rules; the body uses `&`, `\\` and `\hline` |
+| `\tabular{cols}{body}` | the LaTeX form: `cols` is `l`/`c`/`r` columns and `\|` rules; the body uses `&`, `\\` and the rules below. As in LaTeX it sets **one box in horizontal mode**: between paragraphs it opens one (so `\centering` centres it, `\noindent` sets it flush), and in a line it is centred on the math axis — `pos:t` hangs it from its first row, `pos:b` stands it on its last (`\tabular pos:t {ll}{…}`). Each column is padded by `tabcolsep` on both sides with any `\|` rule outside the padding, and every row carries a strut of the surrounding `baselineskip`, the rows meeting with no interline glue, so vertical rules run unbroken |
+| `\hline` | in a `\tabular`, a 0.4pt rule across the whole table, touching the rows |
+| `\toprule` `\midrule` `\bottomrule` | in a `\tabular`, the booktabs rules: top and bottom 0.08em heavy, mid 0.05em, with 0.4ex of space above a rule and 0.65ex below it (none above the top rule, none below the bottom one) — the look a textbook table wants, with no vertical rules |
+| `\set tabcolsep {6pt}` | the padding on each side of a `\tabular` column (default 6pt, LaTeX's `\tabcolsep`); `\set tabcolsep {0}` makes columns abut |
 
 ## Verbatim and code
 

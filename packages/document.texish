@@ -450,32 +450,43 @@
 // \figure / \table detach their body to a page edge (default top) over the engine's
 // \topinsert primitive; a \caption written inside numbers it as a figure or table
 // — each on its own counter — e.g. "Figure 1: …". An optional [htb] placement is
-// forwarded to \topinsert.
+// forwarded to \topinsert. A float body is set like a minipage, with no paragraph indent, so a picture, a
+// \tabular or a caption that opens a paragraph in it starts flush (or centred, under \centering).
 \newcounter{figure}
 \newcounter{table}
 \def figure [placement:t] body {{
 \set captionkind {Figure}
 \set captioncounter {figure}
 \set captionlist {lof}
+\set parindent {0}
 \topinsert[\placement]{\body}
 }}
 \def table [placement:t] body {{
 \set captionkind {Table}
 \set captioncounter {table}
 \set captionlist {lot}
+\set parindent {0}
 \topinsert[\placement]{\body}
 }}
+// The space a caption keeps from the picture or table above it, LaTeX's \abovecaptionskip.
+\set abovecaptionskip {10}
+// The number a caption prints, and records for \label and the lists. A format that numbers captions differently
+// (book, within the chapter) redefines this one macro; it is a value, joined with \cat, since \label takes it so.
+\def captionnumber {\arabic{\value \captioncounter}}
 // \caption steps the float's counter, then records the state a following \label captures — currentlabel holds the
 // number (\global, so it outlives the caption's group), currentlabeltype the kind word \autoref prefixes, and
 // currentlabelname the caption text \nameref prints — and files an entry into the float's contents list (lof / lot)
-// before printing the visible "Figure 1: …" caption.
+// before printing the visible "Figure 1: …" caption. The caption is a paragraph of its own, as in LaTeX: written
+// straight after a picture it still sets beneath it, abovecaptionskip below it, and it opens flush. Inside a line
+// (\centerline{\caption{…}}) there is no paragraph to end and no space to add, and it sets in place.
 \def caption text {{
 \stepcounter \captioncounter
-\global\set currentlabel {\arabic{\value \captioncounter}}
+\global\set currentlabel {\captionnumber}
 \global\set currentlabeltype {\captionkind}
 \global\set currentlabelname {\text}
-\addcontentsline{\captionlist}{1}{\arabic{\value \captioncounter}}{\text}
-\the\captionkind \arabic{\value \captioncounter}: \text
+\addcontentsline{\captionlist}{1}{\captionnumber}{\text}
+\addvspace\abovecaptionskip
+\noindent\the\captionkind \captionnumber: \text\par
 }}
 
 // ---- Boxes ---------------------------------------------------------------------

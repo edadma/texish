@@ -25,6 +25,25 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
     },
   )
 
+  // addvspace - glue spec, as \vskip: vertical space that belongs only between blocks. It ends an open paragraph
+  // and adds the glue to a vertical list; inside a horizontal box (an \hbox, a \centerline) there is no vertical
+  // list, and it does nothing rather than setting the glue sideways. That is what lets a macro such as \caption
+  // set its space above whether it is written between paragraphs or inside a line.
+  proc.registerPrimitive(
+    "addvspace",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val argPos = argumentPos(proc, pos)
+        glueArg(proc, pos) match
+          case Some(g) =>
+            t.paragraph()
+            t.mode match
+              case _: VerticalMode => t.add(g)
+              case _               =>
+          case None => handler.error("\\addvspace expects a dimension or glue", argPos)
+    },
+  )
+
   // hskip - glue spec: dimension with optional plus/minus continuation, braced glue, or glue variable. Horizontal
   // glue, so in vertical mode it begins a paragraph (leaveVmode) rather than joining the vertical list — the
   // counterpart of \vskip, which ends a paragraph.
