@@ -501,6 +501,39 @@ document — or in a `grammars/` folder under the installation or `$TEXISHHOME`.
 shadows the bundled grammar of the same name, so a document can also carry a newer grammar than texish
 was built with. The search is the one `\usehyphenation` makes for a pattern file.
 
+### Listing style
+
+A listing's look is set with variables, read when the listing is set. `code…` styles `\code` and the
+`code` environment; `verbatim…` styles the `verbatim` environment — the same names with that prefix —
+so a book can show code one way and the output it prints another. The two families are independent.
+Every one is unset by default, and with none set a listing looks exactly as it always has. For one
+listing, set them in a group: `{\set codebackground none \code{…}}`.
+
+| Variable | Effect |
+|----------|--------|
+| `codesize` | the listing face's size in points (default: the running size) |
+| `codeleading` | baseline-to-baseline distance in the listing (default: 1.2 × `codesize`) |
+| `codeabove`, `codebelow` | extra space before and after the listing |
+| `codebackground` | a tint behind the listing (a colour; `none` turns it off) |
+| `codeframe`, `codeframewidth` | a frame round the listing in this colour, this thick (default 0.4pt) |
+| `codebar`, `codebarwidth` | a rule down the left side, this colour, this thick (default 2pt) |
+| `codepadding` | space between a decoration and the text, on all four sides (default 4pt when decorated) |
+| `codeminlines` | the fewest lines of a listing a page break may leave at either end (default 1: no control); `2` means a break never strands one line at the foot or head of a page |
+| `verbatimsize` … `verbatimminlines` | the same, for the `verbatim` environment |
+
+A decorated listing spans the measure, and the decorations combine (a tint with a bar, a frame with
+a tint). A listing breaks across pages between any two lines (subject to `codeminlines`); each page's
+piece keeps its tint, side rules and bar, and is left **open** at the break — the frame's top edge
+and top padding belong to the first piece, its bottom edge and padding to the last. Colours in hex
+are braced: `\set codebackground {#f2f2f2}`. A listing line wider than the measure (less the
+decoration's insets) is set as written and reported as `overfull listing line N`, as an overfull
+`\hbox` is; that warning is given whatever the style.
+
+Whatever the style, a listing belongs to the paragraph around it, as with LaTeX's `listings`: text
+written straight after it continues flush, and only after a blank line (or a line holding only `}`)
+does a new, indented paragraph begin. The face switch is confined to the listing, so the text after
+it is spaced and led exactly as before it.
+
 ## Language
 
 These set the document's language, which decides both the hyphenation patterns the line breaker uses
