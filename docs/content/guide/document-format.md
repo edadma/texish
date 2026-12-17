@@ -504,6 +504,59 @@ leaf, so no arrangement of these pages leaves two blank pages in a row (print-on
 services reject a run of blanks mid-book). `\contents`, `\listoffigs` and `\listoftabs` open
 like an unnumbered chapter in a book, as do the bibliography and the index.
 
+### Exercises with solutions at the back
+
+A textbook's exercises are theorem-style environments, and `\use{solutions}` lets each
+one's solution be written right beside it in the chapter while it is printed at the back:
+
+```texish
+\use{book}
+\use{theorem}
+\use{solutions}
+\newtheorem{exercise}{Exercise}[section]
+
+\begin{exercise}
+Write a function that reverses a list.
+\end{exercise}
+\begin{solution}
+Fold from the left, consing each element onto the result:
+\code[avin]{def reverse(xs) = xs.foldLeft(Nil)((acc, x) => x :: acc)}
+It takes $O(n)$ time.
+\end{solution}
+
+…
+
+\backmatter
+\chapter{Solutions}
+\printsolutions
+```
+
+The `solution` body is not set where it is written. It is read raw, exactly as typed, and
+kept under the exercise's number (`8.2.3` — chapter, section, exercise); `\printsolutions`
+sets every kept solution in order, each chapter's under a heading ("Chapter 8 · Lists") and
+each solution run in after **Exercise 8.2.3** (page 141), the page its exercise is on.
+Because the body is read again as input when it is printed, a solution can hold anything a
+chapter can — paragraphs, lists, math, and code listings, whose `\code{…}` and
+`\begin{code}` bodies are raw reads of their own. An exercise without a solution has none
+printed.
+
+A note at the exercise pointing to its solution's page is off by default — when every
+exercise has a solution, the reader knows where to look and a note under each is clutter.
+`\global\set solutionmarkers {1}` turns it on; the note "(Solution on page 312.)" is set
+where the `solution` is written, so write the solution inside the exercise, at the end of
+its text, for the note to run on from the exercise's last line.
+
+The look is in three macros to redefine: `\solutionformat{number}{label}` begins a solution
+(`\pageref{\label}` is its exercise's page), `\solutionsgroupformat{name}{number}{title}`
+heads a chapter's solutions, and `\solutionmarker{label}` is the note at the exercise. The
+exercise counter is `solutioncounter` (default `exercise`). Each solution is labelled
+`solex<n>` at the exercise and `solans<n>` where it is printed, so the references resolve
+over passes like any `\pageref`.
+
+The package is built on two general commands: `\newrawenvironment name {code}`, whose
+`\begin{name}` reads its body raw into `rawbody` and runs `code`, and `\scantokens{text}`,
+which reads a text again as input.
+
 See [figures and images](/guide/figures-and-images/) for `\figure`, `\caption`, and
 centering, and [text and markup](/guide/text-and-markup/) for emphasis, code, colour, and
 links.

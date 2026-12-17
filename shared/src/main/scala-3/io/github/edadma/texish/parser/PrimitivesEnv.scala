@@ -111,6 +111,46 @@ object NewEnvironmentPrimitive extends Primitive:
       case _            => Value.Map(Map(name -> pair))
     proc.handler.setGlobal(EnvStoreName, updated)
 
+/** Raw environments declared by the document live in their own global map `rawEnvStore`: name → a parameterless
+  * `Macro` holding the unevaluated code run after the body has been read. The body itself goes to the global
+  * variable `rawbody` as a `Text` value — never tokens — so backslashes, unbalanced braces and `//` survive
+  * exactly as written, ready to be stored and later re-read with `\scantokens`. */
+private val RawEnvStoreName = "rawEnvStore"
+private val RawBodyName     = "rawbody"
+
+private def rawEnvCode(proc: Processor, name: String): Option[Vector[Token]] =
+  proc.handler.get(RawEnvStoreName) match
+    case Value.Map(m) =>
+      m.get(name) match
+        case Some(Value.Macro(_, code, _)) => Some(code)
+        case _                             => None
+    case _ => None
+
+/** `\newrawenvironment name {code}` — define an environment whose body is NOT processed where it is written:
+  * `\begin{name}` reads the source literally up to the matching `\end{name}` (as the `verbatim` and `code`
+  * environments do), puts that text in the variable `rawbody`, and runs `code` in a group. The code typically
+  * stores the text (`\global\set store {\append{\store}{\rawbody}}`) for a later `\scantokens` to set — the
+  * mechanism LaTeX's answers/xsim packages build from writing a file and reading it back. Like every raw read,
+  * the `\begin` must be on the input directly, not produced by a macro. The definition is global. */
+object NewRawEnvironmentPrimitive extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit =
+    proc.handler.globalAssign = false
+    val name = readEnvName(proc, pos)
+    val code = proc.moduleBody(stripOuterBraces(proc.readArgument(pos)))
+    val updated = proc.handler.get(RawEnvStoreName) match
+      case Value.Map(m) => Value.Map(m + (name -> Value.Macro(Vector.empty, code, pos)))
+      case _            => Value.Map(Map(name -> Value.Macro(Vector.empty, code, pos)))
+    proc.handler.setGlobal(RawEnvStoreName, updated)
+
+/** `\scantokens{text}` — read a string as fresh input, in place: the argument is evaluated to its text and that
+  * text is tokenized and processed as if it had been written here. This is ε-TeX's `\scantokens`, the counterpart
+  * of `\newrawenvironment` (and of `\detokenize`): because the text is live input again, the raw readers inside it
+  * — `\code`, `\verb`, `\begin{code}` — read their bodies exactly as they would have from the file. */
+object ScanTokensPrimitive extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit =
+    val text = Value.display(evalArg(proc, pos))
+    if text.nonEmpty then proc.processContent(text)
+
 /** `\begin{name}` — open a fresh scope and run the environment's begin-code inside it, after reading and
   * substituting any declared arguments. The synthetic `BeginGroup` drives the normal scope machinery, so locals
   * set in the body (or by the begin-code) stay contained and `\global` still escapes. The name is pushed on the
@@ -123,6 +163,15 @@ object BeginPrimitive extends Primitive:
     if proc.handler.rawEnvironment(name) then
       proc.handler.rawEnvironmentBody(name, proc.readRawUntilEnd(name, pos), proc.currentDir)
       return
+    // A raw environment declared by the document (\newrawenvironment) reads its body the same way, then runs its
+    // code in a group with the body held, as text, in `rawbody`.
+    rawEnvCode(proc, name) match
+      case Some(code) =>
+        val body = proc.readRawUntilEnd(name, pos)
+        proc.handler.setGlobal(RawBodyName, Value.Text(body))
+        proc.pushBack((Token.BeginGroup(pos) +: code) :+ Token.EndGroup(pos))
+        return
+      case None =>
     // A math-array environment (matrix family, \cases, aligned/split) captures its body raw and builds an array
     // box directly, the same as the brace matrix primitives — it runs no begin/end code.
     if tryMathArrayEnv(proc, name, pos) then return

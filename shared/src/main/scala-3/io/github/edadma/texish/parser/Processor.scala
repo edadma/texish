@@ -191,6 +191,8 @@ class Processor(val handler: Handler):
   registerPrimitive("begin", BeginPrimitive)
   registerPrimitive("end", EndPrimitive)
   registerPrimitive(EndParagraphName, EndParagraphPrimitive)
+  registerPrimitive("newrawenvironment", NewRawEnvironmentPrimitive)
+  registerPrimitive("scantokens", ScanTokensPrimitive)
 
   // Number-formatting primitives (section/list/footnote labels)
   registerPrimitive("arabic", ArabicPrimitive)

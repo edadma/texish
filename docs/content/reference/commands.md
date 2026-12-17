@@ -49,6 +49,19 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 Without a `\copyrightpage` the title's verso is left blank by whatever opens next; no
 arrangement of these pages leaves two blank pages in a row.
 
+## Exercises and solutions *(`\use{solutions}`)*
+
+Exercises are a theorem-package environment (`\newtheorem{exercise}{Exercise}[section]`);
+the solutions package keeps each one's solution for the back of the book.
+
+| Command | Effect |
+|---------|--------|
+| `\begin{solution} … \end{solution}` | written after an exercise (or inside it, at the end): the body is not set here but kept, raw, under the exercise's number; it may hold paragraphs, lists, math, `\code` and `\begin{code}` |
+| `\printsolutions` | set every kept solution in order, under a heading per chapter ("Chapter 8 · Lists"), each run in after "Exercise 8.2.3 (page 141)" |
+| `\set solutionmarkers {1}` | (`\global`) also note "(Solution on page N.)" where each solution is written; off by default |
+| `\set solutioncounter {name}` | the counter the exercises step (default `exercise`); the filed number is `\solutionexercisenumber`, section number and that counter |
+| `\solutionformat`, `\solutionsgroupformat`, `\solutionmarker` | the macros that set a solution's run-in head, a chapter's heading and the marker; redefine for another look |
+
 ## Citations, bibliography and index *(format)*
 
 Both resolve across passes, like every other cross-reference: an index or a citation of something the
@@ -836,6 +849,8 @@ linework and the run-time overlay cannot drift out of register.
 | `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument) |
 | `\newenvironment name {begin}{end}` | define a `\begin`/`\end` environment; `\end` breaks the body's last paragraph, then runs the end-code |
 | `\newenvironment name endinpar:1 {begin}{end}` | the end-code runs while the body's last paragraph is still open (to set something on its last line), and the paragraph is broken after it |
+| `\newrawenvironment name {code}` | define an environment whose body is not processed: `\begin{name}` reads the source literally to `\end{name}`, puts it in `rawbody` as text, and runs `code` in a group — to keep a body for later (as `solution` does) |
+| `\scantokens{text}` | read a text as fresh input, here — the counterpart of `\newrawenvironment` and `\detokenize`; raw readers in it (`\code`, `\verb`, `\begin{code}`) read as from the file |
 | `\let` `\global` `\gdef` | aliasing and global definitions |
 | `\if` `\else` `\fi` | conditionals; `\if`, `\while` and `\filter` all test one rule — `0`, `false`, an empty string or sequence and an unset name are false. In a value position an `\if` is worth the branch it chose |
 | `\ifx \a \b` | whether two names *mean* the same thing — alike macros, a `\let` copy and its original, two names that mean nothing at all |
