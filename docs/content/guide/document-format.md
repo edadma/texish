@@ -210,7 +210,8 @@ This is a new paragraph, indented.
 ```
 
 The list environments end with the `\endparenv` primitive, which is what tells the two apart; an
-environment of your own that should behave the same way ends with it too.
+environment of your own that should behave the same way ends with it too. So do `center`,
+`flushleft`, `flushright`, `quote` and `quotation`, as in LaTeX, where they are lists too.
 
 Each `enumerate` level has a counter of its own, so a nested list never disturbs the numbering of the
 list around it.
@@ -218,7 +219,9 @@ list around it.
 ## Quotations
 
 `quote` indents a block on both sides; `quotation` indents it further. Both revert at the
-matching `\end`.
+matching `\end`. Like a list, either one ends a paragraph it interrupts, and what follows it works
+the same way too: text straight after `\end{quote}` carries the paragraph on, flush, and text after
+a blank line is a new, indented paragraph. `center`, `flushleft` and `flushright` behave alike.
 
 ```texish
 \begin{quote}

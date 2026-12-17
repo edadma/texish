@@ -23,7 +23,7 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 | `\begin{description}` `\item[Term]` | terms with hanging definitions: the term starts at the enclosing margin, the definition's run-over lines one `listindent` in |
 | `\set listtopsep {8pt plus 2pt minus 4pt}` `\set listitemsep {4pt plus 2pt minus 1pt}` `\set sublisttopsep {…}` `\set sublistitemsep {…}` | the space above and below a list and between its items (LaTeX's `\topsep` / `\itemsep`); the `sub` pair for a list nested in an item (4pt and 2pt by default) |
 | *(after a list)* | as in LaTeX, text that carries straight on after `\end{…}` of a list continues the interrupted paragraph and starts flush, and text after a blank line is a new paragraph, indented. The list environments end with `\endparenv` |
-| `\begin{quote}` `\begin{quotation}` | indented quotation blocks |
+| `\begin{quote}` `\begin{quotation}` | indented quotation blocks. Like `center`, `flushleft` and `flushright`, they begin with `\par` and end with `\endparenv`, as a list does: text straight after `\end{…}` continues flush, text after a blank line is a new paragraph, indented |
 | `\footnote{…}` | a numbered footnote |
 | `\marginpar{…}` | a note in the margin beside the line, taking no room in the text |
 | `\figure[htb]{…}` `\table[htb]{…}` `\caption{…}` | floats with numbered captions. A float body has no paragraph indent. A caption is a block of its own, `abovecaptionskip` (10pt) below what precedes it — so written straight after a picture or table it sets beneath it; laid out as LaTeX does, centred when it fits on one line and a justified paragraph from the margin when it does not (whatever the float's `\centering`); inside a line (`\centerline{\caption{…}}`) it sets in place. "Figure~1" is tied. `\captionnumber` is the number it prints and records; `\makecaption{text}` lays it out and may be redefined |
@@ -150,7 +150,7 @@ The document is typeset twice over a shared label table, so forward references r
 | `\color[alpha]{name}` `\textcolor[alpha]{name}{…}` | pen colour (CSS name, `#RRGGBB`, `#RRGGBBAA`, or `transparent`; optional `[alpha]` 0–1) |
 | `\pagecolor[alpha]{name}` | colour painted across the whole page under all content (translucent or `transparent` for overlays); set in the preamble |
 | `\thecolor` `\thepagecolor` | the pen and the page colour in force, as a `#RRGGBB` string (`#RRGGBBAA` when translucent) — read them where you draw, so a figure can follow the document's scheme rather than name a colour of its own |
-| `\href{url}{text}` `\url{url}` | clickable links (real PDF annotations), blue — `\set urlcolor {name}` changes the colour, and an empty `urlcolor` (the book package's default) draws them like the surrounding text |
+| `\href{url}{text}` `\url{url}` | clickable links (real PDF annotations), blue — `\set urlcolor {name}` changes the colour, and an empty `urlcolor` (the book package's default) draws them like the surrounding text. A link is horizontal material: between paragraphs it begins one |
 | `\TeX` `\LaTeX` `\TeXish` | the logos *(`\use{document}`)* |
 | `\dropcap[lines][gap]{X}{rest}` | drop cap spanning `lines` lines (default 2), sized by measurement; `rest` continues the word through the redefinable `\dropcaptext` (small caps by default) *(`\use{document}`)* |
 | `` ``…'' `` `--` `---` `...` `~` | quotes, dashes, ellipsis, tie. A spaced em dash (`word --- word`) is kept with the word before it — the space before the dash never breaks, the space after it may — unless `\set emdashtie 0` |
@@ -446,7 +446,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\phantom` `\hphantom` `\vphantom` | reserve a box's size without drawing it |
 | `\smash{…}` | draw a box but report zero height and depth |
 | `\longrightarrow` `\rightleftharpoons` | long / equilibrium arrows |
-| `\,` `\:` `\;` `\!` `\quad` `\qquad` | thin / medium / thick / negative-thin / 1em / 2em space |
+| `\,` `\:` `\;` `\!` `\quad` `\qquad` | thin / medium / thick / negative-thin / 1em / 2em space. As in TeX, `\quad` and `\qquad` begin a paragraph when met between paragraphs (they are `\hskip`s); the four thin spaces do not, as LaTeX's `\,` is a vertical kern there |
 | `<n>mu` | a math unit, 1/18 em — the unit those spaces are measured in, usable wherever a dimension is (`\hskip 3mu`, `\set g {0mu plus 6mu}`) |
 | `\matrix` `\pmatrix` `\bmatrix` `\vmatrix` `\Vmatrix` `\Bmatrix` `\smallmatrix` | matrices |
 | `\cases{ a & if $b = 0$ \cr … }` | plain TeX's piecewise definition: first column math, second column **text** (upright, a quad over; `$…$` inside opens math) |
@@ -485,14 +485,15 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\ignorespaces` | swallow the spaces that follow, expanding macros on the way and counting a single line break as a space (a blank line still ends the paragraph) — at the end of a macro body, or before an argument (`\ignorespaces\t`) so `\f{` with its text on the next line starts flush |
 | `\vfil` `\vfill` `\vss` `\hfil` `\hfill` `\hss` | stretchable fill |
 | `\lower` `\raise` | shift a box vertically; the box may come from a macro or a register (`\box`, `\copy`), and the amount may be signed (`\lower-\d`), as may `\kern`, `\hskip`, `\vskip` and a `to:` size |
-| `\setbox` `\box` `\copy` `\unhbox` `\unvbox` `\wd`/`\ht`/`\dp` `\isvoid` | box registers, their dimensions, splicing, and the empty test |
+| `\setbox` `\box` `\copy` `\unhbox` `\unvbox` `\wd`/`\ht`/`\dp` `\isvoid` | box registers, their dimensions, splicing, and the empty test. As in TeX, `\unhbox` between paragraphs begins one, and `\unvbox` inside a paragraph ends it first |
 | `\vsplit name to:<dim>` | cut a saved vbox at a page-style breakpoint |
 | `\beginvbox name` … `\endvbox` | the environment form of `\setbox name \vbox{…}`: the material between them is set at the current `\hsize` into a vbox saved in register `name`. The body is read straight from the input, so an environment can wrap it and `\code`/`\verb` in it still read raw; the pairs nest |
 | `\pageroom` | how tall a box contributed now may be and still fit on the current page, as a dimension (TeX's `\pagegoal` less `\pagetotal`): the text height less everything on the page, footnotes and floats included, and less the `lineskip` above a tall box; `\vsize` on an empty page. Inside a box there is no page, and it is `16383.99998pt` |
 | `\columns {n} {…}` | set the body as *n* columns that flow across pages, the last page balanced (`gap:<dim>` before `{n}` sets the gutter) |
-| `\leaders` `\cleaders` `\xleaders` | fill space by tiling a box |
+| `\leaders` `\cleaders` `\xleaders` | fill horizontal space by tiling a box |
 | `\dotfill` `\hrulefill` | a dotted / ruled leader (e.g. contents lines) |
 | `\discretionary{pre}{post}{no}` `\softhyphen` | author-controlled break points |
+| *(between paragraphs)* | horizontal material begins a paragraph, keeping the running indent state, as in TeX: text, `\hskip` and the `\hfil` family, `\quad`/`\qquad`, `\vrule`, the leaders, `\discretionary`/`\softhyphen`, `\unhbox`, `\href`/`\url`, the LR boxes (`\mbox`, `\fbox`, …), `\raise`/`\lower`, `\includegraphics`/`\image`/`\usebitmap`. A bare `\hbox`, `\vbox`, `\parbox` or minipage does not — they are boxes on the vertical list |
 | `\shipout{…}` | set the material as an hbox and ship it at once as a page of its own at the page's top-left corner — no margins, no head or foot, no advance of `pageno`; what is still on the current page waits for the next one (TeX's `\shipout`) |
 | `\penalty` `\nobreak` `\eject` | page- and line-break control (breaks are chosen by cost); in a paragraph `\penalty -10000` ends the line there, keeping the glue before it, so `\hfil\penalty -10000` leaves the line ragged |
 | `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these) |
@@ -509,7 +510,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it; as in TeX, `height:` and `depth:` may be negative (the ink runs from −depth to height, and nothing is painted when their sum is not positive — `height:2.8 depth:-2.3` is a raised 0.5pt bar). As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line. `\vrule` is horizontal material: between paragraphs (or at the top of a float or `\vbox`) it begins a paragraph, keeping the running indent state, as in TeX |
+| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it; as in TeX, `height:` and `depth:` may be negative (the ink runs from −depth to height, and nothing is painted when their sum is not positive — `height:2.8 depth:-2.3` is a raised 0.5pt bar). As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line. `\vrule` is horizontal material: between paragraphs (or at the top of a float or `\vbox`) it begins a paragraph, keeping the running indent state, as in TeX. `\hrule` is vertical: inside a paragraph it ends the paragraph and goes on the vertical list below it, as in TeX (inside an `\hbox` it stays in the box) |
 | `\fbox{…}` `\framebox{…}` | frame the content (padding `fboxsep`, rule `fboxrule`, current pen colour) |
 | `\colorbox[alpha]{color}{…}` | fill the content's background with a colour, no frame (translucent via `[alpha]` or `#RRGGBBAA`) |
 | `\fcolorbox{frame}{bg}{…}` | frame in one colour around a body filled with another (either may be `#RRGGBBAA`) |
@@ -523,7 +524,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\halign{template \cr rows}` | a column-aligned table; `#` marks the cell slot in the template, `&` separates cells, `\cr` ends a row. Each cell — its template around the entry — is set in a group of its own, so a declaration in a cell ends with it and `{\ttfamily#}` sets the entry in mono; a `\vrule` with no height runs the full height and depth of its row |
+| `\halign{template \cr rows}` | a column-aligned table; `#` marks the cell slot in the template, `&` separates cells, `\cr` ends a row. Each cell — its template around the entry — is set in a group of its own, so a declaration in a cell ends with it and `{\ttfamily#}` sets the entry in mono; a `\vrule` with no height runs the full height and depth of its row. Met inside a paragraph, `\halign` ends the paragraph first, as in TeX |
 | `\noalign{…}` | between rows of an `\halign`, insert material (often an `\hrule`) outside the column alignment |
 | `\omit` | at the start of a cell, skip its template and set the cell plain |
 | `\tabular{cols}{body}` | the LaTeX form: `cols` is `l`/`c`/`r` columns and `\|` rules; the body uses `&`, `\\` and the rules below. As in LaTeX it sets **one box in horizontal mode**: between paragraphs it opens one (so `\centering` centres it, `\noindent` sets it flush), and in a line it is centred on the math axis — `pos:t` hangs it from its first row, `pos:b` stands it on its last (`\tabular pos:t {ll}{…}`). Each column is padded by `tabcolsep` on both sides with any `\|` rule outside the padding, and every row carries a strut of the surrounding `baselineskip`, the rows meeting with no interline glue, so vertical rules run unbroken |
@@ -761,7 +762,7 @@ the back, `duplexshift:<len>` pulls every front side that far left to bring the 
 | Command | Effect |
 |---------|--------|
 | `\includegraphics[width=,height=,scale=]{path}` | place a PNG or JPEG; a missing or unreadable file is an error naming it |
-| `\image{path}` | place an image at its natural size |
+| `\image{path}` | place an image at its natural size; like `\includegraphics` and `\usebitmap`, between paragraphs it begins one |
 | `\defbitmap{name}{w}{h}{depth}{base64}` | define an inline bitmap from embedded data (so a package can carry a glyph) |
 | `\usebitmap width:… height:… {name}` | place a bitmap defined by `\defbitmap` |
 | `\picture width:… height:… {…}` | open a vector-graphics drawing |

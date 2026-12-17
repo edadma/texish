@@ -107,35 +107,46 @@
 // stretching side(s) plus a zero parfillskip makes even the last line align, and
 // parindent is dropped so the block has no first-line indent. The settings revert at
 // \end because the environment is its own group.
+//
+// Each of these blocks, and the quotation blocks below, opens and closes as LaTeX's do
+// (they are list environments there): \par first, so a paragraph the block interrupts is
+// broken in its own shape, and endparenv last, so text that carries straight on after
+// the \end continues the surrounding paragraph flush, while text after a blank line is a
+// new paragraph, indented.
 \newenvironment center {
+  \par
   \set leftskip {0 plus 1fil}
   \set rightskip {0 plus 1fil}
   \set parfillskip {0}
   \set parindent {0}
-} {}
+} {\endparenv}
 
 \newenvironment flushleft {
+  \par
   \set rightskip {0 plus 1fil}
   \set parfillskip {0}
   \set parindent {0}
-} {}
+} {\endparenv}
 
 \newenvironment flushright {
+  \par
   \set leftskip {0 plus 1fil}
   \set parfillskip {0}
   \set parindent {0}
-} {}
+} {\endparenv}
 
 // ---- Quotation blocks ----------------------------------------------------------
 // Indent a block on both sides. leftskip / rightskip are set inside the environment's
 // own group, so they revert automatically at \end. \quotation is the same with a wider
 // indent.
 \newenvironment quote {
+  \par
   \set leftskip {25}
   \set rightskip {25}
-} {}
+} {\endparenv}
 
 \newenvironment quotation {
+  \par
   \set leftskip {40}
   \set rightskip {40}
-} {}
+} {\endparenv}
