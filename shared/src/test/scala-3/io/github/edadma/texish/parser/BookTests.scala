@@ -269,8 +269,8 @@ class BookTests extends AnyFreeSpec with Matchers:
   }
 
   "the paragraph after an epigraph opens flush, as after a heading, and the next one is indented" - {
-    def check(src: String) =
-      val t    = run(s"\\geometry twoside:off\n\\mainmatter\n\\chapter{One}\n$src")
+    def check(src: String, heading: String = "\\mainmatter\n\\chapter{One}") =
+      val t    = run(s"\\geometry twoside:off\n$heading\n$src")
       val left = t.getNumber("hoffset")
       t.drawn.find(_._1 == "Firstpara").get._2 shouldBe left +- 0.01
       t.drawn.find(_._1 == "Secondpara").get._2 should be > left + 1.0
@@ -278,6 +278,10 @@ class BookTests extends AnyFreeSpec with Matchers:
 
     "with a blank line between them" in check("\\epigraph{Quoted}{Source}\n\nFirstpara\n\nSecondpara")
     "with none" in check("\\epigraph{Quoted}{Source}\nFirstpara\n\nSecondpara")
+    "under a starred \\chapter*" in
+      check("\\epigraph{Quoted}{Source}\n\nFirstpara\n\nSecondpara", "\\mainmatter\n\\chapter*{Introduction}")
+    "under an unnumbered chapter of the front matter" in
+      check("\\epigraph{Quoted}{Source}\n\nFirstpara\n\nSecondpara", "\\frontmatter\n\\chapter{Introduction}")
     "and without the epigraph, as before (control)" in {
       val t    = run("\\geometry twoside:off\n\\mainmatter\n\\chapter{One}\n\nFirstpara\n\nSecondpara")
       val left = t.getNumber("hoffset")
