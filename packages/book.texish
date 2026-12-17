@@ -179,19 +179,31 @@
 // ---- Parts ---------------------------------------------------------------------
 // A part is a page of its own: "Part <roman>" over the part title, both centred and
 // vertically centred between fills. It steps the part counter but resets nothing
-// below it — parts group chapters without renumbering them.
-\def part t {
+// below it — parts group chapters without renumbering them. A numbered part records
+// itself for cross-references (a \label after it prints the roman numeral, \autoref
+// "Part II", \nameref the title) and files a contents entry at level -1, above the
+// chapters' level 0; \part* is the title alone, with neither. The page is left open
+// (no \eject here) so a \label written right after the part lands on the part's own
+// page; the next division's \openpage closes it.
+\def thepart {\Roman{\value{part}}}
+
+\def part * t {
   \openpage
-  \stepcounter{part}
   \mark{}
   \submark{}
   \vfil
-  \centerline{\font lmroman 18 bold Part \Roman{\value{part}}}
-  \vskip 24pt
+  \if {\star}
+  \else
+    \stepcounter{part}
+    \global\set currentlabel {\thepart}
+    \global\set currentlabeltype {Part}
+    \global\set currentlabelname {\t}
+    \tocentry{-1}{\thepart}{\t}
+    \centerline{\font lmroman 18 bold Part \thepart}
+    \vskip 24pt
+  \fi
   \centerline{\font lmroman 28 bold \t}
   \vfil
-  \eject
-  \noindent\par
 }
 
 // ---- Chapters ------------------------------------------------------------------
@@ -287,6 +299,21 @@
 // its name in the running head — so each is a \chapter* here instead. The lists
 // themselves are inherited from the document package unchanged; only the heading
 // above them differs.
+//
+// A part (level -1) is listed as the document package lists any entry — number, title,
+// leader, folio — but in bold, flush left, with extra space above to set it off from the
+// chapters it groups. Every other level is the document package's line, unchanged.
+\def tocformat lvl num ttl pg {
+  \if {\< {\lvl} {0}}
+    \vskip 12pt plus 2pt
+    \set tocskip {\tocindent{0}}
+    \hbox to:\hsize {\hskip \tocskip {\font lmroman 10 bold Part \num\hskip 8 \ttl}\tocleader\hskip 6 \pg}
+  \else
+    \set tocskip {\tocindent{\lvl}}
+    \hbox to:\hsize {\hskip \tocskip \num\hskip 8 \ttl\tocleader\hskip 6 \pg}
+  \fi
+}
+
 \def contents {
   \chapter*{\tableofcontentstitle}
   \tableofcontents

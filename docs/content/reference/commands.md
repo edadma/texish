@@ -41,7 +41,7 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 | Command | Effect |
 |---------|--------|
 | `\frontmatter` `\mainmatter` `\backmatter` | open a matter division on a recto: roman folios from i and unnumbered chapters; arabic from 1 and numbered; unnumbered with the folio running on |
-| `\part{…}` `\chapter{…}` `\chapter*{…}` | a part page, a chapter opening on a recto (the starred form unnumbered and out of the contents) |
+| `\part{…}` `\part*{…}` `\chapter{…}` `\chapter*{…}` | a part page (numbered in roman, a `\label` after it captures the numeral, listed in the contents; the starred form is title only), a chapter opening on a recto (the starred form unnumbered and out of the contents) |
 | `\halftitle` | the title alone on a recto, no head or folio; its verso left blank |
 | `\maketitle` | the title page, on a recto, no head or folio |
 | `\copyrightpage{…}` | the title page's verso: its paragraphs set small at the foot, no head or folio |
