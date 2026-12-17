@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import scala.collection.mutable.ArrayBuffer
 
-import io.github.edadma.texish.{Box, CharBox, HBox, HSpaceBox, HeadlessTypesetter, ListingStrip, Penalty, Typesetter, VSpaceBox}
+import io.github.edadma.texish.{Box, CharBox, Glue, HBox, HSpaceBox, HeadlessTypesetter, ListingStrip, Penalty, Typesetter, VSpaceBox}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -59,10 +59,12 @@ class ListingStyleTests extends AnyFreeSpec with Matchers:
   "codeabove and codebelow put space around the listing" in {
     val (t, proc, _) = fixture()
     proc.process("\\set codeabove 6\n\\set codebelow 7\n\\code{x\ny}")
-    val spaces = t.added.collect { case v: VSpaceBox => v.height }
-    spaces shouldBe Seq(6.0, 7.0)
-    t.added.head shouldBe a[VSpaceBox]
-    t.added.last shouldBe a[VSpaceBox]
+    // glue, as \vskip is: a page may break at the space below (see ListingExactTests), never at the space above,
+    // which is \nobreak\vskip
+    t.added.head should matchPattern { case p: Penalty if p.penalty == Penalty.Inhibit => }
+    t.added(1) should matchPattern { case g: Glue if g.naturalSize == 6.0 && !g.nobreak => }
+    t.added.last should matchPattern { case g: Glue if g.naturalSize == 7.0 && !g.nobreak => }
+    t.added.exists(_.isInstanceOf[VSpaceBox]) shouldBe false
   }
 
   "codeminlines forbids a break that would leave fewer lines at either end" in {

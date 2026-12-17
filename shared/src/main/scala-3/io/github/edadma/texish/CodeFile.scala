@@ -1,7 +1,8 @@
 package io.github.edadma.texish
 
 /** Selecting the text of a listing read from a file (`\codefile`, `\verbatimfile`): the whole file, a line range, or
-  * a named region, with every region-marker line removed and the selection's common leading indentation stripped.
+  * a named region, with every region-marker line removed. A whole file is set exactly as written; a `\codefile`
+  * excerpt (region or line range) has its common leading indentation stripped, `\verbatimfile`'s never.
   *
   * A region is delimited by marker lines in the source, the convention Asciidoctor uses for its tagged includes:
   * {{{
@@ -27,7 +28,7 @@ object CodeFile:
       case _                  => None
 
   /** The file's text as lines: CRLF tolerated, the final line ending not taken for an empty last line, and tabs
-    * expanded (see [[expandTabs]]) — before dedenting, so the columns are the file's own. */
+    * expanded (see [[expandTabs]]) — before any dedenting, so the columns are the file's own. */
   def lines(text: String): IndexedSeq[String] =
     val s = if text.endsWith("\r\n") then text.dropRight(2) else if text.endsWith("\n") then text.dropRight(1) else text
     s.split("\n", -1).toIndexedSeq.map(l => expandTabs(if l.endsWith("\r") then l.dropRight(1) else l))
@@ -71,9 +72,16 @@ object CodeFile:
 
   /** Select from a file's text. `range` (a `lines:` spec) and `region` (a tag name) are both optional and may not be
     * given together; with neither the whole file is taken. Line numbers count every line of the file, markers
-    * included, so they match what an editor shows. The result has marker lines removed, leading and trailing blank
-    * lines trimmed, and the common leading whitespace of its non-blank lines stripped. */
-  def select(text: String, range: Option[String], region: Option[String]): Either[String, Seq[String]] =
+    * included, so they match what an editor shows. The result has marker lines removed and leading and trailing blank
+    * lines trimmed; every other character is kept, leading spaces included, as LaTeX's `\verbatiminput` and
+    * `\lstinputlisting` keep them. Only with `dedent` — `\codefile`'s excerpts, a region or a line range cut from
+    * inside a function — is the common leading whitespace of the non-blank lines stripped. */
+  def select(
+      text: String,
+      range: Option[String],
+      region: Option[String],
+      dedent: Boolean = false,
+  ): Either[String, Seq[String]] =
     val all = lines(text)
     val picked: Either[String, Seq[String]] =
       (range, region) match
@@ -95,7 +103,7 @@ object CodeFile:
           region.map(r => s"region '$r' is empty").orElse(range.map(r => s"line range '$r' selects only blank lines"))
             .getOrElse("the file is empty"),
         )
-      else Right(dedent(trimmed))
+      else Right(if dedent then CodeFile.dedent(trimmed) else trimmed)
     }
 
   /** The non-marker lines inside every `tag::name[]` … `end::name[]` pair, in file order. */

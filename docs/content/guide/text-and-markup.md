@@ -131,6 +131,14 @@ The file \mono{document.texish} defines \mono{\\maketitle}.
 Because the mono face is cut to sit with the roman body, the code matches the text around
 it rather than looming over it.
 
+`\mono` sets its argument as ordinary text, so markup works in it and a bare `~` is a tie, as it
+is everywhere (and as in LaTeX's `\texttt`). A path that starts in a home directory writes its
+tilde as `\~`:
+
+```texish
+Copy the script to \mono{\~/bin}.
+```
+
 ## Code listings
 
 `\code[language]{…}` and the `code` environment set a listing one source line per output line,
@@ -157,7 +165,15 @@ styles its listings once, near the top, with `\set` — the `code…` variables 
 A decorated listing spans the measure and may break across pages between any two lines; each piece
 keeps its tint and side rules, and is left open at the break, the usual sign that a block continues
 overleaf. `codeminlines 2` forbids the breaks that would leave a single line of a listing alone at
-the foot or head of a page.
+the foot or head of a page; it counts only lines with something on them, so an `import` followed by
+a blank line is still one line. A short listing reads best not broken at all, as LaTeX's listings
+keep one: `codekeeplines 10` moves any listing of up to ten lines whole to the next page instead —
+inside a box that breaks across pages too — and `verbatimkeeplines` does the same for output.
+
+```texish
+\set codekeeplines 10
+\set verbatimkeeplines 10
+```
 
 A long listing of several functions reads best broken at a blank line between two of them, rather
 than with a doc comment left at the foot of one page and its function overleaf. Penalties ask for
@@ -222,7 +238,9 @@ while i < 10 do
 
 The marker lines never appear in the listing — neither the selected region's nor those of other
 regions inside it — and the selection's common indentation is removed, so a region cut from the
-middle of a function sits at the left margin.
+middle of a function sits at the left margin. A whole file is never dedented, and `\verbatimfile`
+never dedents at all: program output is set byte for byte, as LaTeX's `\verbatiminput` sets it, so
+output whose every line begins with spaces keeps them.
 
 ## Subscripts and superscripts
 

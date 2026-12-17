@@ -158,7 +158,7 @@ The document is typeset twice over a shared label table, so forward references r
 | `\frenchspacing` `\nonfrenchspacing` | turn sentence spaces off (every typed space the ordinary interword space) and back on, for the rest of the group; on is the default |
 | `\space` | one interword space, set even straight after another space (a typed space right after it adds nothing) |
 | `\ ` (backslash space) | control space, as TeX's: an interword space that is always set — at the start of a paragraph too — and never widened to a sentence space, so `Mr.\ Smith` or `e.g.\ this` spaces like an ordinary word gap. A backslash ending a line is the same command |
-| `\$` `\&` `\#` `\%` `\{` `\}` `\\` `\~` | literal special characters (`$ & # % { } \ ~`) |
+| `\$` `\&` `\#` `\%` `\{` `\}` `\\` `\~` | literal special characters (`$ & # % { } \ ~`). A bare `~` is a tie everywhere, in `\mono{…}` too (as in LaTeX's `\texttt`), so a path in monospace writes its tilde `\mono{\~/bin}`; `\verb`, `\code` and `\url` read raw and take `~` as it is |
 
 ## Fonts and font shape
 
@@ -551,9 +551,12 @@ optional: with none the whole file is set. `lines:` takes a 1-based inclusive ra
 `tag::R[]` and `end::R[]` marker lines (Asciidoctor's convention), each a line comment on its own
 line: `// tag::loop[]`, `# end::loop[]` (`//`, `#`, `--` and `;` open one). A region may be tagged
 more than once (its pieces are joined) and regions may nest. Marker lines — of every region — never
-appear in the listing; leading and trailing blank lines are dropped and the common indentation is
-stripped. A missing file, an unknown or unclosed region, an empty range, and `lines:` with
-`region:` together are errors.
+appear in the listing, and leading and trailing blank lines are dropped. Every other character is
+kept: a whole file is set byte for byte, leading spaces included, as LaTeX's `\verbatiminput` and
+`\lstinputlisting` set it — program output whose every line begins with spaces keeps them. Only a
+`\codefile` excerpt, `lines:` or `region:`, has the indentation common to its lines stripped, so a
+region cut from inside a function sits at the margin; `\verbatimfile` never strips. A missing file,
+an unknown or unclosed region, an empty range, and `lines:` with `region:` together are errors.
 
 In every listing — `\code`, the `code` and `verbatim` environments, `\codefile` and
 `\verbatimfile` — a tab expands to the next 8-column stop, as a terminal shows it
@@ -585,7 +588,7 @@ was built with. The search is the one `\usehyphenation` makes for a pattern file
 ### Listing style
 
 A listing's look is set with variables, read when the listing is set. `code…` styles `\code` and the
-`code` environment; `verbatim…` styles the `verbatim` environment — the same names with that prefix —
+`code` environment (and `\codefile`); `verbatim…` styles the `verbatim` environment and `\verbatimfile` — the same names with that prefix —
 so a book can show code one way and the output it prints another. The two families are independent.
 Every one is unset by default, and with none set a listing looks exactly as it always has. For one
 listing, set them in a group: `{\set codebackground none \code{…}}`.
@@ -594,15 +597,16 @@ listing, set them in a group: `{\set codebackground none \code{…}}`.
 |----------|--------|
 | `codesize` | the listing face's size in points (default: the running size) |
 | `codeleading` | baseline-to-baseline distance in the listing (default: 1.2 × `codesize`) |
-| `codeabove`, `codebelow` | extra space before and after the listing |
+| `codeabove`, `codebelow` | extra space before and after the listing. A page may break at the space below a listing, never at the space above it, so the line that introduces a listing is not left at the foot of a page without it |
 | `codebackground` | a tint behind the listing (a colour; `none` turns it off) |
 | `codeframe`, `codeframewidth` | a frame round the listing in this colour, this thick (default 0.4pt) |
 | `codebar`, `codebarwidth` | a rule down the left side, this colour, this thick (default 2pt) |
 | `codepadding` | space between a decoration and the text, on all four sides (default 4pt when decorated) |
-| `codeminlines` | the fewest lines of a listing a page break may leave at either end (default 1: no control); `2` means a break never strands one line at the foot or head of a page |
+| `codeminlines` | the fewest non-blank lines of a listing a page break may leave at either end (default 1: no control); `2` means a break never strands one line at the foot or head of a page. A blank line does not count, so `import avin.io`, a blank line and the program never breaks after the blank line with the import alone above it |
+| `codekeeplines` | a listing of at most this many lines is never broken (default 0: off): it moves whole to the next page, and a box that breaks across pages (`box`'s `framed` and its kinds) does not cut it. `10` keeps any listing of up to ten lines whole |
 | `codelinepenalty` | the penalty for a page break between two lines of the listing (default 0) |
 | `codeblankpenalty` | the penalty for a page break straight after a blank line of the listing (default 0); negative is a bonus |
-| `verbatimsize` … `verbatimblankpenalty` | the same, for the `verbatim` environment |
+| `verbatimsize` … `verbatimkeeplines` | the same, for the `verbatim` environment and `\verbatimfile` |
 
 **Breaking a listing at a blank line.** A listing breaks across pages between any two lines, by the
 page builder's usual cost (badness plus penalty). A positive `codelinepenalty` and a negative
@@ -619,11 +623,13 @@ against a page's badness, so on a ragged-bottom page give `topskip` some stretch
 ```
 
 With those values a page gives up as much as about 75pt (six lines at 12pt leading) to end at a blank line. Lines inside
-the `codeminlines` margins stay unbreakable whatever the penalties.
+the `codeminlines` margins stay unbreakable whatever the penalties; those margins count only non-blank
+lines, so the blank-line bonus can never leave a lone first or last line of code. A listing no longer
+than `codekeeplines` is not broken at all.
 
 A decorated listing spans the measure, and the decorations combine (a tint with a bar, a frame with
-a tint). A listing breaks across pages between any two lines (subject to `codeminlines` and the
-penalties above); each page's
+a tint). A listing breaks across pages between any two lines (subject to `codekeeplines`,
+`codeminlines` and the penalties above); each page's
 piece keeps its tint, side rules and bar, and is left **open** at the break — the frame's top edge
 and top padding belong to the first piece, its bottom edge and padding to the last. Colours in hex
 are braced: `\set codebackground {#f2f2f2}`. A listing line wider than the measure (less the

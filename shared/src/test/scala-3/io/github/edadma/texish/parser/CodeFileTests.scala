@@ -28,8 +28,9 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
       |  // end::main[]
       |""".stripMargin
 
+  // as \codefile selects: an excerpt (range or region) dedented, the whole file exact
   private def sel(range: Option[String] = None, region: Option[String] = None): Seq[String] =
-    CodeFile.select(source, range, region).fold(msg => fail(msg), identity)
+    CodeFile.select(source, range, region, dedent = range.isDefined || region.isDefined).fold(msg => fail(msg), identity)
 
   private def err(text: String, range: Option[String] = None, region: Option[String] = None): String =
     CodeFile.select(text, range, region).fold(identity, ls => fail(s"expected an error, got $ls"))
@@ -67,7 +68,7 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
 
     "joins the pieces of a region tagged more than once" in {
       val text = "// tag::a[]\none\n// end::a[]\ntwo\n// tag::a[]\nthree\n// end::a[]\n"
-      CodeFile.select(text, None, Some("a")) shouldBe Right(Seq("one", "three"))
+      CodeFile.select(text, None, Some("a"), dedent = true) shouldBe Right(Seq("one", "three"))
     }
 
     "keeps a line that merely mentions a marker" in {
@@ -81,7 +82,7 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
     }
 
     "tolerates CRLF line endings" in {
-      CodeFile.select("a\r\n// tag::r[]\r\n  b\r\n// end::r[]\r\n", None, Some("r")) shouldBe Right(Seq("b"))
+      CodeFile.select("a\r\n// tag::r[]\r\n  b\r\n// end::r[]\r\n", None, Some("r"), dedent = true) shouldBe Right(Seq("b"))
     }
 
     "reports an unknown region, naming the ones there are" in {
@@ -120,8 +121,9 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
     }
 
     "is applied to a file's lines before dedenting, so the file's own columns are kept" in {
-      CodeFile.select("\tif x:\n\t\ty\n", None, None) shouldBe Right(Seq("if x:", "        y"))
-      CodeFile.select("  a\n\tb\n", None, None) shouldBe Right(Seq("a", "      b"))
+      CodeFile.select("\tif x:\n\t\ty\n", None, None, dedent = true) shouldBe Right(Seq("if x:", "        y"))
+      CodeFile.select("  a\n\tb\n", None, None, dedent = true) shouldBe Right(Seq("a", "      b"))
+      CodeFile.select("  a\n\tb\n", None, None) shouldBe Right(Seq("  a", "        b"))
     }
   }
 
@@ -281,7 +283,7 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
     "accepts the region and line options as \\codefile does" in {
       withFiles("p.txt" -> source) { (t, proc) =>
         proc.process("\\verbatimfile region:other {p.txt}")
-        lineTexts(t) shouldBe Seq("done()")
+        lineTexts(t) shouldBe Seq("    done()") // output is never dedented, not even an excerpt
       }
     }
 

@@ -222,9 +222,10 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   // file, so a book shows the very source its tests run. The path is relative to the directory of the file holding
   // the command (an \include'd chapter names its code relative to itself); an absolute path is used as given. The
   // whole file is taken, or a 1-based inclusive line range, or a region marked in the source by `// tag::R[]` …
-  // `// end::R[]` comment lines (see CodeFile); marker lines never appear, and the selection's common indentation is
-  // stripped. \codefile highlights it as \code[L] does, the language defaulting to the file's extension when a
-  // grammar of that name exists (else plain); \verbatimfile sets it plain, as the verbatim environment does.
+  // `// end::R[]` comment lines (see CodeFile); marker lines never appear. A whole file keeps every leading space; a
+  // \codefile region or line range has its common indentation stripped; \verbatimfile never strips. \codefile
+  // highlights it as \code[L] does, the language defaulting to the file's extension when a grammar of that name
+  // exists (else plain); \verbatimfile sets it plain, as the verbatim environment does.
   def readListing(cmd: String, allowed: Set[String], pos: CharReader): (Map[String, String], String, Seq[String]) =
     val dir  = proc.sourceDir // before the arguments are read, while the command's own file is still on the stack
     val opts = proc.readOptionalParams(pos).map { (k, v) =>
@@ -243,7 +244,10 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
     val text =
       try new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)), "UTF-8")
       catch case _: Exception => handler.error(s"\\$cmd: cannot read file '$path' (looked for $file)", pos)
-    CodeFile.select(text, opts.get("lines"), opts.get("region")) match
+    // A whole file is set exactly; only a \codefile excerpt (a region or line range from inside a function) is
+    // dedented. Program output (\verbatimfile) is always set byte for byte, as LaTeX's \verbatiminput sets it.
+    val excerpt = cmd == "codefile" && (opts.contains("lines") || opts.contains("region"))
+    CodeFile.select(text, opts.get("lines"), opts.get("region"), dedent = excerpt) match
       case Right(lines) => (opts, path, lines)
       case Left(msg)    => handler.error(s"\\$cmd{$path}: $msg", pos)
 

@@ -328,6 +328,14 @@
   \if {\> {\ady}{\adx}}
     \at anchor:west {\calc{mx + dglabelgap} \my}{{\font {\dglabelface} {\dglabelfont} {regular}\label}}
   \else
+    // A label set above a horizontal edge lies level with the nodes' upper halves, so one wider than the gap
+    // between the nodes runs over their outlines. Nothing is moved — that would part the label from its edge — but
+    // the author is told, with the widths, so the gap can be widened.
+    \setbox dglbl \hbox{{\font {\dglabelface} {\dglabelfont} {regular}\label}}
+    \set lbw {\wd dglbl}
+    \if {\> {\calc{lbw}}{\adx}}
+      \message{Warning: diagram: the edge label '\detokenize{\label}' is \calc{round(lbw)}pt wide but the gap between its nodes is \calc{round(adx)}pt, so it runs over them; widen the gap}
+    \fi
     \at anchor:south {\mx \calc{my + dglabelgap}}{{\font {\dglabelface} {\dglabelfont} {regular}\label}}
   \fi
 }}

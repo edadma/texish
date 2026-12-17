@@ -147,6 +147,8 @@ forbids one, `-10000` forces one.
 | `widowpenalty` | `10000` | against breaking before a paragraph's last line (widows) |
 | `interlinepenalty` | `0` | against breaking between any other two lines |
 | `codelinepenalty`, `codeblankpenalty` | unset (`0`) | against a break between two lines of a `\code` listing, and after a blank line in one; `verbatimlinepenalty`, `verbatimblankpenalty` for `verbatim` — see "Listing style" in the commands reference |
+| `codeminlines` | unset (`1`) | the fewest **non-blank** lines a page break may leave of a listing at either end; `verbatimminlines` for `verbatim` and `\verbatimfile` |
+| `codekeeplines` | unset (`0`: off) | a listing of at most this many lines is never broken — on the page or inside a box that breaks — and moves whole to the next page instead, as LaTeX's listings keep a short listing; `verbatimkeeplines` for `verbatim` and `\verbatimfile` |
 | `wrappenalty` | `10000` | against a break inside a wrapped figure's band |
 
 ## Display math

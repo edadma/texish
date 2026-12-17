@@ -41,7 +41,8 @@
 // on the next page has OPEN edges at the cut: the tint and the side rules run to the cut, there is no rule across
 // it and its corners there are square, and the padding is kept so the text never touches the edge. The title
 // appears only on the first piece. A box is never cut so that either piece is shorter than boxminpiece: one that
-// does not fit and is too short to cut that way moves whole to the next page, so a short box never breaks.
+// does not fit and is too short to cut that way moves whole to the next page, so a short box never breaks; so does one
+// whose body cannot be cut anywhere that fits (it opens with a picture, or a listing kept whole by codekeeplines).
 //
 // Footnotes in a box body are not supported (they would ride inside the box's material).
 
@@ -159,15 +160,29 @@
       \eject
       \boxpieces
     \else
+      // \vsplit takes the latest break that fits, but with none that fits (the body opens with something that may not
+      // be cut — a picture, a listing kept whole) it takes a later one, and the piece would run past the page. Then,
+      // unless the page is already fresh, the body is put back and the box starts on the next page instead.
+      \setbox boxsaved \copy boxbody
       \setbox boxpiece \vsplit boxbody to:\boxtake
-      \if {\isvoid boxbody}
+      \set boxpieceh {\ht boxpiece}
+      \set boxpieced {\dp boxpiece}
+      \set boxover {0}
+      \if {\boxfresh}\else
+        \if {\> {\calc{boxpieceh + boxpieced}} {\calc{boxtake + 0.5}}}\set boxover {1}\fi
+      \fi
+      \if {\boxover}
+        \setbox boxbody \box boxsaved
+        \eject
+        \boxpieces
+      \else\if {\isvoid boxbody}
         \boxemit{\boxfirst}{1}
       \else
         \boxemit{\boxfirst}{0}
         \set boxfirst {0}
         \eject
         \boxpieces
-      \fi
+      \fi\fi
     \fi
   \fi
 }

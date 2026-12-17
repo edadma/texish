@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
-import io.github.edadma.texish.{Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, TexishException, Typesetter, VSpaceBox, VerticalMode}
+import io.github.edadma.texish.{Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, TexishException, Typesetter, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -280,11 +280,14 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * `size` the listing face's size in points (default: the running size); `leading` its baseline-to-baseline
     * distance (default 1.2 × the listing size); `above`/`below` extra space before and after; `background`,
     * `frame`, `bar` decoration colours (`none` or unset: off); `framewidth` (0.4pt), `barwidth` (2pt), `padding`
-    * (4pt when decorated) their geometry; `minlines` the fewest lines a page break may leave of a listing at either
-    * end (default 1: no control); `linepenalty` the penalty for a page break between two lines of the listing and
-    * `blankpenalty` the one for a break straight after a blank line (both default 0: no penalty), so a negative
-    * `blankpenalty` and a positive `linepenalty` make the page breaker prefer a blank line — the gap between two
-    * functions — to stranding a doc comment at the foot of a page away from the function it documents. */
+    * (4pt when decorated) their geometry; `minlines` the fewest non-blank lines a page break may leave of a listing at
+    * either end (default 1: no control) — a blank line does not count, so `import x`, a blank line and the rest never
+    * breaks after the blank line with only the import above it; `keeplines` the longest listing, in lines, that is
+    * never broken at all (default 0: off), as LaTeX's listings keep a short listing whole; `linepenalty` the penalty
+    * for a page break between two lines of the listing and `blankpenalty` the one for a break straight after a blank
+    * line (both default 0: no penalty), so a negative `blankpenalty` and a positive `linepenalty` make the page
+    * breaker prefer a blank line — the gap between two functions — to stranding a doc comment at the foot of a page
+    * away from the function it documents. */
   private case class ListingStyle(
       size: Option[Double],
       leading: Option[Double],
@@ -297,6 +300,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       barWidth: Double,
       padding: Double,
       minLines: Int,
+      keepLines: Int,
       linePenalty: Int,
       blankPenalty: Int,
   ):
@@ -330,6 +334,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       barWidth = opt("barwidth").getOrElse(2.0),
       padding = opt("padding").getOrElse(if decorated then 4.0 else 0.0),
       minLines = opt("minlines").fold(1)(_.round.toInt),
+      keepLines = opt("keeplines").fold(0)(_.round.toInt),
       linePenalty = opt("linepenalty").fold(0)(_.round.toInt),
       blankPenalty = opt("blankpenalty").fold(0)(_.round.toInt),
     )
@@ -396,9 +401,10 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * listing ends; before, they leaked into every later paragraph of the enclosing group, which then set its spaces
     * at the code face's rigid width. The face is sized and led as asked;
     * `above` space goes before; decorated lines become [[ListingStrip]]s spanning the measure, strutted to exactly
-    * one leading so their slices touch; breaks inside the first and last `minlines - 1` lines are forbidden by
-    * penalties, and any other break takes `blankpenalty` after a blank line and `linepenalty` elsewhere (a blank line
-    * being one with nothing but spaces); then `below` space. A run styled bold or italic is set in that cut of the listing face. No line
+    * one leading so their slices touch; a listing of at most `keeplines` lines is not broken at all, breaks that
+    * would leave fewer than `minlines` non-blank lines at either end are forbidden by penalties, and any other break
+    * takes `blankpenalty` after a blank line and `linepenalty` elsewhere (a blank line being one with nothing but
+    * spaces); then `below` space. A run styled bold or italic is set in that cut of the listing face. No line
     * breaking — one input line is one output line, set as literal fixed-width runs so leading spaces survive; a line
     * wider than the measure (less the decoration's insets) is reported as an overfull listing line.
     *
@@ -413,7 +419,17 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     val t     = typesetter
     t.paragraph() // close any open paragraph: the block rides the vertical list
     resetNewlineCount()
-    if style.above != 0 then t add VSpaceBox(style.above)
+    // The space around a listing is glue, as `\vskip` and the listings package's aboveskip/belowskip are. It was a
+    // VSpaceBox, which the page builder never breaks at and which, being discardable, made the glue after it no
+    // breakpoint either — so a listing with `above`/`below` space was welded to the text on BOTH sides, and once the
+    // listing itself was unbreakable (`keeplines`) a run of them could leave no legal break on a page at all. Now a page
+    // may break at the space below a listing. The space above stays unbreakable, as TeX's \predisplaypenalty keeps a
+    // display: the line that introduces a listing ("and here is what it prints:") is never left at the foot of a page.
+    // It is `\nobreak\vskip`, a penalty and then glue, rather than glue flagged nobreak, because a vbox turns its glue
+    // into fixed space and the flag with it — and inside a box that breaks across pages (\vsplit) the line would part.
+    if style.above != 0 then
+      t add new Penalty(Penalty.Inhibit)
+      t add Glue(style.above)
     // Not a group (t.enter/exit): a page can ship out while the lines are added, and what its head and foot set
     // would be lost when the group closed. Only what the face switch sets is put back.
     val savedFont = t.currentFont
@@ -427,6 +443,11 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     val room    = hsize - style.leftInset - style.rightInset
     val n       = lines.length
     val keep    = style.minLines max 1
+    // Non-blank lines before each line, so `minlines` counts real lines at either end of a break: a blank line in
+    // the first or last few is no line of code, and counting it let a blank-line bonus strand a lone first line.
+    val realBefore = lines.scanLeft(0)((c, l) => if blank(l) then c else c + 1)
+    val real       = realBefore(n)
+    val whole      = style.keepLines > 0 && n <= style.keepLines
     val edge    = if style.decorated then style.padding + (if style.frame != null then style.frameWidth else 0.0) else 0.0
     val strut   = t.strut
 
@@ -435,7 +456,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       checkOverfull(i, runs, content, room)
       if i > 0 then
         val p =
-          if i < keep || n - i < keep then Penalty.Inhibit
+          if whole || keep > 1 && (realBefore(i) < keep || real - realBefore(i) < keep) then Penalty.Inhibit
           else if blank(lines(i - 1)) && !blank(runs) then style.blankPenalty
           else style.linePenalty
         if p != 0 then t add new Penalty(p)
@@ -461,7 +482,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
 
     t.currentFont = savedFont // the running font, leading and interword glue again
     for case (name, Some(v)) <- savedVars do t.set(name, v)
-    if style.below != 0 then t add VSpaceBox(style.below)
+    if style.below != 0 then t add Glue(style.below)
     endParEnv()
 
   /** Whether a listing line sets nothing but spaces. */
