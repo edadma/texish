@@ -51,7 +51,30 @@ counterparts of `\centerline`.
 ```
 
 An optional placement specifier — `[h]` here, `[t]` top, `[b]` bottom — follows the
-command. `[h]` keeps the float in place if it fits; the default is top.
+command. `[h]` keeps the float in place if it fits; the default is top. A float kept here is held off the text
+above and below it by `intextsep`.
+
+The same figure written the LaTeX way, with `\centering` and the caption straight after the
+picture:
+
+```texish
+\figure[h]{
+  \centering
+  \includegraphics[width=0.35\linewidth]{frog.jpg}
+  \caption{A frog, scaled to a third of the text width.}
+}
+```
+
+A float's body has no paragraph indent, and `\includegraphics` is horizontal material, as in
+LaTeX: between paragraphs it opens one, which `\centering` centres. A `\caption` is a paragraph
+of its own, set flush (centred here) `abovecaptionskip` (10pt) below what comes before it, so it
+always sits beneath the picture, never beside it.
+
+**Numbering.** With the `book` format, floats number within the chapter: "Figure 2.3". A float
+in an unnumbered chapter — `\chapter*{Introduction}`, or any chapter of the front or back matter
+— has no chapter number to prefix, so it numbers plainly, "Table 1", "Table 2", restarting in
+each such chapter just as the numbered chapters restart. A float before the first chapter numbers
+plainly too.
 
 ## Tabular material
 
@@ -71,3 +94,29 @@ rule); rows are separated by `\\` and a horizontal rule by `\hline`:
 
 Each cell is a group, as in TeX: a `\bfseries` in one cell sets only that cell. A `|` rule runs the
 full height and depth of its row, however tall the row's tallest cell.
+
+As in LaTeX, a `\tabular` is a single box set in a line: between paragraphs it opens one (put
+`\centering` before it in a float to centre it), and in running text it sits centred on the math
+axis (`\tabular pos:t {…}{…}` hangs it from its first row, `pos:b` stands it on its last). Each
+column is padded by `tabcolsep` (6pt) on both sides, a `|` rule standing between the paddings of
+two columns, and every row is at least a strut tall with no glue between rows, so the rows are
+evenly spaced and vertical rules meet from row to row. `\set tabcolsep {4pt}` tightens a wide
+table.
+
+A textbook table usually looks best in the **booktabs** style — no vertical rules, a heavy rule
+above and below, a light one under the header, each with a little space around it:
+
+```texish
+\table[htb]{
+  \centering
+  \tabular{l r l}{
+    \toprule
+    \bold{Language} & \bold{Year} & \bold{Runs as} \\
+    \midrule
+    C & 1972 & machine code \\
+    Scheme & 1975 & interpreted or compiled \\
+    \bottomrule
+  }
+  \caption{Three languages.}
+}
+```

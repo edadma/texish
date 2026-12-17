@@ -19,9 +19,17 @@ object HAlignMode:
   * to its row's height and depth, so a running `\vrule` in any cell spans the whole row.
   *
   * `floor` is the token-source depth below the alignment's body: looking ahead never reads past the body.
+  * `strutHeight`/`strutDepth` are the least height and depth of every row — the strut LaTeX sets in each row of a
+  * `\tabular`, so rows stacked with no interline glue still stand a baselineskip apart. Zero for a plain `\halign`.
   */
-class HAlignMode(val t: Typesetter, proc: Processor, templates: IndexedSeq[HAlignMode.Template], floor: Int)
-    extends Mode:
+class HAlignMode(
+    val t: Typesetter,
+    proc: Processor,
+    templates: IndexedSeq[HAlignMode.Template],
+    floor: Int,
+    strutHeight: Double = 0,
+    strutDepth: Double = 0,
+) extends Mode:
 
   /** The inter-column glue (TeX's \tabskip), placed before the first column, between columns, and after the last.
     * Read from the `tabskip` variable; absent or zero means columns simply abut, as before.
@@ -184,8 +192,8 @@ class HAlignMode(val t: Typesetter, proc: Processor, templates: IndexedSeq[HAlig
     // in a short cell then spans the whole row, not just its own cell's content.
     for line <- content.indices if content(line).noalign eq null do
       val cells  = hboxes(line)
-      val height = cells.map(_.ascent).max
-      val depth  = cells.map(_.descent).max
+      val height = cells.map(_.ascent).max max strutHeight
+      val depth  = cells.map(_.descent).max max strutDepth
       for i <- cells.indices do cells(i) = cells(i).packagedTo(height, depth)
 
     val skip = tabskip

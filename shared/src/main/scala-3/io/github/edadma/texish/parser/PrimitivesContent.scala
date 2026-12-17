@@ -187,6 +187,9 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
   // key=value list. width and height are lengths (a dimension like 200pt, or a factor times \linewidth /
   // \textwidth, the current line width); giving only one scales the other to keep the aspect ratio. scale
   // multiplies the natural size. With no options the image is placed at its natural pixel size.
+  //
+  // As in LaTeX the image is horizontal material: met between paragraphs it opens one, so \centering centres it, and
+  // a \caption after it — which ends the paragraph — sets beneath it rather than beside it.
   proc.registerPrimitive(
     "includegraphics",
     new Primitive {
@@ -194,6 +197,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
         val (width, height, scale) = parseGraphicsOptions(proc, t, proc.readOptionalArg(pos), pos)
         evalArg(proc, pos) match
           case Value.Text(path) =>
+            t.leaveVmode
             try t.image(resolveImagePath(proc, path), width, height, scale)
             catch case e: ImageLoadException => handler.error(s"\\includegraphics: ${e.getMessage}", pos)
           case _                => handler.error("\\includegraphics expects a path", pos)

@@ -60,7 +60,7 @@ class GlyphAssemblyBox(
   * the baseline, where relations, fraction bars and fences align. Stretchy delimiters are centred this way so
   * a tall fence brackets the formula symmetrically about the axis rather than sitting on the baseline.
   */
-class AxisCenteredBox(inner: Box, axisHeight: Double) extends ContentBox:
+class AxisCenteredBox(val inner: Box, axisHeight: Double) extends ContentBox:
   val width: Double    = inner.width
   val xAdvance: Double = inner.xAdvance
 

@@ -145,6 +145,11 @@ abstract class Typesetter:
   // carries the relations and operators (≤ ≥ ≠ and the like) that text faces leave out. None disables it.
   var symbolFallbackTypeface: Option[String] = None
 
+  // The last face consulted, for pictorial symbols that neither a text face nor a math face carries — the stars,
+  // check marks, crosses, card suits and geometric shapes a text uses as marks (★ for an exercise's difficulty).
+  // Noto Sans Symbols 2 where the font tree has it (it is a catalogue face). None disables it.
+  var pictographFallbackTypeface: Option[String] = None
+
   // The (codepoint, typeface) pairs already reported missing, so a character absent from every face is reported once
   // per typesetter however many runs it appears in. Each pass of a multi-pass render has its own typesetter and
   // only the kept pass releases its warnings, so this is once per render.
@@ -947,6 +952,9 @@ abstract class Typesetter:
   // The face carries far more than the pieces (draughts, dice, dominoes, playing cards, arrows), which is why it
   // is registered whole rather than subsetted to the twelve glyphs one package happens to need.
   loadFont("chess", "fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf", Set(), Set())
+  // ...and for that same breadth it is the last glyph fallback: a ★ or ✓ in running text that neither the text face
+  // nor the math face carries is set from it rather than drawn as a missing-glyph box.
+  if typefaces.contains("chess") then pictographFallbackTypeface = Some("chess")
   }
 
   /** Register the faces compiled into the artifact — the engine's guaranteed baseline, present on every host
@@ -1470,8 +1478,10 @@ abstract class Typesetter:
     else
       val fb  = fallbackFontAt(primary.size, primary.style)
       val sym = symbolFallbackFontAt(primary.size, primary.style)
+      val pic = pictographFallbackFontAt(primary.size, primary.style)
       val frf = fb.map(_.renderFont.asInstanceOf[RenderFont])
       val srf = sym.map(_.renderFont.asInstanceOf[RenderFont])
+      val prc = pic.map(_.renderFont.asInstanceOf[RenderFont])
       val out = new ArrayBuffer[(String, Font)]
       val sb  = new StringBuilder
       var cur: Font = primary
@@ -1483,6 +1493,7 @@ abstract class Typesetter:
           if glyphIndex(prf, cp) != 0 then primary
           else if frf.exists(glyphIndex(_, cp) != 0) then fb.get
           else if srf.exists(glyphIndex(_, cp) != 0) then sym.get
+          else if prc.exists(glyphIndex(_, cp) != 0) then pic.get
           else
             reportMissingGlyph(cp, primary)
             primary
@@ -1500,6 +1511,13 @@ abstract class Typesetter:
   def symbolFallbackFontAt(size: Double, style: Set[String] = Set.empty): Option[Font] =
     val wanted = style.filterNot(s => axisOf(s) == StyleAxis.Role)
     symbolFallbackTypeface.filter(typefaces.contains).map(tf => makeFont(tf, size, wanted))
+
+  /** The pictograph-fallback font at a given size and style, consulted last of all (see
+    * [[pictographFallbackTypeface]]). Built like [[symbolFallbackFontAt]]; the face has one cut, which every weight
+    * and slope falls back to. */
+  def pictographFallbackFontAt(size: Double, style: Set[String] = Set.empty): Option[Font] =
+    val wanted = style.filterNot(s => axisOf(s) == StyleAxis.Role)
+    pictographFallbackTypeface.filter(typefaces.contains).map(tf => makeFont(tf, size, wanted))
 
   /** Warn, once per codepoint and font, that no face texish consults has a glyph for `cp`, in the manner of TeX's
     * "Missing character" diagnostic. Whitespace, control and format characters are not reported: they are not
@@ -1577,8 +1595,14 @@ abstract class Typesetter:
   def pop: Mode = modeStack.pop()
 
   /** Begin an `\halign` with these column templates, whose body's tokens lie above source depth `floor`. */
-  def halign(proc: parser.Processor, templates: IndexedSeq[HAlignMode.Template], floor: Int): HAlignMode =
-    val mode = new HAlignMode(this, proc, templates, floor)
+  def halign(
+      proc: parser.Processor,
+      templates: IndexedSeq[HAlignMode.Template],
+      floor: Int,
+      strutHeight: Double = 0,
+      strutDepth: Double = 0,
+  ): HAlignMode =
+    val mode = new HAlignMode(this, proc, templates, floor, strutHeight, strutDepth)
     push(mode)
     mode
 
@@ -1827,6 +1851,13 @@ abstract class Typesetter:
       // between that float area and the body text below it
       "floatsep"     -> Glue(currentFont.size * 0.85 * pt),
       "textfloatsep" -> Glue(currentFont.size * 1.4 * pt),
+      // a float kept "here" (placement h) in the running text: the space set above and below it, LaTeX's \intextsep
+      // (12pt plus 2pt minus 2pt at ten points)
+      "intextsep" -> Glue(currentFont.size * 1.2 * pt, currentFont.size * 0.2 * pt, currentFont.size * 0.2 * pt),
+
+      // \tabular: the padding set on each side of every column, so a vertical rule sits midway between two
+      // columns and adjacent entries never touch — LaTeX's \tabcolsep (6pt)
+      "tabcolsep" -> Glue(6 * pt),
 
       // mark state, maintained by the page builder as pages ship (see MarkBox). The two streams are tracked
       // separately, so a two-sided running head can name a division from one and a subdivision from the other.

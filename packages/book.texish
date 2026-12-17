@@ -234,10 +234,14 @@
 \def chapter * t {
   \openpage
   \vskip 36pt
+  \gdef captionnumber {\arabic{\value \captioncounter}}
+  \setcounter{figure}{0}
+  \setcounter{table}{0}
   \if {\= {\calc{chapnumbered}} {1}}
     \if {\star}
     \else
       \stepcounter{chapter}
+      \gdef captionnumber {\cat{\thechapter}{\cat{.}{\arabic{\value \captioncounter}}}}
       \leftline{\font lmroman 14 bold \chaptername \thechapter}
       \vskip 8pt
       \headingmeta{0}{\thechapter}{\chaptername}{\t}
@@ -283,17 +287,12 @@
 
 // ---- Float captions ------------------------------------------------------------
 // Figures and tables number within the chapter, so a caption shows the chapter as a
-// prefix — "Figure 1.2: ...". The captionkind / captioncounter scratch variables are
-// set by the document package's \figure / \table wrappers; this only widens the
-// number printed by \caption to match the per-chapter counters declared above.
-\def caption text {{
-\stepcounter \captioncounter
-\global\set currentlabel {\cat{\thechapter}{\cat{.}{\arabic{\value \captioncounter}}}}
-\global\set currentlabeltype {\captionkind}
-\global\set currentlabelname {\text}
-\addcontentsline{\captionlist}{1}{\cat{\thechapter}{\cat{.}{\arabic{\value \captioncounter}}}}{\text}
-\the\captionkind \thechapter.\arabic{\value \captioncounter}: \text
-}}
+// prefix — "Figure 1.2: ...". The document package's \caption prints and records
+// \captionnumber; each \chapter sets it. A numbered chapter prefixes its number. An
+// unnumbered chapter — \chapter*, or any chapter of the front and back matter — has no
+// number to prefix, so its floats number plainly, "Table 1", "Table 2", restarting in
+// each such chapter as the numbered ones restart. Before any chapter, numbers are plain.
+\def captionnumber {\arabic{\value \captioncounter}}
 
 // ---- Contents, lists, bibliography and index headings --------------------------
 // The document package opens its contents, its lists of figures and tables, its

@@ -654,15 +654,49 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
 
   // tabular - a LaTeX-style table written with a column spec instead of a hand-rolled \halign template. The spec
   // uses l, c, and r for left/centre/right columns and | for a vertical rule; in the body, rows are separated by
-  // \\ and a horizontal rule is \hline. It lowers to \halign: the spec becomes the template line, each \\ becomes
-  // \cr, and each \hline becomes \noalign{\hrule}.
+  // \\, a rule across the table is \hline, and the booktabs rules \toprule, \midrule and \bottomrule are a heavier
+  // or lighter rule with a little space around it. It lowers to \halign: the spec becomes the template line, each
+  // \\ becomes \cr, and each rule a \noalign.
+  //
+  // As in LaTeX the table is one box set in horizontal mode: between paragraphs it begins one (so \centering
+  // centres it and \noindent sets it flush), and inside a paragraph it sits on the line, centred on the math axis
+  // by default (pos:t hangs it from its first row, pos:b stands it on its last). Every column is padded by the
+  // tabcolsep glue on both sides, a | rule standing between the paddings, and every row carries a strut of the
+  // surrounding baselineskip with no interline glue between rows, so rows are evenly spaced and vertical rules run
+  // unbroken from row to row.
   proc.registerPrimitive(
     "tabular",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
+        val opts = proc.readOptionalParams(pos)
         val spec = stripOuterBraces(proc.readArgument(pos)).collect { case Token.Text(s, _) => s }.mkString
         val body = stripOuterBraces(proc.readArgument(pos))
-        runAlignment(proc, t, tabularPreamble(proc, spec, pos) ++ (Token.ControlSeq("cr", pos) +: tabularBody(body)))
+        val vpos = opts.get("pos").map(Value.display(_).trim).getOrElse("c")
+        if vpos != "t" && vpos != "c" && vpos != "b" then handler.error(s"\\tabular pos: is t, c or b, not '$vpos'", pos)
+
+        val strut = t.strut
+        val size  = t.currentFont.size
+        val axis  = size * 0.25 // the math axis of a Computer Modern face, a quarter of the em above the baseline
+
+        t.leaveVmode
+        if vpos == "t" then t.vtop() else t.vbox()
+        t.enter()
+        // rows abut: the struts space them, so a \vrule in one row meets the rule in the next
+        t.set("baselineskip", Glue(0))
+        t.set("lineskip", Glue(0))
+        t.set("lineskiplimit", 0.0)
+        runAlignment(
+          proc,
+          t,
+          tabularPreamble(proc, spec, pos) ++ (Token.ControlSeq("cr", pos) +: tabularBody(proc, body, size)),
+          strut.ascent,
+          strut.descent,
+        )
+        t.exit()
+
+        t.mode.exit match
+          case b: Box => t.add(if vpos == "c" then new AxisCenteredBox(b, axis) else b)
+          case null   =>
     },
   )
 
@@ -670,7 +704,13 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
   * zero, then the rows. The templates are kept as tokens — split at `&` into columns and at `#` into the u-part and
   * v-part — and set around each entry inside the cell's own group by [[HAlignMode]]. Blanks at the start of a
   * template are dropped, as TeX drops them. The whole body is set in a group, as TeX sets it. */
-private[parser] def runAlignment(proc: Processor, t: Typesetter, body: Vector[Token]): Unit =
+private[parser] def runAlignment(
+    proc: Processor,
+    t: Typesetter,
+    body: Vector[Token],
+    strutHeight: Double = 0,
+    strutDepth: Double = 0,
+): Unit =
   var depth = 0
   val crAt = body.indexWhere {
     case Token.BeginGroup(_)       => depth += 1; false
@@ -702,26 +742,29 @@ private[parser] def runAlignment(proc: Processor, t: Typesetter, body: Vector[To
   }
 
   t.enter()
-  proc.processTokenListFrom(rows)(floor => t.halign(proc, templates, floor).startRow())
+  proc.processTokenListFrom(rows)(floor => t.halign(proc, templates, floor, strutHeight, strutDepth).startRow())
   t.done()
   t.exit()
 
 /** Translate a `\tabular` column spec (l/c/r columns, | rules) into an \halign template line. Each column letter
   * becomes a `#` placeholder with the alignment glue TeX uses — l = `#\hfil`, r = `\hfil#`, c = `\hfil#\hfil` — and
   * a `|` becomes a `\vrule` glued to the front of the following column (or, when it is the last character, to the
-  * back of the final column). Columns are separated by the alignment-active `&`. */
+  * back of the final column). Each column is padded on both sides by `\hskip\tabcolsep`, inside any rule, as LaTeX
+  * pads it. Columns are separated by the alignment-active `&`. */
 private def tabularPreamble(proc: Processor, spec: String, pos: CharReader): Vector[Token] =
   val hfil = Token.ControlSeq("hfil", pos)
   val hash = Token.Active('#', pos)
   def vrule = Token.ControlSeq("vrule", pos)
+  def pad   = Vector(Token.ControlSeq("hskip", pos), Token.ControlSeq("tabcolsep", pos))
+  def column(rules: Int, entry: Vector[Token]) = Vector.fill(rules)(vrule) ++ pad ++ entry ++ pad
   val columns      = Vector.newBuilder[Vector[Token]]
   var pendingRules = 0
   for c <- spec do
     c match
       case '|'                 => pendingRules += 1
-      case 'l'                 => columns += Vector.fill(pendingRules)(vrule) ++ Vector(hash, hfil); pendingRules = 0
-      case 'r'                 => columns += Vector.fill(pendingRules)(vrule) ++ Vector(hfil, hash); pendingRules = 0
-      case 'c'                 => columns += Vector.fill(pendingRules)(vrule) ++ Vector(hfil, hash, hfil); pendingRules = 0
+      case 'l'                 => columns += column(pendingRules, Vector(hash, hfil)); pendingRules = 0
+      case 'r'                 => columns += column(pendingRules, Vector(hfil, hash)); pendingRules = 0
+      case 'c'                 => columns += column(pendingRules, Vector(hfil, hash, hfil)); pendingRules = 0
       case w if w.isWhitespace => // spaces in the spec are ignored
       case other               => proc.handler.error(s"Unknown column specifier '$other' in \\tabular", pos)
   var cols = columns.result()
@@ -729,23 +772,48 @@ private def tabularPreamble(proc: Processor, spec: String, pos: CharReader): Vec
   if pendingRules > 0 then cols = cols.init :+ (cols.last ++ Vector.fill(pendingRules)(vrule))
   cols.zipWithIndex.flatMap { case (col, i) => if i == 0 then col else Token.Active('&', pos) +: col }
 
-/** Rewrite a `\tabular` body into `\halign` row syntax: `\\` ends a row (`\cr`) and `\hline` draws a rule across
-  * the whole table (`\noalign{\hrule}`). A single space or newline immediately after `\hline` is dropped so the
-  * rule does not open the next row with a blank leading cell. */
-private def tabularBody(body: Vector[Token]): Vector[Token] =
+/** Rewrite a `\tabular` body into `\halign` row syntax: `\\` ends a row (`\cr`) and each rule becomes a `\noalign`
+  * across the whole table. `\hline` is a plain 0.4pt rule touching the rows, as in LaTeX. The booktabs rules follow
+  * that package's measures, scaled to the font size `size`: `\toprule` and `\bottomrule` are 0.08em heavy and
+  * `\midrule` 0.05em, with 0.4ex of space above a rule and 0.65ex below it — except above the top rule and below the
+  * bottom one, which are the table's edges. The blanks after a rule are dropped so the rule does not open the next
+  * row with a blank leading cell. */
+private def tabularBody(proc: Processor, body: Vector[Token], size: Double): Vector[Token] =
+  def pt(x: Double) = s"${math.round(x * 1000) / 1000.0}pt" // locale-free, unlike a format string
+  val heavy = pt(size * 0.08)
+  val light = pt(size * 0.05)
+  val above = pt(size * 0.4 * 0.43) // 0.4ex, at Computer Modern's x-height of 0.43em
+  val below = pt(size * 0.65 * 0.43)
+  val rules = Map(
+    "hline"      -> "\\hrule",
+    "toprule"    -> s"\\hrule height:$heavy \\vskip $below",
+    "midrule"    -> s"\\vskip $above \\hrule height:$light \\vskip $below",
+    "bottomrule" -> s"\\vskip $above \\hrule height:$heavy",
+  )
   val out = Vector.newBuilder[Token]
   var i   = 0
   while i < body.length do
     body(i) match
       case Token.ControlSeq("\\", p) => out += Token.ControlSeq("cr", p)
-      case Token.ControlSeq("hline", p) =>
-        out ++= Vector(Token.ControlSeq("noalign", p), Token.BeginGroup(p), Token.ControlSeq("hrule", p), Token.EndGroup(p))
-        if i + 1 < body.length then
-          body(i + 1) match
-            case Token.Space(_, _) | Token.Newline(_) => i += 1
-            case _                                     =>
+      case Token.ControlSeq(rule, p) if rules.contains(rule) =>
+        out += Token.ControlSeq("noalign", p)
+        out ++= sourceTokens(proc, s"{${rules(rule)}}")
+        while i + 1 < body.length && (body(i + 1) match
+            case Token.Space(_, _) | Token.Newline(_) => true
+            case _                                     => false)
+        do i += 1
       case other => out += other
     i += 1
+  out.result()
+
+/** The tokens of a piece of source text, as the document's own tokenizer would read them. */
+private def sourceTokens(proc: Processor, src: String): Vector[Token] =
+  val tokenizer = Tokenizer(src, proc.activeChars)
+  val out       = Vector.newBuilder[Token]
+  var tok       = tokenizer.next()
+  while !tok.isInstanceOf[Token.EOF] do
+    out += tok
+    tok = tokenizer.next()
   out.result()
 
 // Read an optional bracketed argument like \sqrt's [degree]. Brackets are ordinary text characters, not
