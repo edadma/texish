@@ -195,13 +195,17 @@ object IndexBuilder:
   /** A reference to one page of a term, in the order it was printed. */
   case class Ref(encap: Encap, folio: String, number: String, order: Int)
 
-  private case class Item(order: Int, from: String, to: String, cmd: String):
-    def render: String =
-      val text = if from == to then from else from + RangeDash + to
+  private case class Item(order: Int, from: String, to: String, cmd: String, toOrder: Int):
+    def render(link: Option[Int => String]): String =
+      def folio(f: String, o: Int) = link.fold(f)(dest => s"\\hyperlink{${dest(o)}}{$f}")
+      val text = if from == to then folio(from, order) else folio(from, order) + RangeDash + folio(to, toOrder)
       if cmd.isEmpty then text else s"\\$cmd{$text}"
 
-  /** The page list of one term: its pages and ranges, comma-separated, followed by its cross-references. */
-  def pages(refs: Seq[Ref]): String =
+  /** The page list of one term: its pages and ranges, comma-separated, followed by its cross-references. With
+    * `link`, each folio is set as a `\hyperlink` to the destination `link` names for the reference's `order` — the
+    * index mark on that page — and a range links each end to its own page.
+    */
+  def pages(refs: Seq[Ref], link: Option[Int => String] = None): String =
     val singles  = mutable.ArrayBuffer[(Int, String, String)]() // (order, folio, cmd)
     val explicit = mutable.ArrayBuffer[(Int, Int, String, String, String)]() // (open order, close order, from, to, cmd)
     val xrefs    = mutable.LinkedHashSet[(String, String)]()
@@ -234,13 +238,13 @@ object IndexBuilder:
     for (order, folio, cmd) <- byFolio do
       items.lastOption match
         case Some(last) if last.cmd == cmd && follows(last.to, folio) =>
-          items(items.length - 1) = last.copy(to = folio)
-        case _ => items += Item(order, folio, folio, cmd)
+          items(items.length - 1) = last.copy(to = folio, toOrder = order)
+        case _ => items += Item(order, folio, folio, cmd, order)
 
     // the explicit ranges join the list where they were opened
-    val all = (items ++ explicit.map((s, _, from, to, cmd) => Item(s, from, to, cmd))).sortBy(_.order)
+    val all = (items ++ explicit.map((s, e, from, to, cmd) => Item(s, from, to, cmd, e))).sortBy(_.order)
 
-    (all.map(_.render) ++ xrefs.map((cmd, target) => s"\\$cmd{$target}")).mkString(", ")
+    (all.map(_.render(link)) ++ xrefs.map((cmd, target) => s"\\$cmd{$target}")).mkString(", ")
 
   /** A term of the index, found by its sort key alone: every spelling of the key files here, whatever markup each
     * wrote around it. `spellings` are the printed forms in the order they were met.
@@ -260,8 +264,9 @@ object IndexBuilder:
 
   /** Gather entries — each its raw text and a reference to the page it was printed on — into index lines: every
     * term in order, each followed by its subterms, with a term that only has subterms listed with no pages.
+    * With `link`, every folio links to its index mark (see [[pages]]).
     */
-  def lines(entries: Seq[(String, Ref)]): Vector[Line] =
+  def lines(entries: Seq[(String, Ref)], link: Option[Int => String] = None): Vector[Line] =
     val root = new Node("")
 
     for (raw, ref) <- entries do
@@ -278,7 +283,7 @@ object IndexBuilder:
       for child <- node.children.values.toVector.map(c => (c, c.level)).sortBy(_._2)(using ordering).map(_._1) do
         val number = child.refs.sortBy(_.order).headOption.map(_.number).getOrElse("")
         val grp    = if depth == 1 then Some(group(child.key)) else None
-        out += Line(depth, number, child.level.display, pages(child.refs.toSeq), grp)
+        out += Line(depth, number, child.level.display, pages(child.refs.toSeq, link), grp)
         walk(child, depth + 1)
 
     walk(root, 1)

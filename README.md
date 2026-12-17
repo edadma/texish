@@ -150,6 +150,7 @@ texish [options] [input-file]
   -t, --type <pdf | png>        output type (default: pdf)
   -p, --paper <letter|legal|a3|a4|a5>  paper size (default: letter)
   -r, --resolution <sd|hd|fhd|dpi>  PNG resolution: a named size or a DPI number (72 = one pixel per point; default: hd)
+      --write-labels <file>     also write every label as \newlabel lines, for a part of the work to \include
 ```
 
 ```sh

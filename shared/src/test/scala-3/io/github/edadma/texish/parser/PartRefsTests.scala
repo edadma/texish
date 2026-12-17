@@ -27,7 +27,8 @@ class PartRefsTests extends AnyFreeSpec with Matchers:
         t.document = new DocumentMode(t)
         proc.process("\\use{book}\n\\frontmatter\n\\contents\n\\mainmatter\n" + src + "\n")
         t.end()
-        out = t.drawn.mkString(" ")
+        // a linked reference draws as a run of its own, so close the space the join puts inside its brackets
+        out = t.drawn.mkString(" ").replace("[ ", "[").replace(" ]", "]")
       }
     }
 

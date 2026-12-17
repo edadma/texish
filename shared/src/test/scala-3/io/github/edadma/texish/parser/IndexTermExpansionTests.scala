@@ -22,12 +22,14 @@ class IndexTermExpansionTests extends AnyFreeSpec with Matchers:
   private def chars(b: Box): List[CharBox] = b match
     case c: CharBox     => List(c)
     case h: HBox        => h.boxes.toList.flatMap(chars)
+    case l: LinkBox     => chars(l.box)
     case v: VerticalBox => v.boxes.toList.flatMap(chars)
     case _              => Nil
 
   private def spaced(b: Box): String = b match
     case c: CharBox     => c.text
     case h: HBox        => h.boxes.map(x => if x.isSpace then " " else spaced(x)).mkString
+    case l: LinkBox     => spaced(l.box)
     case v: VerticalBox => v.boxes.map(spaced).mkString
     case _              => ""
 

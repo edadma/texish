@@ -130,6 +130,12 @@ The document is typeset twice over a shared label table, so forward references r
 | `\listoffigures` `\listoftables` | lists of captioned figures / tables (`\listoffigs` `\listoftabs` add the heading) |
 | `\addcontentsline{list}{level}{number}{title}` `\tocentry{level}{number}{title}` | low-level: file an entry into a named list (`toc`/`lof`/`lot`) — sectioning and `\caption` call these |
 | `\contentslist{list}{format}` | low-level: replay any named list through a format macro called as `format{level}{number}{title}{page}`, `page` being the folio as printed (`\thepage`) — the general form of `\tableofcontents`, for keeping several independent contents lists (e.g. one per language) |
+| `\newlabel{name}{number}{kind}{title}{page}` | declare a label that lives in another document (a fascicle's references to chapters it does not print): `\ref` prints `number`, `\autoref` `kind number`, `\nameref` `title`, `\pageref` `page` (any may be empty). A label the document's own text declares wins; a reference to a declared label is not a link. `texish --write-labels <file> main.texish` writes every label of a full render as these lines, for a part to `\include` |
+| `\hyperlink{dest}{text}` `\hypertarget{dest}{text}` | a link to a named destination in this document, and the destination itself |
+| `\pdfbookmark level:n {title}` | an item in the PDF outline with no contents line (level: part -1, chapter 0, section 1; default 0) — the book's unnumbered chapters and article's `\section*` issue one |
+| `\set outlinedepth {n}` | how deep the PDF outline goes: contents lines and bookmarks up to level `n` (default 1, sections; 2 adds subsections) |
+| `\set linkcolor {name}` | colour internal links (references, citations, contents and index page numbers); unset or empty, they look like the surrounding text |
+| `\pdfinfo{field}{text}` | a PDF document-information field: `title`, `author`, `subject`, `keywords`, `creator` — `\title` and `\author` set the first two |
 
 ## Text and markup
 
@@ -141,7 +147,7 @@ The document is typeset twice over a shared label table, so forward references r
 | `\color[alpha]{name}` `\textcolor[alpha]{name}{…}` | pen colour (CSS name, `#RRGGBB`, `#RRGGBBAA`, or `transparent`; optional `[alpha]` 0–1) |
 | `\pagecolor[alpha]{name}` | colour painted across the whole page under all content (translucent or `transparent` for overlays); set in the preamble |
 | `\thecolor` `\thepagecolor` | the pen and the page colour in force, as a `#RRGGBB` string (`#RRGGBBAA` when translucent) — read them where you draw, so a figure can follow the document's scheme rather than name a colour of its own |
-| `\href{url}{text}` `\url{url}` | clickable links (real PDF annotations) |
+| `\href{url}{text}` `\url{url}` | clickable links (real PDF annotations), blue — `\set urlcolor {name}` changes the colour, and an empty `urlcolor` (the book package's default) draws them like the surrounding text |
 | `\TeX` `\LaTeX` `\TeXish` | the logos *(`\use{document}`)* |
 | `\dropcap[lines][gap]{X}{rest}` | drop cap spanning `lines` lines (default 2), sized by measurement; `rest` continues the word through the redefinable `\dropcaptext` (small caps by default) *(`\use{document}`)* |
 | `` ``…'' `` `--` `---` `...` `~` | quotes, dashes, ellipsis, tie |

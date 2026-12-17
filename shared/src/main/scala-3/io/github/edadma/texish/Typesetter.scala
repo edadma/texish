@@ -458,6 +458,27 @@ abstract class Typesetter:
   def beginLink(uri: String): Unit = ()
   def endLink(): Unit              = ()
 
+  // Internal-link seam: the same bracketing as beginLink, but the target is a named destination in this document —
+  // one an AnchorBox placed with `anchor` — rather than a URI. Default no-op, as for beginLink.
+  def beginLinkTo(dest: String): Unit = ()
+
+  /** Mark a named destination at (x, y), top-left page coordinates in points: where an internal link, or an outline
+    * item, jumps to. Only the PDF backend records it; every other backend ignores it. */
+  def anchor(name: String, x: Double, y: Double): Unit = ()
+
+  /** Add an item to the document outline (the PDF viewer's bookmark sidebar): `title` at nesting `level` (a part is
+    * -1, a chapter 0, a section 1, …), jumping to the destination `dest`. `seq` orders the items as their pages
+    * shipped — the document order — which is not the drawing order under a booklet arrangement. Only the PDF backend
+    * acts on it. */
+  def outlineEntry(seq: Int, level: Int, title: String, dest: String): Unit = ()
+
+  /** Set a document-information field ("title", "author", "subject", "keywords", "creator"). Only the PDF backend
+    * writes it. */
+  def setInfo(key: String, value: String): Unit = ()
+
+  /** The next number in shipping order for an outline item — see [[outlineEntry]]. */
+  var outlineSeq: Int = 0
+
   // Picture-graphics seam — the path/transform/clip vocabulary a PictureBox replays to draw vector graphics
   // (paths, shapes, fills and strokes, placed labels) in a y-up coordinate system. It is separate from the
   // immediate drawLine/fillRect calls above: those draw one primitive in device space, whereas these build a
@@ -1756,7 +1777,13 @@ abstract class Typesetter:
       case p: ParagraphMode => p.done()
       case _                =>
 
+  /** Work deferred to the end of the document, run first thing in [[end]] while the document's state is complete —
+    * `\pdfinfo` resolves its text here, where typesetting it into a throwaway box cannot disturb the page. */
+  val endHooks = scala.collection.mutable.ArrayBuffer[() => Unit]()
+
   def end(): Unit =
+    endHooks.foreach(_())
+    endHooks.clear()
     while modeStack.nonEmpty do done()
 
   def start: Typesetter =

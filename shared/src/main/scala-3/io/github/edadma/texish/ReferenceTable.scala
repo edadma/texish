@@ -45,6 +45,32 @@ class ReferenceTable:
   private val pendingRefs  = mutable.LinkedHashMap[String, RefEntry]()
   private val pendingLists = mutable.LinkedHashMap[String, mutable.ArrayBuffer[TocEntry]]()
 
+  // Labels declared up front with \newlabel — for parts of a larger work this document does not contain (a fascicle
+  // refers to chapters printed in another). They are the last resort of every lookup: a label the document's own
+  // text declares always wins. Kept apart from the passes: every pass reads the same declarations again.
+  private val externalRefs = mutable.LinkedHashMap[String, RefEntry]()
+
+  /** Declare a label that lives outside this document: the reference text `\ref` prints, the kind word `\autoref`
+    * prefixes, the title `\nameref` prints and the folio `\pageref` prints (empty when unknown).
+    */
+  def declareExternal(name: String, text: String, kind: String, refName: String, folio: String): Unit =
+    externalRefs(name) = RefEntry(text, 0, kind, refName, Option(folio).filter(_.nonEmpty))
+
+  /** Whether the label is declared by this document's own text (on this pass or the last) rather than only by a
+    * `\newlabel` — so it has a destination in this document an internal link can jump to.
+    */
+  def isLocal(name: String): Boolean = pendingRefs.contains(name) || resolvedRefs.contains(name)
+
+  /** The resolved labels as a labels file: one `\newlabel{key}{number}{kind}{title}{page}` line per label this
+    * document declares, in document order — what `texish --write-labels` writes, for a document that holds only part
+    * of the work to read back. Labels it only declared with `\newlabel` are not repeated.
+    */
+  def labelsFile: String =
+    val sb = new StringBuilder
+    for (name, e) <- resolvedRefs.toSeq.sortBy((n, e) => (e.page, n)) do
+      sb ++= s"\\newlabel{$name}{${e.text}}{${e.kind}}{${e.name}}{${e.folio.getOrElse("")}}\n"
+    sb.toString
+
   /** Record a label's reference text — and, when a sectioning or caption command supplies them, the display word
     * `\autoref` prefixes and the title `\nameref` prints — the moment the label is declared. Its page is unknown
     * until the page ships, so it starts at zero and is filled in by [[setPage]]; a backward `\ref` in the same pass
@@ -63,34 +89,46 @@ class ReferenceTable:
   def setPage(name: String, page: Int): Unit = setPage(name, page, page.toString)
 
   /** Append a line to a named contents list as its sectioning or caption command ships — `"toc"` for the table of
-    * contents, `"lof"` for the list of figures, `"lot"` for the list of tables.
+    * contents, `"lof"` for the list of figures, `"lot"` for the list of tables — and answer its index in the list,
+    * which names the destination its page number links to (see [[entryDest]]).
     */
-  def recordList(list: String, level: Int, number: String, title: String, page: Int, folio: String): Unit =
-    pendingLists.getOrElseUpdate(list, mutable.ArrayBuffer[TocEntry]()) += TocEntry(level, number, title, page, folio)
+  def recordList(list: String, level: Int, number: String, title: String, page: Int, folio: String): Int =
+    val entries = pendingLists.getOrElseUpdate(list, mutable.ArrayBuffer[TocEntry]())
+    entries += TocEntry(level, number, title, page, folio)
+    entries.length - 1
 
   /** [[recordList]] with the default folio, the page number in arabic. */
-  def recordList(list: String, level: Int, number: String, title: String, page: Int): Unit =
+  def recordList(list: String, level: Int, number: String, title: String, page: Int): Int =
     recordList(list, level, number, title, page, page.toString)
 
   /** Append a table-of-contents line: the common case of [[recordList]] into the `"toc"` list. */
-  def recordToc(level: Int, number: String, title: String, page: Int): Unit =
+  def recordToc(level: Int, number: String, title: String, page: Int): Int =
     recordList("toc", level, number, title, page)
 
   /** The reference text for `\ref`: the current pass's value if the label is already declared (a backward
     * reference), otherwise the value the previous pass resolved (a forward reference).
     */
   def refText(name: String): Option[String] =
-    pendingRefs.get(name).map(_.text).filter(_.nonEmpty).orElse(resolvedRefs.get(name).map(_.text))
+    pendingRefs
+      .get(name)
+      .map(_.text)
+      .filter(_.nonEmpty)
+      .orElse(resolvedRefs.get(name).map(_.text))
+      .orElse(externalRefs.get(name).map(_.text))
 
   /** The display word `\autoref` prefixes ("Section", "Figure"), resolved like [[refText]] across passes. Empty for
     * a label declared with no sectioning/caption context, in which case `\autoref` falls back to a bare number.
     */
   def refKind(name: String): Option[String] =
-    pendingRefs.get(name).map(_.kind).filter(_.nonEmpty).orElse(resolvedRefs.get(name).map(_.kind).filter(_.nonEmpty))
+    if isLocal(name) then
+      pendingRefs.get(name).map(_.kind).filter(_.nonEmpty).orElse(resolvedRefs.get(name).map(_.kind).filter(_.nonEmpty))
+    else externalRefs.get(name).map(_.kind).filter(_.nonEmpty)
 
   /** The title `\nameref` prints, resolved like [[refText]] across passes. */
   def refName(name: String): Option[String] =
-    pendingRefs.get(name).map(_.name).filter(_.nonEmpty).orElse(resolvedRefs.get(name).map(_.name).filter(_.nonEmpty))
+    if isLocal(name) then
+      pendingRefs.get(name).map(_.name).filter(_.nonEmpty).orElse(resolvedRefs.get(name).map(_.name).filter(_.nonEmpty))
+    else externalRefs.get(name).map(_.name).filter(_.nonEmpty)
 
   /** The page for `\pageref`: a real (non-zero) folio from either side, preferring the resolved value because a
     * label declared earlier this pass may sit on a page that has not shipped yet.
@@ -102,12 +140,18 @@ class ReferenceTable:
     * resolved like [[refPage]]: the previous pass's value first, then this pass's once the page has shipped.
     */
   def refFolio(name: String): Option[String] =
-    resolvedRefs.get(name).flatMap(_.folio).orElse(pendingRefs.get(name).flatMap(_.folio))
+    if isLocal(name) then resolvedRefs.get(name).flatMap(_.folio).orElse(pendingRefs.get(name).flatMap(_.folio))
+    else externalRefs.get(name).flatMap(_.folio)
 
   /** A named contents list as its `\tableofcontents` / `\listoffigures` / `\listoftables` replays it: the previous
     * pass's collection, in document order. An unseen list is empty.
     */
   def list(name: String): Vector[TocEntry] = resolvedLists.getOrElse(name, Vector.empty)
+
+  /** The destination a contents line's page number links to: the line's [[TocMarkBox]], named by its list and its
+    * index in that list.
+    */
+  def entryDest(list: String, index: Int): String = s"$list:$index"
 
   /** The table of contents `\tableofcontents` replays: the previous pass's `"toc"` collection, in document order. */
   def toc: Vector[TocEntry] = list("toc")
@@ -126,20 +170,79 @@ class ReferenceTable:
     pendingLists.clear()
     changed
 
+/** An invisible point that is also a destination: when it draws, it marks a named destination (see
+  * [[Typesetter.anchor]]) for internal links and outline items to jump to. A vertical list draws it at the top of the
+  * line before it — the heading a label follows, or the line a label was written in and migrated out of — so a jump
+  * shows that line rather than starting just below it; anywhere else it marks a line's height above its baseline.
+  * Its name is `null` until the page it ships on is known, for the kinds named then.
+  */
+trait AnchorBox extends MigratingBox:
+  val isSpace: Boolean = false
+
+  def anchorName: String | Null
+
+  /** Mark the destination with its top at `top` (and add any outline item). */
+  def drawAnchor(t: Typesetter, x: Double, top: Double): Unit =
+    val n = anchorName
+    if n ne null then t.anchor(n, x, top)
+
+  override def draw(t: Typesetter, x: Double, y: Double): Unit = drawAnchor(t, x, y - AnchorBox.rise)
+
+object AnchorBox:
+  /** How far above its baseline an anchor drawn outside a vertical list is placed: about one line. */
+  val rise: Double = 12
+
+  /** The destination name of a label — what `\ref` and its kin link to. */
+  def labelDest(name: String): String = s"ref:$name"
+
+  /** An outline item's text: the number, when there is one, before the title. */
+  def outlineTitle(number: String, title: String): String = if number.isEmpty then title else s"$number $title"
+
 /** An invisible point in the vertical list that binds a label name to the page it lands on. Like a [[MarkBox]] it
   * migrates out of a paragraph to the enclosing vertical list and draws nothing; when its page ships, the page
-  * builder records the label's folio in the [[ReferenceTable]].
+  * builder records the label's folio in the [[ReferenceTable]]. In PDF output it is the destination a `\ref` to the
+  * label links to.
   */
-class LabelBox(val name: String) extends MigratingBox:
-  val isSpace: Boolean = false
+class LabelBox(val name: String) extends AnchorBox:
+  def anchorName: String | Null = AnchorBox.labelDest(name)
 
   override def toString: String = s"LabelBox($name)"
 
 /** An invisible point that records a contents line for the page it lands on, in the list named by `list` ("toc",
   * "lof", "lot"). Emitted by a sectioning or caption command so the entry's page is the page its heading or float
   * actually starts.
+  *
+  * It is also the destination the contents line's page number links to, named `list:index` when its page ships and
+  * the line's place in the list is known; and a "toc" line no deeper than `outlined` allows becomes an outline item.
   */
-class TocMarkBox(val list: String, val level: Int, val number: String, val title: String) extends MigratingBox:
-  val isSpace: Boolean = false
+class TocMarkBox(val list: String, val level: Int, val number: String, val title: String, val outlined: Boolean = false)
+    extends AnchorBox:
+  var anchorName: String | Null = null
+  var seq: Int                  = 0
+
+  override def drawAnchor(t: Typesetter, x: Double, top: Double): Unit =
+    super.drawAnchor(t, x, top)
+    val n = anchorName
+    if outlined && (n ne null) then t.outlineEntry(seq, level, AnchorBox.outlineTitle(number, title), n)
 
   override def toString: String = s"TocMarkBox($list, $level, $number, $title)"
+
+/** An outline item with no contents line — `\pdfbookmark`, which an unnumbered chapter issues so the PDF viewer's
+  * sidebar lists it although the contents does not. Named and ordered when its page ships, like a [[TocMarkBox]].
+  */
+class BookmarkBox(val level: Int, val title: String) extends AnchorBox:
+  var anchorName: String | Null = null
+  var seq: Int                  = 0
+
+  override def drawAnchor(t: Typesetter, x: Double, top: Double): Unit =
+    super.drawAnchor(t, x, top)
+    val n = anchorName
+    if n ne null then t.outlineEntry(seq, level, title, n)
+
+  override def toString: String = s"BookmarkBox($level, $title)"
+
+/** A named destination the document places itself, `\hypertarget`, for a `\hyperlink` to jump to. */
+class TargetBox(val name: String) extends AnchorBox:
+  def anchorName: String | Null = name
+
+  override def toString: String = s"TargetBox($name)"

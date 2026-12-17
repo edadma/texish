@@ -241,7 +241,8 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
     },
   )
 
-  // href {uri} {text} - a hyperlink: typeset the display text (blue, like hyperref's coloured links) and wrap
+  // href {uri} {text} - a hyperlink: typeset the display text (blue, like hyperref's coloured links — the variable
+  // `urlcolor` changes it, and an empty one leaves the text its surrounding colour, as a printed book wants) and wrap
   // it so that, in PDF output, the drawn region becomes a clickable annotation pointing at uri. The uri is read
   // verbatim — it may contain // (otherwise a comment), ~, % and other specials — while the text is ordinary
   // markup. On a backend without annotations the text just draws blue.
@@ -254,7 +255,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
         handler.flushPendingSpace()
         t.hbox(null)
         t.enter()
-        t.currentColor = Color("blue")
+        handler.linkColor("urlcolor", Some(Color("blue"))).foreach(t.currentColor = _)
         proc.processTokenList(body)
         t.exit()
         val box = t.mode.exit
@@ -262,7 +263,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
     },
   )
 
-  // url {uri} - typeset the URL itself, in the monospaced face and blue, as a link to itself. The argument is
+  // url {uri} - typeset the URL itself, in the monospaced face and blue (or `urlcolor`), as a link to itself. The argument is
   // read verbatim and set literally (no ligatures, no re-tokenizing), so the address appears exactly as written.
   proc.registerPrimitive(
     "url",
@@ -274,7 +275,7 @@ private[parser] def registerContentPrimitives(proc: Processor, handler: Typesett
         t.enter()
         val font = t.mono()
         t.setInterwordSpacing(font)
-        t.currentColor = Color("blue")
+        handler.linkColor("urlcolor", Some(Color("blue"))).foreach(t.currentColor = _)
         t.add(t.charBox(uri))
         t.exit()
         val box = t.mode.exit

@@ -295,9 +295,19 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     val pageno       = t.getNumber("pageno").toInt
     lazy val printed = t.folio
 
+    // A contents line, or an outline-only bookmark, also learns here the destination name its links and outline item
+    // jump to and its place in shipping order: both are known only now, as the page ships.
     def resolve(box: Box): Unit = box match
       case l: LabelBox    => t.references.setPage(l.name, pageno, printed)
-      case e: TocMarkBox  => t.references.recordList(e.list, e.level, e.number, e.title, pageno, printed)
+      case e: TocMarkBox =>
+        val i = t.references.recordList(e.list, e.level, e.number, e.title, pageno, printed)
+        e.anchorName = t.references.entryDest(e.list, i)
+        e.seq = t.outlineSeq
+        t.outlineSeq += 1
+      case b: BookmarkBox =>
+        b.anchorName = s"bookmark:${t.outlineSeq}"
+        b.seq = t.outlineSeq
+        t.outlineSeq += 1
       case f: FloatBox    => resolve(f.content)
       case ins: InsertBox => resolve(ins.content)
       case o: OverlayBox  => resolve(o.content)
