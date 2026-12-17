@@ -35,7 +35,9 @@ Declare the title, author, and date, then typeset the block with `\maketitle`:
 ```
 
 Each is optional; `\maketitle` centers whichever were given. A `\subtitle{…}` is set under
-the title, smaller. What each recorded is available again as `\thetitle`, `\thesubtitle`,
+the title, smaller. A title too wide for the measure breaks onto centred lines, as LaTeX's
+does, rather than overhanging the margins (each line is a `\centerpar`, which is `\centerline`
+when the text fits). What each recorded is available again as `\thetitle`, `\thesubtitle`,
 `\theauthor` and `\thedate`, for a cover or a running head.
 
 ## Abstract
@@ -179,6 +181,23 @@ changes that level throughout the document:
 \def labelitemi {→}
 ```
 
+A list is laid out as LaTeX lays one out. The paragraph it interrupts ends before it, and it is held
+off the text above and below by `listtopsep` (8pt plus 2pt minus 4pt), its items by `listitemsep`
+(4pt plus 2pt minus 1pt); a list nested in an item uses the smaller `sublisttopsep` and
+`sublistitemsep`. Each level moves the margin in by `listindent` (22pt), and an item's run-over lines
+hang under its text, with the bullet or number out in the indent; a `description` term starts at the
+enclosing margin and its definition's run-over lines are indented. Text that carries straight on
+after `\end{itemize}` continues the interrupted paragraph, so it starts flush. All of these are
+variables:
+
+```texish
+\set listitemsep {0}           // items set solid
+\set afterlistindent {1}       // indent the text after a list
+```
+
+LaTeX indents the text after a list again when a **blank line** follows `\end{…}`; texish does not yet
+tell that case apart, so it starts flush too unless `afterlistindent` is 1.
+
 Each `enumerate` level has a counter of its own, so a nested list never disturbs the numbering of the
 list around it.
 
@@ -293,7 +312,9 @@ warning.
 key: `\cite[p.~12]{key}`. In the **author-year** style `\cite` and `\citep` give "(Abelson and
 Sussman 1985, 1996; Hoare 1969, p. 12)" and `\citet` "Abelson and Sussman (1985)"; in the
 **numeric** style `\cite` and `\citep` give "[1, 4, p. 12]" (numbers in order) and `\citet`
-"Abelson and Sussman [1]". Three or more authors cite as "Felleisen et al.". `\nocite{keys}` puts
+"Abelson and Sussman [1]". Three or more authors cite as "Felleisen et al.", tied
+(`Felleisen~et~al.`) so the line never breaks inside it, and an author-year citation's year is tied
+to the name the same way. `\nocite{keys}` puts
 entries in the list without citing them. A key that is not in the database is never an error: it
 prints in bold with a question mark, `nosuch?`, and a warning naming it goes to standard error.
 
@@ -307,7 +328,8 @@ citations and the list.
 a list set before its citations is complete — under `\bibheading`. Its first optional argument is a
 list of words: `all` (every entry in the database), `backrefs` ("Cited on pages 4, 17." after each
 entry) and `annotations` (each entry's `annotation` on a paragraph of its own under it — an annotated
-"Further reading"); its second is a title in place of `\bibname`. An entry reads "Abelson, Harold,
+"Further reading" — set apart from the entry: `bibannotationindent` (12) points further in than the
+entry's run-over lines, after `\bibannotationskip`, in `\bibannotationstyle`, a size smaller); its second is a title in place of `\bibname`. An entry reads "Abelson, Harold,
 and Gerald Jay Sussman. 1985. *Structure and Interpretation of Computer Programs.* Cambridge, MA:
 MIT Press." — in the numeric style "[1]" hangs in the margin and the year moves to the end, after the
 publisher. A book's title is italic, an article's quoted with the journal italic; a URL, or the DOI as
@@ -438,6 +460,7 @@ introduces a term, and carries the label `gls:key`; every later use is plain. Re
 `\printglossary` sets, sorted, **only the terms marked in this document** — a term declared but never
 used is left out, so a chapter or fascicle rendered on its own has a glossary of just its own terms.
 Each entry is a hanging paragraph: the term in bold, its definition, then "First used on page N."
+("page~N" is tied, so the number is never left alone on the last line).
 `\printglossary pages:all` lists every page the term is marked on instead ("Pages 1–2, 7."), and
 `pages:none` no page. The heading is `\glossaryheading`, a `\section*` (a `\chapter*` in `book`) titled
 `\glossarytitle`, "Glossary".

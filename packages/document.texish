@@ -127,19 +127,20 @@
 \def thedate {\docdate}
 
 // A subtitle, when there is one, sits under the title, smaller; with none the title
-// block is exactly what it always was.
+// block is exactly what it always was. Each line is a \centerpar, so a title too long for
+// the measure breaks onto centred lines rather than overhanging the margins.
 \def maketitle {
   \bigskip
-  \centerline{\font lmroman 17 regular \doctitle}
+  \centerpar{\font lmroman 17 regular \doctitle}
   \if {\= {\docsubtitle} {}}
   \else
     \smallskip
-    \centerline{\font lmroman 13 regular \docsubtitle}
+    \centerpar{\font lmroman 13 regular \docsubtitle}
   \fi
   \medskip
-  \centerline{\font lmroman 12 regular \docauthor}
+  \centerpar{\font lmroman 12 regular \docauthor}
   \smallskip
-  \centerline{\font lmroman 12 regular \docdate}
+  \centerpar{\font lmroman 12 regular \docdate}
   \bigskip
 }
 
@@ -413,47 +414,88 @@
 \def enummarkiv {\setcounter{enumiv}{0}\def itemmark {\stepcounter{enumiv}\labelenumiv}}
 \def enumeratemark {\if {\= {\calc{listdepth}} {1}}\enummarki\else\if {\= {\calc{listdepth}} {2}}\enummarkii\else\if {\= {\calc{listdepth}} {3}}\enummarkiii\else\enummarkiv\fi\fi\fi}
 
-\newenvironment itemize {
+// The space around a list and between its items, LaTeX's \topsep and \itemsep for a 10pt
+// `article`: listtopsep above and below a list, listitemsep between two of its items, and the
+// smaller sublisttopsep / sublistitemsep for a list nested inside an item. Each is a glue
+// variable — \set listitemsep {0} sets a list's items solid.
+\set listtopsep {8pt plus 2pt minus 4pt}
+\set listitemsep {4pt plus 2pt minus 1pt}
+\set sublisttopsep {4pt plus 2pt minus 1pt}
+\set sublistitemsep {2pt plus 1pt minus 1pt}
+
+// Every list opens and closes alike. \listbegin ends the paragraph the list interrupts — before
+// the margin moves, so that paragraph keeps its own — then adds the space above, moves the
+// margin in one listindent per level and notes that no item has been set yet. \listend ends the
+// last item's paragraph while the list's margin still stands, adds the space below, and leaves
+// the indent off: text that carries straight on after \end{itemize} continues the paragraph
+// the list sat in, so it starts flush, as in LaTeX. LaTeX indents it again when a blank line
+// follows the list; texish cannot yet tell the two apart (a blank line after \noindent keeps
+// the indent off, which is what holds a heading's next paragraph flush), so both start flush.
+// \set afterlistindent {1} makes the text after every list indent instead.
+\set afterlistindent {0}
+\def listtop {\if {\> {\calc{listdepth}} {1}}\addvspace\sublisttopsep\else\addvspace\listtopsep\fi}
+\def listbegin {
+  \par
   \set listdepth {\calc{listdepth + 1}}
+  \listtop
   \set leftskip {\calc{listdepth * listindent}}
+  \set listfirstitem {1}
+}
+\def listend {
+  \par
+  \listtop
+  \if {\= {\calc{afterlistindent}} {0}}\noindent\fi
+}
+
+\newenvironment itemize {
+  \listbegin
   \itemizemark
-} {}
+} {\listend}
 
 \newenvironment enumerate {
-  \set listdepth {\calc{listdepth + 1}}
-  \set leftskip {\calc{listdepth * listindent}}
+  \listbegin
   \enumeratemark
-} {}
+} {\listend}
 
 // A description list: terms with hanging definitions. The marker for each item is the
 // bracketed label given to \item ( \item[Term] ), set bold, rather than a bullet or
 // number — so itemmark is empty here and the label supplies the marker.
 \newenvironment description {
-  \set listdepth {\calc{listdepth + 1}}
-  \set leftskip {\calc{listdepth * listindent}}
+  \listbegin
   \def itemmark {}
-} {}
+} {\listend}
 
 // \item starts one list item, at the list's leading margin (leftskip, mapped to the reading side by
-// the base direction). A bullet or number is a narrow marker, so it is set in a zero-width overlap
-// box that hangs into the indent on the leading edge, a labelsep gap before the text, exactly as a
-// LaTeX list label does: \llap hangs it to the left under a left-to-right base, \rlap to the right
-// under a right-to-left one. A description term — the optional bold [label] — can be much wider than
-// the indent, so it is set inline at the margin instead (advancing the pen), the definition
-// following after the gap. The closing \ignorespaces drops the space before the item's text. The opening
-// \par ends the previous item's paragraph so each item starts a fresh line — an explicit break, since a
-// module body's source newlines are not paragraph breaks.
+// the base direction), listitemsep below the item before it. A bullet or number is a narrow marker,
+// so it is set in a zero-width overlap box that hangs into the indent on the leading edge, a labelsep
+// gap before the text, exactly as a LaTeX list label does: \llap hangs it to the left under a
+// left-to-right base, \rlap to the right under a right-to-left one. A description term — the optional
+// bold [label] — can be much wider than the indent, so it is set inline, pulled back one listindent
+// to the enclosing margin, and the definition follows after the gap; its run-over lines hang at the
+// list's margin, one listindent in, as LaTeX's description does. The closing \ignorespaces drops the
+// space before the item's text. The opening \par ends the previous item's paragraph so each item starts
+// a fresh line — an explicit break, since a module body's source newlines are not paragraph breaks.
 \def item [label:] {
-  \par\noindent\if {\label} {\font lmroman 10 bold \label}\hskip\labelsep\else\if {\> {\calc{pardir}} {0}}\rlap{\hskip\labelsep\itemmark}\else\llap{\itemmark\hskip\labelsep}\fi\fi\ignorespaces}
+  \par
+  \if {\= {\calc{listfirstitem}} {1}}\set listfirstitem {0}\else\listsep\fi
+  \noindent\if {\label}\hskip\calc{0 - listindent}{\font lmroman 10 bold \label}\hskip\labelsep\else\if {\> {\calc{pardir}} {0}}\rlap{\hskip\labelsep\itemmark}\else\llap{\itemmark\hskip\labelsep}\fi\fi\ignorespaces}
+\def listsep {\if {\> {\calc{listdepth}} {1}}\addvspace\sublistitemsep\else\addvspace\listitemsep\fi}
 
 // ---- Floats (figures and tables) ----------------------------------------------
 // \figure / \table detach their body to a page edge (default top) over the engine's
 // \topinsert primitive; a \caption written inside numbers it as a figure or table
 // — each on its own counter — e.g. "Figure 1: …". An optional [htb] placement is
 // forwarded to \topinsert. A float body is set like a minipage, with no paragraph indent, so a picture, a
-// \tabular or a caption that opens a paragraph in it starts flush (or centred, under \centering).
+// \tabular or a paragraph in it starts flush (or centred, under \centering). The float package adds wrapped floats
+// over these.
 \newcounter{figure}
 \newcounter{table}
+// A float sets these three before typesetting its body, so a \caption inside it knows which counter to step, which
+// word to print and which contents list to file into. The defaults describe a figure, so a bare \caption outside any
+// float still numbers as one rather than failing.
+\set captionkind {Figure}
+\set captioncounter {figure}
+\set captionlist {lof}
 \def figure [placement:t] body {{
 \set captionkind {Figure}
 \set captioncounter {figure}
@@ -476,9 +518,10 @@
 // \caption steps the float's counter, then records the state a following \label captures — currentlabel holds the
 // number (\global, so it outlives the caption's group), currentlabeltype the kind word \autoref prefixes, and
 // currentlabelname the caption text \nameref prints — and files an entry into the float's contents list (lof / lot)
-// before printing the visible "Figure 1: …" caption. The caption is a paragraph of its own, as in LaTeX: written
-// straight after a picture it still sets beneath it, abovecaptionskip below it, and it opens flush. Inside a line
-// (\centerline{\caption{…}}) there is no paragraph to end and no space to add, and it sets in place.
+// before printing the visible "Figure 1: …" caption through \makecaption. The caption is a block of its own, as in
+// LaTeX: written straight after a picture it still sets beneath it, abovecaptionskip below it. Inside a line
+// (\centerline{\caption{…}}) there is no paragraph to end and no space to add, and it sets in place. The kind word is
+// tied to its number, so "Figure 1.2" never breaks across a line.
 \def caption text {{
 \stepcounter \captioncounter
 \global\set currentlabel {\captionnumber}
@@ -486,8 +529,22 @@
 \global\set currentlabelname {\text}
 \addcontentsline{\captionlist}{1}{\captionnumber}{\text}
 \addvspace\abovecaptionskip
-\noindent\the\captionkind \captionnumber: \text\par
+\makecaption{\the\captionkind~\captionnumber: \text}
 }}
+
+// \makecaption lays a caption out as LaTeX's \@makecaption does: a caption that fits on one line is centred on the
+// measure, whatever the float's own alignment; a longer one is set as an ordinary justified paragraph, flush on both
+// sides and starting without an indent — not centred and ragged, even inside a \centering float. Redefine it for
+// another layout; its argument is the whole caption, "Figure 1: …".
+\def makecaption t {
+  \setbox captionbox \hbox{\t}
+  \if {\> {\wd captionbox} {\calc{hsize}}}
+    \set leftskip {0}\set rightskip {0}\set parfillskip {0 plus 1fil}
+    \noindent\t\par
+  \else
+    \centerline{\t}
+  \fi
+}
 
 // ---- Boxes ---------------------------------------------------------------------
 // \begin{minipage}[pos]{width} … \end{minipage} sets its body as a paragraph in a box of the given width, the

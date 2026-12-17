@@ -37,8 +37,10 @@
 // before it shortens to "et al.": two, so three or more read "Felleisen et al.".
 // bibbackrefs and bibannotations turn on the back-references and the annotations for
 // every list; printbibliography can also ask for either per list. bibhang is the
-// author-year list's hanging indent and the indent of an annotation, in points, and
-// bibitemskip the space put before each entry.
+// author-year list's hanging indent, in points, and bibitemskip the space put before
+// each entry. An annotation is set apart from the entry it describes, so it does not
+// read as more of the entry: bibannotationskip above it, in bibannotationstyle (a size
+// smaller), and bibannotationindent points further in than the entry's run-over lines.
 \global\set bibstylename {authoryear}
 \global\set biborder {author}
 \global\set bibcitenames {2}
@@ -46,6 +48,9 @@
 \global\set bibannotations {0}
 \global\set bibhang {18}
 \def bibitemskip {\vskip 2pt plus 1pt}
+\global\set bibannotationindent {12}
+\def bibannotationskip {\vskip 2pt plus 1pt}
+\def bibannotationstyle {\small}
 
 \global\set bibdb {\map{}}
 \global\set bibcited {\seq{}}
@@ -80,12 +85,22 @@
 
 // bibput sets a computed text. A text value set directly is one unbreakable word,
 // spaces and all, so it is set word by word with a real space between — the way the
-// same words typed in the document would be set, breakable and hyphenated.
+// same words typed in the document would be set, breakable and hyphenated. A ~ in the
+// text is a tie, as in the document: "Felleisen~et~al." sets its words a space apart
+// but never breaks a line between them.
 \def bibput v {
   \set bibW {\words{\v}}
   \set bibWn {\size{\bibW}}
   \if {\bibWn}
-    \for\bibWi{\range{1}{\bibWn}}{\if {\> {\bibWi} {1}}\space\fi\nth{\bibW}{\bibWi}}
+    \for\bibWi{\range{1}{\bibWn}}{\if {\> {\bibWi} {1}}\space\fi\bibputword{\nth{\bibW}{\bibWi}}}
+  \fi
+}
+\def bibputword w {
+  \if {\contains{\w}{~}}
+    \set bibT {\split{\w}{~}}
+    \for\bibTi{\range{1}{\size{\bibT}}}{\if {\> {\bibTi} {1}}~\fi\nth{\bibT}{\bibTi}}
+  \else
+    \w
   \fi
 }
 
@@ -124,13 +139,14 @@
       \set bibOut {\cat{\join{\slice{\bibNs}{1}{\calc{bibNK - 1}}}{, }}{\cat{, and }{\last{\bibNs}}}}
     \fi
   \fi
-  \if {\others}\set bibOut {\cat{\bibOut}{, et al.}}\fi
+  \if {\others}\set bibOut {\cat{\bibOut}{,~et~al.}}\fi
   \bibOut
 }
 
 // The names a citation shows: one or two authors' von-last names, or the first
 // author's and "et al." — the editors when there are no authors, then the
-// organization, then the title.
+// organization, then the title. "et al." is tied to the name and within itself
+// (Felleisen~et~al.), so a line never ends after the name or after "et".
 \def bibcitenameof k {
   \set bibC {\mapget bibdb {\k}}
   \set bibL {\bibC.authors}
@@ -146,7 +162,7 @@
     \if {\bibC.organization}\set bibOut {\bibC.organization}\else\if {\bibC.title}\set bibOut {\bibC.title}\fi\fi
   \else
     \if {\bibX}
-      \set bibOut {\cat{\bibvonlast{\nth{\bibL}{1}}}{ et al.}}
+      \set bibOut {\cat{\bibvonlast{\nth{\bibL}{1}}}{~et~al.}}
     \else
       \set bibOut {\join{\transform\bibP{\bibL}{\bibvonlast{\bibP}}}{ and }}
     \fi
@@ -217,7 +233,7 @@
   \bibsep{, }
   \if {\maphas bibdb {\k}}
     \bibcitekey{\k}
-    \bibput{\bibcitenameof{\k}}\space[\ref{\cat{bib:}{\k}}
+    \bibput{\bibcitenameof{\k}}~[\ref{\cat{bib:}{\k}}
     \global\set bibopen {1}
   \else
     \bibmissing{\k}
@@ -234,7 +250,7 @@
       , \bibput{\bibyearlabel{\k}}
     \else
       \bibsep{; }
-      \bibput{\bibNm}\space\bibput{\bibyearlabel{\k}}
+      \bibput{\bibNm}~\bibput{\bibyearlabel{\k}}
     \fi
     \global\set biblastname {\bibNm}
   \else
@@ -255,7 +271,7 @@
     \else
       \bibclose{)}
       \bibsep{; }
-      \bibput{\bibNm}\space(\bibput{\bibyearlabel{\k}}
+      \bibput{\bibNm}~(\bibput{\bibyearlabel{\k}}
       \global\set bibopen {1}
     \fi
     \global\set biblastname {\bibNm}
@@ -432,7 +448,7 @@
   \if {\bibauthoryear}
     \if {\bibE.number}\space(\bibput{\bibE.number})\fi
   \else
-    \if {\bibE.number},\space no.\space\bibput{\bibE.number}\fi
+    \if {\bibE.number},\space no.~\bibput{\bibE.number}\fi
     \if {\bibE.year}\space(\if {\bibE.month}\bibput{\bibE.month}\space\fi\bibput{\bibE.year})\fi
   \fi
   \if {\bibE.pages}:\space\bibput{\bibE.pages}\fi
@@ -459,7 +475,7 @@
 \def bibformatbook {
   \if {\bibE.edition}\space\bibput{\bibeditiontext{\bibE.edition}}\fi
   \if {\bibE.volume}
-    \space Vol.\space\bibput{\bibE.volume}
+    \space Vol.~\bibput{\bibE.volume}
     \if {\bibE.series}\space of\space\italic{\bibput{\bibE.series}}\fi
     .
   \else
@@ -477,7 +493,7 @@
   \if {\bibE.note}\space\bibput{\bibE.note}\bibdot{\bibE.note}\fi
 }
 
-\def bibformatbackref pages {\space Cited on page\if {\contains{\pages}{,}}s\else\if {\contains{\pages}{–}}s\fi\fi\space\bibput{\pages}.}
+\def bibformatbackref pages {\space Cited on page\if {\contains{\pages}{,}}s\else\if {\contains{\pages}{–}}s\fi\fi~\bibput{\pages}.}
 
 \def bibformatannotation a {\bibput{\a}}
 
@@ -531,7 +547,9 @@
     \if {\bibE.annotation}
       {
         \if {\bibauthoryear}\set leftskip {\calc{bibhang}}\fi
-        \vskip 1pt
+        \set leftskip {\calc{leftskip + bibannotationindent}}
+        \bibannotationskip
+        \bibannotationstyle
         \noindent\bibformatannotation{\bibE.annotation}
         \par
       }

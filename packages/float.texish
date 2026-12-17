@@ -16,58 +16,11 @@
 // This package owns only the document-level vocabulary; the hard parts — detaching a float to a page edge, and
 // narrowing each line's measure to wrap text around an anchored box — live in the engine.
 
-// ---- Counters ------------------------------------------------------------------
-// Figures and tables count independently, each on its own LaTeX-style named counter.
-\newcounter{figure}
-\newcounter{table}
-
-// ---- Caption state -------------------------------------------------------------
-// A float sets these three before typesetting its body, so a \caption inside the body knows which counter to step,
-// which word to print, and which contents list to file into. The defaults describe a figure, so a bare \caption
-// outside any float still numbers as one rather than failing.
-\set captionkind {Figure}
-\set captioncounter {figure}
-\set captionlist {lof}
-
-// \caption steps the float's counter, then records the state a following \label captures — currentlabel holds the
-// number (\global, so it outlives the caption's group), currentlabeltype the kind word \autoref prefixes, and
-// currentlabelname the caption text \nameref prints — and files an entry into the float's contents list (lof / lot)
-// before printing the visible "Figure 1: …" caption. The caption is a paragraph of its own, abovecaptionskip below
-// the picture or table above it (inside a line it sets in place), and opens \noindent: when it wraps within a
-// figure's column its first line should sit flush, not take a paragraph indent that juts past the lines below it.
-// captionnumber is the number it prints and records, the one macro a format numbering captions differently replaces.
-\set abovecaptionskip {10}
-\def captionnumber {\arabic{\value \captioncounter}}
-\def caption text {{
-\stepcounter \captioncounter
-\global\set currentlabel {\captionnumber}
-\global\set currentlabeltype {\captionkind}
-\global\set currentlabelname {\text}
-\addcontentsline{\captionlist}{1}{\captionnumber}{\text}
-\addvspace\abovecaptionskip
-\noindent\the\captionkind \captionnumber: \text\par
-}}
-
-// ---- Edge floats ---------------------------------------------------------------
-// \figure / \table detach their body to a page edge (default top) over the engine's \topinsert. An optional [htb]
-// placement — here / top / bottom, order significant — is forwarded unchanged. Each selects its own caption kind,
-// counter and list before handing the body off, so a \caption inside numbers as a figure or table accordingly. The
-// body is set like a minipage, with no paragraph indent.
-\def figure [placement:t] body {{
-\set captionkind {Figure}
-\set captioncounter {figure}
-\set captionlist {lof}
-\set parindent {0}
-\topinsert[\placement]{\body}
-}}
-
-\def table [placement:t] body {{
-\set captionkind {Table}
-\set captioncounter {table}
-\set captionlist {lot}
-\set parindent {0}
-\topinsert[\placement]{\body}
-}}
+// ---- Edge floats and captions ----------------------------------------------------
+// The counters, the caption state, \caption itself and the edge floats \figure / \table are the document package's
+// (its "Floats" section), so a figure is numbered and its caption laid out the same way whichever package the document
+// loaded; this package adds the wrapped floats over them.
+\use{document}
 
 // ---- Wrapped floats ------------------------------------------------------------
 // \wrapfigure / \wraptable anchor their body against a margin at the current point over the engine's \wrapbox, and
