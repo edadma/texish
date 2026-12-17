@@ -257,6 +257,55 @@ class BookTests extends AnyFreeSpec with Matchers:
     t.drawn.find(_._1 == "body").get._2 should be < left + hsize * 0.2  // the text after it is back on the full measure
   }
 
+  /** `run`, repeated until the references settle (contents, index and forward page references need a second pass),
+    * returning the last pass's typesetter.
+    */
+  private def settledRun(body: String): RecordingTypesetter =
+    io.github.edadma.texish.Passes
+      .untilStable() { () => new RecordingTypesetter } { t =>
+        val handler = new TypesetterHandler(t)
+        val proc    = new Processor(handler)
+        registerTypesettingPrimitives(proc, handler)
+        Console.withOut(new java.io.ByteArrayOutputStream)(proc.process(s"\\use{book}\n$body"))
+        t.end()
+      }
+      .asInstanceOf[RecordingTypesetter]
+
+  /** The first page number drawn after the last string starting with `entry` — past leaders and punctuation. */
+  private def pageAfter(strings: Seq[String], entry: String): String =
+    val words = strings.flatMap(_.split("[^A-Za-z0-9]+")).filter(_.nonEmpty)
+    words.drop(words.lastIndexWhere(_.startsWith(entry)) + 1).head
+
+  "a page reference in the front matter prints the roman folio its page shows" in {
+    val t = settledRun(
+      "\\geometry twoside:off\n\\frontmatter\n\\chapter*{Preface}\nfirst\n\n\\vfill\\eject\nsecond\\label{pre}\n\n" +
+        "\\mainmatter\n\\chapter{One}\nmain\\label{one}\n\nsee \\pageref{pre} and \\pageref{one}",
+    )
+    t.folios.map(_._1) shouldBe Seq("i", "ii", "1")
+    pageAfter(t.sheetText.last, "see") shouldBe "ii" // the preface's label reads ii, not arabic 2
+    pageAfter(t.sheetText.last, "and") shouldBe "1"  // the main matter's, arabic
+  }
+
+  "an index entry in the front matter lists the roman page" in {
+    val t = settledRun(
+      "\\geometry twoside:off\n\\frontmatter\n\\chapter*{Preface}\nfirst\n\n\\vfill\\eject\nAlpha\\index{Alpha}\n\n" +
+        "\\mainmatter\n\\chapter{One}\nBeta\\index{Beta}\n\n\\backmatter\n\\printindex",
+    )
+    val text = t.sheetText.last
+    pageAfter(text, "Alpha") shouldBe "ii" // the front-matter page, roman, not arabic 2
+    pageAfter(text, "Beta") shouldBe "1"
+  }
+
+  "contents entries for front-matter divisions carry roman folios" in {
+    val t = settledRun(
+      "\\geometry twoside:off\n\\frontmatter\n\\contents\n\\chapter*{Preface}\\tocentry{0}{}{Preface}\nbody\n\n" +
+        "\\mainmatter\n\\chapter{One}\nbody",
+    )
+    val toc = t.sheetText(0)
+    pageAfter(toc, "Preface") shouldBe "ii"
+    toc should contain("1")
+  }
+
   "the title page's empty foot does not outlast it" in {
     val drawn = render("\\title{The Title}\n\\frontmatter\n\\maketitle\nbody\n\n\\vfill\\eject\nmore\n\n\\vfill\\eject")
     drawn should contain("ii")

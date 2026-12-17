@@ -535,6 +535,8 @@ section on the recto.
 sections, parts above the chapters, and the three matter divisions. `\frontmatter` numbers
 pages in lowercase roman and leaves chapters unnumbered, `\mainmatter` restarts arabic folios
 at 1 and numbers chapters, and `\backmatter` unnumbers them again while the folio runs on.
+`\thepage` is the folio exactly as printed, so every page reference — `\pageref`, the index,
+the contents, a solution's page — reads roman for a page in the front matter, as its foot does.
 
 A `\part{Title}` is a page of its own ("Part II" over the title), and it is a reference target like a chapter:
 a `\label` written right after it makes `\ref` print the roman numeral (`II`), `\autoref` "Part II", `\nameref`

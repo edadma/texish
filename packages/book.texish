@@ -75,6 +75,12 @@
 // the right of a recto, so the two folios of an opening sit at its outer edges.
 \def folio {\foliostyle{\calc{pageno}}}
 
+// Every page reference — \pageref, an index or glossary entry, a contents line, a
+// solution's "(page N)" — records \thepage as its page ships, so it is defined as the
+// folio itself: a label in the front matter reads ii, as the foot of its page does,
+// and one in the main matter 2.
+\def thepage {\folio}
+
 \def footline {\font lmroman 10 regular \iftwoside{\ifrecto{\hss\folio}{\folio\hss}}{\hss\folio\hss}}
 
 // Each division begins on a fresh page — a fresh recto in a two-sided book, so a
