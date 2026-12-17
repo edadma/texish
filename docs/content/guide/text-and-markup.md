@@ -109,6 +109,40 @@ The file \mono{document.texish} defines \mono{\\maketitle}.
 Because the mono face is cut to sit with the roman body, the code matches the text around
 it rather than looming over it.
 
+## Listings from files
+
+A book about programming should print the code its tests run, not a pasted copy that drifts.
+`\codefile` sets a file as a highlighted listing and `\verbatimfile` sets a file plain — a
+program's expected output, say:
+
+```texish
+\codefile{../code/programs/ch01/hello.avin}
+\verbatimfile{../code/programs/ch01/hello.out}
+```
+
+The path is relative to the file that holds the command, so a chapter pulled in with `\include`
+names its code relative to itself. The language comes from the extension (`hello.avin` uses an
+`avin.tmLanguage.json` beside the document or a bundled grammar of that name) or is given as
+`lang:avin`.
+
+To show part of a file, give `lines:` (`lines:3-10`, `lines:12-`) or mark a region in the source
+with comment lines and name it:
+
+```avin
+// tag::loop[]
+while i < 10 do
+  i += 1
+// end::loop[]
+```
+
+```texish
+\codefile region:loop {../code/programs/ch03/count.avin}
+```
+
+The marker lines never appear in the listing — neither the selected region's nor those of other
+regions inside it — and the selection's common indentation is removed, so a region cut from the
+middle of a function sits at the left margin.
+
 ## Subscripts and superscripts
 
 `\textsub` and `\textsup` set a subscript or superscript in running text, sized from the

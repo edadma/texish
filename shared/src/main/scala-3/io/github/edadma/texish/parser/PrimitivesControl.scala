@@ -115,7 +115,9 @@ object IncludePrimitive extends Primitive:
       val tokenizer = Tokenizer(fileReader, proc.activeChars)
       tokenizer.name = path
       tokenizer.reportsPosition = true
-      proc.pushTokenizer(tokenizer)
+      // the included file's own directory, for what resolves relative to the file that names it (\codefile)
+      val dir = Path(resolved).parent.map(_.toPlatformString).filter(_.nonEmpty).getOrElse(".")
+      proc.pushTokenizer(tokenizer, dir)
     catch
       case e: Exception =>
         proc.handler.error(s"Cannot include file '$path': ${e.getMessage}", pos)

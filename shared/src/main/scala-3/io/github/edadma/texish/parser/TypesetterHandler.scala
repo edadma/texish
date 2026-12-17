@@ -250,6 +250,11 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
             case Left(msg) => error(msg, pos)
       placeLines(() => typesetter.typeface("jetbrains"), styled)
 
+  /** Set lines exactly as the `verbatim` environment sets its body: the typewriter role of the current family, one
+    * uncoloured run per line. Used by `\verbatimfile`. */
+  def placeVerbatim(lines: Seq[String]): Unit =
+    if !suppressed then placeLines(() => typesetter.mono(), lines.map(line => Seq(plainRun(line))))
+
   /** A run of unhighlighted text: the running ink, the regular cut. */
   private def plainRun(text: String): CodeRun = CodeRun(text, CodeStyle(typesetter.currentColor))
 
