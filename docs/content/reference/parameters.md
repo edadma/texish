@@ -166,6 +166,15 @@ forbids one, `-10000` forces one.
 | `footnotescale` | `0.8` | footnote text size, as a fraction of the surrounding font |
 | `footnoteno` | `0` | the footnote counter, advanced by each `\footnote` |
 
+## Run-in headings (document package)
+
+Set by `\use{document}` (and so by `book`), not by the engine. Each is glue, as `\vskip` takes it.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `paragraphskip` | `6pt plus 2pt minus 2pt` | space above a `\paragraph` heading (a `\medskip`); `0` sets it one baseline below the line above, as the next line of the text |
+| `subparagraphskip` | `3pt plus 1pt minus 1pt` | space above a `\subparagraph` heading (a `\smallskip`) |
+
 ## Floats
 
 | Variable | Default | Meaning |

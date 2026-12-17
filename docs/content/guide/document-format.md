@@ -66,7 +66,9 @@ Numbered 1.1, 1.2, and so on.
 
 There are three numbered levels — `\section`, `\subsection`, `\subsubsection` — and below them two
 unnumbered run-in headings, `\paragraph` and `\subparagraph`, which set their title bold on the same
-line as the text they introduce. Every numbered heading has a starred form (`\section*{…}`) that
+line as the text they introduce. The space above a run-in heading is `paragraphskip` (a
+`\medskip`, 6pt plus 2pt minus 2pt) and `subparagraphskip` (a `\smallskip`); `\set paragraphskip
+{0}` sets the heading one ordinary baseline below the text above it. Every numbered heading has a starred form (`\section*{…}`) that
 skips the counter and files no contents entry.
 
 A heading is never left alone at the foot of a page: it ends with a `\nobreak`, so a page that
@@ -886,6 +888,10 @@ flush right after an em dash.
 default) and `\set epigraphskip {24}` the space after it (18pt). The text and the source are
 set by two one-argument macros, `\def epigraphfont t {\italic{\t}}` and `\def
 epigraphsourcefont s {\s}`; redefine either to restyle it.
+
+The epigraph belongs to its heading: the paragraph after it opens flush left, as the first
+paragraph after any heading does, whether or not a blank line comes between them, and no page
+break falls between the heading, the epigraph and that paragraph.
 
 ### Exercises with solutions at the back
 

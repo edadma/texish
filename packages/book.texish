@@ -383,6 +383,13 @@
 //
 // The first two are variables (\set epigraphwidth {0.5}); the last two are macros of
 // one argument (\def epigraphfont t {\small\italic{\t}}).
+//
+// The epigraph belongs to the heading above it, so the text after it opens as the text
+// after a heading does: flush left, even across a blank line, and on the same page. Its
+// own \noindent paragraphs use up the flush start the \chapter left, so it ends by
+// leaving one again (\noindent\par, the empty paragraph a heading ends with), and a
+// \nobreak above each of its spaces keeps the source with the quotation and the text
+// with both.
 \set epigraphwidth {0.55}
 \set epigraphskip {18}
 \def epigraphfont t {\italic{\t}}
@@ -396,6 +403,7 @@
     \set parindent {0}
     \set parskip {0}
     \noindent\epigraphfont{\text}\par
+    \nobreak
     \vskip 3pt
     \set epigraphindent {\calc{hsize * (1 - epigraphwidth)}}
     \set leftskip {\epigraphindent plus 1fil}
@@ -403,7 +411,9 @@
     \set parfillskip {0}
     \noindent--- \epigraphsourcefont{\source}\par
   }
+  \nobreak
   \vskip \epigraphskip
+  \noindent\par
 }
 
 // ---- Running head --------------------------------------------------------------

@@ -72,6 +72,42 @@ class DocumentStructureTests extends AnyFreeSpec with Matchers:
     fontOf(boxes, "f").style should not contain "bold"
   }
 
+  "the space above a run-in heading is its setting" - {
+    // Baselines of each drawn string. A ragged bottom pads the short page with fil and parskip is cleared, so the
+    // only finite glue between the lines is the heading's own space, at its natural size.
+    def baselines(setting: String, heading: String = "\\paragraph{Head}"): Map[String, Double] =
+      class Baselines extends HeadlessTypesetter:
+        val ys = ArrayBuffer[(String, Double)]()
+        override def drawString(text: String, x: Double, y: Double): Unit = ys += ((text, y))
+      val t       = new Baselines
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      Console.withOut(new java.io.ByteArrayOutputStream)(
+        proc.process(
+          s"\\use{document}\n\\set raggedbottom {1}\n\\set parskip {0}\n$setting\nLineone\n\n$heading text\n\nLinethree\n",
+        ),
+      )
+      t.end()
+      t.ys.reverse.toMap // the first drawing of each string
+
+    // the space above the heading beyond the ordinary baseline distance, which the line after it shows
+    def extra(setting: String, heading: String = "\\paragraph{Head}"): Double =
+      val y    = baselines(setting, heading)
+      val head = if heading.contains("Head") then "Head" else "Sub"
+      (y(head) - y("Lineone")) - (y("Linethree") - y(head))
+
+    "6pt above a \\paragraph by default, a \\medskip" in { extra("") shouldBe 6.0 +- 0.01 }
+    "3pt above a \\subparagraph by default, a \\smallskip" in {
+      extra("", "\\subparagraph{Sub}") shouldBe 3.0 +- 0.01
+    }
+    "what paragraphskip is set to" in { extra("\\set paragraphskip {10}") shouldBe 10.0 +- 0.01 }
+    "and subparagraphskip" in { extra("\\set subparagraphskip {7}", "\\subparagraph{Sub}") shouldBe 7.0 +- 0.01 }
+    "and none at all at 0: the heading is one baseline below the line above" in {
+      extra("\\set paragraphskip {0}") shouldBe 0.0 +- 0.01
+    }
+  }
+
   // ---- List labels ---------------------------------------------------------------
 
   "a first-level enumerate numbers 1., 2., 3." in {

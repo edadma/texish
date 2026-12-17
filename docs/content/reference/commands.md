@@ -17,7 +17,7 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 | `\maketitle` | typeset the centered title block (a subtitle, if given, under the title, smaller); a line too long for the measure breaks onto centred lines |
 | `\begin{abstract}…\end{abstract}` | a centered, indented summary |
 | `\section{…}` `\subsection{…}` `\subsubsection{…}` | auto-numbered headings (each has a starred, unnumbered form) |
-| `\paragraph{…}` `\subparagraph{…}` | bold run-in headings below the numbered levels |
+| `\paragraph{…}` `\subparagraph{…}` | bold run-in headings below the numbered levels, `paragraphskip` (6pt plus 2pt minus 2pt, a `\medskip`) and `subparagraphskip` (3pt plus 1pt minus 1pt, a `\smallskip`) below the line above; `\set paragraphskip {0}` adds no space, setting the heading one baseline below the text |
 | `\appendix` | letter the top level from here on — `A`, `B`, … (in `book`, the chapters) |
 | `\begin{itemize}` `\begin{enumerate}` `\item` | bulleted and numbered lists; an item's run-over lines hang under its text, one `listindent` (22pt) in per level |
 | `\begin{description}` `\item[Term]` | terms with hanging definitions: the term starts at the enclosing margin, the definition's run-over lines one `listindent` in |
@@ -49,7 +49,7 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 | `\halftitle` | the title alone on a recto, no head or folio; its verso left blank (`\set halftitlesubtitle {1}` adds the subtitle) |
 | `\maketitle` | the title page, on a recto, no head or folio; the subtitle under the title. A title (or subtitle, author, date) wider than the measure breaks onto centred lines, as do a half-title and a part title; a long chapter title breaks flush left |
 | `\copyrightpage{…}` | the title page's verso: its paragraphs set small at the foot, no head or folio |
-| `\epigraph{text}{source}` | an opening quotation after a `\chapter`: italic, on a narrower measure at the right, the source flush right after an em dash (`epigraphwidth` 0.55 of the measure, `epigraphskip` 18pt after, `\epigraphfont` and `\epigraphsourcefont` one-argument style macros) |
+| `\epigraph{text}{source}` | an opening quotation after a `\chapter`: italic, on a narrower measure at the right, the source flush right after an em dash (`epigraphwidth` 0.55 of the measure, `epigraphskip` 18pt after, `\epigraphfont` and `\epigraphsourcefont` one-argument style macros). The text after it opens flush left, as after a heading, and on the same page |
 
 Without a `\copyrightpage` the title's verso is left blank by whatever opens next; no
 arrangement of these pages leaves two blank pages in a row.

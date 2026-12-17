@@ -321,15 +321,26 @@
 
 // \paragraph is the lowest level: a bold run-in heading on the same line as the text it
 // introduces, with no number and no break after it.
+//
+// The space above each run-in heading is a setting, a glue in points like \vskip's:
+//
+//     paragraphskip        above a \paragraph (6pt plus 2pt minus 2pt, a \medskip)
+//     subparagraphskip     above a \subparagraph (3pt plus 1pt minus 1pt, a \smallskip)
+//
+// \set paragraphskip {0} sets the heading at the ordinary baseline distance from the
+// line above, as one more paragraph of the text.
+\set paragraphskip {6pt plus 2pt minus 2pt}
+\set subparagraphskip {3pt plus 1pt minus 1pt}
+
 \def paragraph t {
-  \medskip
+  \vskip \paragraphskip
   \noindent {\font lmroman 10 bold \t}\hskip 6 \ignorespaces
 }
 
 // \subparagraph is the level below \paragraph: the same bold run-in heading, indented
 // from the margin so the two read as a hierarchy rather than as one repeated level.
 \def subparagraph t {
-  \smallskip
+  \vskip \subparagraphskip
   \indent {\font lmroman 10 bold \t}\hskip 6 \ignorespaces
 }
 

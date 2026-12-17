@@ -268,6 +268,24 @@ class BookTests extends AnyFreeSpec with Matchers:
       t.drawn.find(_._1.contains(w)).get._2 should be >= left + hsize * 0.45 - 0.01
   }
 
+  "the paragraph after an epigraph opens flush, as after a heading, and the next one is indented" - {
+    def check(src: String) =
+      val t    = run(s"\\geometry twoside:off\n\\mainmatter\n\\chapter{One}\n$src")
+      val left = t.getNumber("hoffset")
+      t.drawn.find(_._1 == "Firstpara").get._2 shouldBe left +- 0.01
+      t.drawn.find(_._1 == "Secondpara").get._2 should be > left + 1.0
+      t.drawn.find(_._1 == "Quoted").get._2 should be > left + 1.0 // the epigraph itself is still on its measure
+
+    "with a blank line between them" in check("\\epigraph{Quoted}{Source}\n\nFirstpara\n\nSecondpara")
+    "with none" in check("\\epigraph{Quoted}{Source}\nFirstpara\n\nSecondpara")
+    "and without the epigraph, as before (control)" in {
+      val t    = run("\\geometry twoside:off\n\\mainmatter\n\\chapter{One}\n\nFirstpara\n\nSecondpara")
+      val left = t.getNumber("hoffset")
+      t.drawn.find(_._1 == "Firstpara").get._2 shouldBe left +- 0.01
+      t.drawn.find(_._1 == "Secondpara").get._2 should be > left + 1.0
+    }
+  }
+
   "an unnumbered \\chapter of the front and back matter is in the contents; a \\chapter* is not" in {
     val t = settledRun(
       "\\geometry twoside:off\n\\frontmatter\n\\contents\n\\chapter{Preface}\nbody\n\n\\chapter*{Hidden}\nbody\n\n" +

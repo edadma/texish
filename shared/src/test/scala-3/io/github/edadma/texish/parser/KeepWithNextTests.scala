@@ -130,6 +130,16 @@ class KeepWithNextTests extends AnyFreeSpec with Matchers:
       // and a numbered chapter's number line stays with its title
       breakBetween(pageList("\\use{book}\n\\mainmatter\n\\chapter{Gamma}\n\nBODY text\n\n"), "Chapter", "Gamma") shouldBe false
     }
+
+    "and an epigraph under a chapter stays with the heading and the text" in {
+      val items = pageList(
+        "\\use{book}\n\\mainmatter\n\\chapter{Gamma}\n\\epigraph{QUOTED words}{SOURCE name}\n\nBODY text\n\nMORE text\n\n",
+      )
+      breakBetween(items, "Gamma", "QUOTED") shouldBe false
+      breakBetween(items, "QUOTED", "SOURCE") shouldBe false
+      breakBetween(items, "SOURCE", "BODY") shouldBe false
+      breakBetween(items, "BODY", "MORE") shouldBe true // and the text runs on as usual (control)
+    }
   }
 
   "a label after a line of text still leaves the break below that line (control)" in {
