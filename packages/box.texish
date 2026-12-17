@@ -294,7 +294,13 @@
     \if {\= {\size {\within}} {0}}
       \set boxnum {\arabic{\value{\name}}}
     \else\if {\= {\within} {chapter}}
-      \set boxnum {\cat{\thechapter}{\cat{.}{\arabic{\value{\name}}}}}
+      // In an unnumbered chapter (an introduction, a preface) the number is plain, "1", as a
+      // figure's is: there is no chapter number to put before it.
+      \if {\= {\calc{chapnumber}} {0}}
+        \set boxnum {\arabic{\value{\name}}}
+      \else
+        \set boxnum {\cat{\thechapter}{\cat{.}{\arabic{\value{\name}}}}}
+      \fi
     \else
       \set boxnum {\cat{\arabic{\value{\within}}}{\cat{.}{\arabic{\value{\name}}}}}
     \fi\fi

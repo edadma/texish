@@ -68,6 +68,9 @@
 // sets it to roman, the main matter to arabic. The default before any division is
 // main-matter style, so a book that skips \frontmatter still numbers sensibly.
 \set chapnumbered {1}
+// chapnumber says whether the current chapter has a number: 0 before the first chapter and in
+// an unnumbered one (front and back matter, or \chapter*). Captions and boxes read it.
+\set chapnumber {0}
 \def foliostyle n {\arabic{\n}}
 
 // The folio sits centred at the foot of a one-sided book. Two-sided it moves to the

@@ -153,6 +153,22 @@ class BoxPackageTests extends AnyFreeSpec with Matchers:
     titles.exists(s => s.contains("Biography") && s.contains("2.2") && s.contains("Gauss")) shouldBe true
   }
 
+  "a kind numbered within the chapter has a plain number in an unnumbered chapter, as a figure does" in {
+    val src =
+      "\\use{book}\\use{box}\\newboxkind{biography}{Biography}{bio}[chapter]{}\n" +
+        "\\frontmatter\\chapter{Preface}\n\n\\begin{biography}[Knuth]\n\\label{bio:knuth}\nBooks.\n\\end{biography}\n\n" +
+        "\\chapter*{Introduction}\n\n\\begin{biography}[Euclid]\n\\label{bio:euclid}\nGeometry.\n\\end{biography}\n\n" +
+        "\\mainmatter\\chapter{One}\n\n\\begin{biography}[Gauss]\n\\label{bio:gauss}\nNumbers.\n\\end{biography}\n\n"
+    val (t, doc) = run(src)
+    t.references.commit()
+    t.references.refText("bio:knuth") shouldBe Some("1")
+    t.references.refText("bio:euclid") shouldBe Some("2")
+    t.references.refText("bio:gauss") shouldBe Some("1.1")
+    t.references.list("bio").map(_.number) shouldBe Vector("1", "2", "1.1")
+    val titles = doc.shipped.toList.flatMap(pieces).map(p => texts(p).mkString(" "))
+    titles.exists(s => s.contains("0.")) shouldBe false
+  }
+
   "a code listing in a box body is read raw" in {
     val (_, doc) = run("\\use{document}\\use{box}\\begin{framed}\n\\code{f(x) = {x + 1} // \\no}\n\\end{framed}\n\n")
     val text = doc.shipped.toList.flatMap(pieces).flatMap(texts).mkString
