@@ -174,3 +174,40 @@ class BoxPackageTests extends AnyFreeSpec with Matchers:
     val text = doc.shipped.toList.flatMap(pieces).flatMap(texts).mkString
     text should include("\\no")
   }
+
+  "a box body's first paragraph starts flush, as after a heading, and the next takes boxparindent" - {
+    // Where each word is first drawn, and the body's indent: 15pt, with no space between paragraphs, as a book sets it.
+    def xs(box: String): Map[String, Double] =
+      class Recording extends HeadlessTypesetter:
+        val drawn = ArrayBuffer[(String, Double)]()
+        override def drawString(text: String, x: Double, y: Double): Unit = drawn += ((text, x))
+      val t       = new Recording
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      Console.withOut(new java.io.ByteArrayOutputStream) {
+        proc.process(
+          "\\use{book}\\use{box}\\set boxparindent {15pt}\\set boxparskip {0pt}\n" +
+            "\\newboxkind{aside}{Aside}{asides}[chapter]{}\n\\mainmatter\n\\chapter{One}\n" +
+            s"Before the box.\n\nAn indented paragraph before it.\n\n$box\n\nAfter.\n\n",
+        )
+        t.end()
+      }
+      val drawn = t.drawn.toList
+      drawn.map(_._1).distinct.map(w => w -> drawn.find(_._1 == w).get._2).toMap.withDefault(w => drawn.find(_._1.startsWith(w)).get._2)
+
+    def check(box: String, title: String) =
+      val x = xs(box)
+      x("Firstpara") shouldBe x(title) +- 0.01        // flush with the title, or the body's left edge
+      x("Secondpara") shouldBe x("Firstpara") + 15.0 +- 0.01
+
+    "under a framed box's title" in
+      check("\\begin{framed}[][Title]\nFirstpara of the body.\n\nSecondpara of the body.\n\\end{framed}", "Title")
+    "under a numbered kind's title, after a blank line" in
+      check("\\begin{aside}[Title]\n\nFirstpara of the body.\n\nSecondpara of the body.\n\\end{aside}", "Aside")
+    "at the top of an untitled box" in {
+      val x = xs("\\begin{framed}\nFirstpara of the body.\n\nSecondpara of the body.\n\\end{framed}")
+      x("Secondpara") shouldBe x("Firstpara") + 15.0 +- 0.01
+      x("Firstpara") shouldBe x("Before") + 0.6 + 6.0 +- 0.01 // the margin, the rule and the padding, no indent
+    }
+  }

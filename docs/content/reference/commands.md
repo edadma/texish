@@ -865,7 +865,7 @@ biographies — that break across pages, and numbered kinds of them with labels 
 | `boxradius` | `0pt` | corner radius for `frame all` and for the tint of `frame none` |
 | `boxtitlebg` `boxtitlecolor` | `none` `black` | the title bar's fill (`none`: a title line on the tint) and the title's colour |
 | `boxabove` `boxbelow` | `8pt` `8pt` | space above and below the box |
-| `boxparindent` `boxparskip` | `0pt` `4pt` | paragraph indent and paragraph space in the body |
+| `boxparindent` `boxparskip` | `0pt` `4pt` | paragraph indent and paragraph space in the body; the body's first paragraph, after the title or at the top of an untitled box, always starts flush, as after a heading |
 | `boxminpiece` | `36pt` | the least body height a piece may have when a box breaks |
 
 ## Theorems and proofs *(`\use{theorem}`)*
