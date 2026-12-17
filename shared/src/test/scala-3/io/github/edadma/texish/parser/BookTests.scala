@@ -322,8 +322,10 @@ class BookTests extends AnyFreeSpec with Matchers:
     drawn should not contain "0.1:"
     drawn.count(_ == "1:") shouldBe 2 // Table 1 in the Introduction, Figure 1 in the Afterword
     drawn should contain("1.1:")
-    drawn should contain("1.1.") // the \ref to the chapter's table
-    drawn should contain("1.")   // and to the Introduction's
+    // A \ref is a link box, so its number and the full stop after it are drawn separately.
+    val text = drawn.mkString(" ")
+    text should include("See 1.1 .") // the \ref to the chapter's table
+    text should include("See 1 .")   // and to the Introduction's
   }
 
   "a caption written straight after a picture sets beneath it, flush with the margin" in {
