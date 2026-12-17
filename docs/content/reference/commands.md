@@ -150,7 +150,9 @@ The document is typeset twice over a shared label table, so forward references r
 | `\href{url}{text}` `\url{url}` | clickable links (real PDF annotations), blue — `\set urlcolor {name}` changes the colour, and an empty `urlcolor` (the book package's default) draws them like the surrounding text |
 | `\TeX` `\LaTeX` `\TeXish` | the logos *(`\use{document}`)* |
 | `\dropcap[lines][gap]{X}{rest}` | drop cap spanning `lines` lines (default 2), sized by measurement; `rest` continues the word through the redefinable `\dropcaptext` (small caps by default) *(`\use{document}`)* |
-| `` ``…'' `` `--` `---` `...` `~` | quotes, dashes, ellipsis, tie |
+| `` ``…'' `` `--` `---` `...` `~` | quotes, dashes, ellipsis, tie. A spaced em dash (`word --- word`) is kept with the word before it — the space before the dash never breaks, the space after it may — unless `\set emdashtie 0` |
+| `\@` | sets the space factor to 1000 where it stands, as LaTeX's `\@`: before a period after a capital it makes the space after the period a sentence space (`written in C\@. Then`), where a capital otherwise marks an initial (`Edward A. Maxedon`) and keeps an ordinary space |
+| `\frenchspacing` `\nonfrenchspacing` | turn sentence spaces off (every typed space the ordinary interword space) and back on, for the rest of the group; on is the default |
 | `\space` | one interword space, set even straight after another space (a typed space right after it adds nothing) |
 | `\ ` (backslash space) | control space, as TeX's: an interword space that is always set — at the start of a paragraph too — and never widened to a sentence space, so `Mr.\ Smith` or `e.g.\ this` spaces like an ordinary word gap. A backslash ending a line is the same command |
 | `\$` `\&` `\#` `\%` `\{` `\}` `\\` `\~` | literal special characters (`$ & # % { } \ ~`) |
@@ -590,10 +592,30 @@ listing, set them in a group: `{\set codebackground none \code{…}}`.
 | `codebar`, `codebarwidth` | a rule down the left side, this colour, this thick (default 2pt) |
 | `codepadding` | space between a decoration and the text, on all four sides (default 4pt when decorated) |
 | `codeminlines` | the fewest lines of a listing a page break may leave at either end (default 1: no control); `2` means a break never strands one line at the foot or head of a page |
-| `verbatimsize` … `verbatimminlines` | the same, for the `verbatim` environment |
+| `codelinepenalty` | the penalty for a page break between two lines of the listing (default 0) |
+| `codeblankpenalty` | the penalty for a page break straight after a blank line of the listing (default 0); negative is a bonus |
+| `verbatimsize` … `verbatimblankpenalty` | the same, for the `verbatim` environment |
+
+**Breaking a listing at a blank line.** A listing breaks across pages between any two lines, by the
+page builder's usual cost (badness plus penalty). A positive `codelinepenalty` and a negative
+`codeblankpenalty` make it prefer the blank line between two functions to a break that leaves a doc
+comment at the foot of one page and its function at the head of the next. Penalties only trade
+against a page's badness, so on a ragged-bottom page give `topskip` some stretch, as plain TeX's
+`\raggedbottom` does — then a page ends at a blank line a few lines short rather than mid-function:
+
+```
+\set raggedbottom {1}
+\topskip 10pt plus 60pt
+\set codelinepenalty 100
+\set codeblankpenalty -100
+```
+
+With those values a page gives up as much as about 75pt (six lines at 12pt leading) to end at a blank line. Lines inside
+the `codeminlines` margins stay unbreakable whatever the penalties.
 
 A decorated listing spans the measure, and the decorations combine (a tint with a bar, a frame with
-a tint). A listing breaks across pages between any two lines (subject to `codeminlines`); each page's
+a tint). A listing breaks across pages between any two lines (subject to `codeminlines` and the
+penalties above); each page's
 piece keeps its tint, side rules and bar, and is left **open** at the break — the frame's top edge
 and top padding belong to the first piece, its bottom edge and padding to the last. Colours in hex
 are braced: `\set codebackground {#f2f2f2}`. A listing line wider than the measure (less the

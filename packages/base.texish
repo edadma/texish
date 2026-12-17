@@ -70,7 +70,9 @@
 // is this engine's mark — \TeX with a slanted "ish" raised against the X. The small
 // letters and the kerns are all relative to the current size (\fontscale and em/ex
 // units), so every logo scales cleanly from a footnote to a title.
-\def TeX {T\kern-.1667em\lower.5ex\hbox{E}\kern-.125em X}
+// \TeX ends with \@, as LaTeX's does: its last letter is a capital, which would
+// otherwise take a full stop after the logo for an initial's and not end the sentence.
+\def TeX {T\kern-.1667em\lower.5ex\hbox{E}\kern-.125em X\@}
 \def LaTeX {L\kern-.36em\setbox latexAbox \hbox{T}\vbox to:\ht latexAbox {\hbox{\fontscale{.7}{regular}A}\vss}\kern-.15em\TeX}
 \def TeXish {\TeX\kern-.14em\raise.22em\hbox{\fontscale{.7}{slanted}ish}}
 

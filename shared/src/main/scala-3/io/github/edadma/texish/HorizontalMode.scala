@@ -3,15 +3,41 @@ package io.github.edadma.texish
 //import pprint.pprintln
 
 trait HorizontalMode extends Builder:
+  // The interword space most recently set on this list (a typed space's glue), or null. It identifies the glue a
+  // spaced em dash ties to the word before it (see tieBeforeEmDash).
+  private var interword: Box | Null = null
+
+  // Where `\@` was written straight after a character: the index of that character's run and the length of its text
+  // then. The space factor is 1000 from there on (see SpaceFactor.atEnd), without splitting the run.
+  private var resetIndex  = -1
+  private var resetOffset = 0
+
+  /** `\@`: the space factor is 1000 at this point. After a character it is recorded as a position in that run, so
+    * `C\@.` stays one run and keeps its kerning; anywhere else it is a [[SpaceFactorReset]] item. */
+  def spaceFactorReset(): Unit =
+    if nonEmpty then
+      last match
+        case c: CharBox =>
+          resetIndex = length - 1
+          resetOffset = c.text.length
+        case _ => super.add(new SpaceFactorReset)
+
   override infix def add(box: Box): Unit =
     if nonEmpty then
+      box match
+        case b: CharBox if b.text.startsWith(`EM DASH`) => tieBeforeEmDash()
+        case _                                       =>
+
       (last, box) match
         case (l: CharBox, b: CharBox)
             if b.text == " " && l.text.nonEmpty &&
               !(l.text.last == '.' && Abbreviation(l.text.dropRight(1))) &&
-              ".!?:;".contains(l.text.last) =>
+              t.getNumber("frenchspacing") == 0 && SpaceFactor.atEnd(this, resetIndex, resetOffset) >= SpaceFactor.Sentence =>
           super.add(t.getGlue("xspaceskip"))
-        case (_, b: CharBox) if b.text == " " => super.add(t.getGlue("spaceskip"))
+          interword = last
+        case (_, b: CharBox) if b.text == " " =>
+          super.add(t.getGlue("spaceskip"))
+          interword = last
         case (l: CharBox, b: CharBox) if l.font == b.font && l.color == b.color =>
           update(length - 1, l.newCharBox(l.text ++ b.text))
         case (d: DiscretionaryBox, b: CharBox) if length >= 2 =>
@@ -44,3 +70,13 @@ trait HorizontalMode extends Builder:
     else super.add(box)
 
   override infix def addSeq(bs: scala.collection.Seq[Box]): Unit = bs.foreach(add)
+
+  /** A spaced em dash stays with the word before it (Chicago 6.85): with the `emdashtie` parameter nonzero (the
+    * default), the typed space straight before an em dash — `word --- word`, or a literal U+2014 — becomes
+    * unbreakable, as a tie is, so no line begins with the dash. The space after the dash is untouched, so the line may
+    * still break there. */
+  private def tieBeforeEmDash(): Unit =
+    if (last eq interword) && t.getNumber("emdashtie") != 0 then
+      last match
+        case g: Glue if !g.nobreak => update(length - 1, g.noBreak)
+        case _                     =>

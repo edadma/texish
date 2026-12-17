@@ -23,6 +23,26 @@ space after the full stop. Where the only way to fit a line would be to break at
 line breaks elsewhere or runs long. A no-break space character (U+00A0) typed in the source
 is read as a tie too.
 
+### Sentence spaces and dashes
+
+A space after a full stop, question mark, exclamation mark, colon or semicolon is set a little wider
+than a word space, as TeX sets it. A full stop after a capital letter is taken for an initial and
+keeps an ordinary space — `Edward A. Maxedon`, `J. R. R. Tolkien`, `the U.S.A. is` — and so is one
+after a known abbreviation (`Mr.`, `e.g.`). A closing bracket or quote after the stop does not change
+that: `(as it ended.) Then` still ends a sentence. The two exceptions are written by hand:
+
+```texish
+It is written in C\@. Then it runs.   // \@: a capital that does end the sentence
+the work of Knuth et al.\ shows        // \ : a full stop that does not
+```
+
+`\frenchspacing` turns sentence spaces off — every space the ordinary one — for the rest of the
+group, and `\nonfrenchspacing` turns them back on.
+
+A spaced em dash stays with the word before it, as the *Chicago Manual of Style* asks: in
+`a word --- and then`, the line may break after the dash but never before it, so no line begins
+with a dash. `\set emdashtie 0` turns that off.
+
 ## Commands and whitespace
 
 Unlike TeX, a texish command does **not** swallow the whitespace that follows it. A space
@@ -136,6 +156,19 @@ A decorated listing spans the measure and may break across pages between any two
 keeps its tint and side rules, and is left open at the break, the usual sign that a block continues
 overleaf. `codeminlines 2` forbids the breaks that would leave a single line of a listing alone at
 the foot or head of a page.
+
+A long listing of several functions reads best broken at a blank line between two of them, rather
+than with a doc comment left at the foot of one page and its function overleaf. Penalties ask for
+that: `codelinepenalty` discourages a break between two lines and a negative `codeblankpenalty`
+rewards one after a blank line. On a ragged-bottom page give `topskip` some stretch too, as plain
+TeX's `\raggedbottom` does, so that ending a page a few lines short is cheap enough to choose:
+
+```texish
+\set raggedbottom {1}
+\topskip 10pt plus 60pt
+\set codelinepenalty 100
+\set codeblankpenalty -100
+```
 
 A listing is part of the paragraph around it, as with LaTeX's `listings`: text written straight
 after it — no blank line — is the rest of the paragraph that introduced it and starts flush; after a

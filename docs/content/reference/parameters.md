@@ -24,7 +24,7 @@ points. Glue is a natural size with optional `plus`/`minus` stretch and shrink
 | `voffset` | `1in` | top margin — the text block's y offset from the sheet corner |
 | `pageno` | `1` | the current page number (folio), advanced as pages ship |
 | `twoside` | `0` | nonzero: printed both sides, so the text block is mirrored on verso (even-folio) pages |
-| `topskip` | `10pt` | glue from the page top to the first baseline |
+| `topskip` | `10pt` | glue from the page top to the first baseline; given stretch (`\topskip 10pt plus 60pt`, as plain TeX's `\raggedbottom` sets it) it stretches with the page and counts in the page builder's badness, so a page may end a few lines short at little cost when a penalty nearby prefers it — see `codeblankpenalty` |
 | `raggedbottom` | `0` | nonzero: pad short page bottoms with fil instead of stretching their glue |
 
 The far margins are whatever is left over: `paperwidth − hoffset − hsize` and likewise vertically.
@@ -113,6 +113,16 @@ unit (`0.5in`) is unchanged.
 | `lineskiplimit` | `0pt` | the closeness threshold below which `lineskip` replaces `baselineskip` |
 | `spaceskip` | font space | interword glue (reset when the font changes) |
 | `xspaceskip` | `1.5 ×` font space | interword glue at a wider (sentence) space |
+| `frenchspacing` | `0` | nonzero: no sentence spaces — every typed space is `spaceskip` (`\frenchspacing` sets it, `\nonfrenchspacing` clears it) |
+| `emdashtie` | `1` | nonzero: the typed space before a spaced em dash (`word --- word`, or U+2014) is unbreakable, so no line begins with the dash; the space after it still breaks |
+
+**Sentence spacing follows TeX's space factor.** A typed space is `xspaceskip` after `.`, `?`, `!`,
+`:` or `;` — but not after a period that follows a capital letter (`Edward A. Maxedon`, `J. R. R.
+Tolkien`, `U.S.A. is`), which TeX takes for an initial (an uppercase letter's space factor is 999),
+nor after a known abbreviation (`Mr.`, `Dr.`, `e.g.`). Closing parentheses, brackets and quotes are
+transparent: `end.)` and `end.''` still end a sentence. Where a capital really does end a sentence,
+write `\@` before the period — `written in C\@. Then` — and where a lowercase period does not, write
+`\ ` after it (`et al.\ say`).
 
 ## Line breaking (Knuth–Plass)
 
@@ -136,6 +146,7 @@ forbids one, `-10000` forces one.
 | `clubpenalty` | `10000` | against breaking after a paragraph's first line (orphans) |
 | `widowpenalty` | `10000` | against breaking before a paragraph's last line (widows) |
 | `interlinepenalty` | `0` | against breaking between any other two lines |
+| `codelinepenalty`, `codeblankpenalty` | unset (`0`) | against a break between two lines of a `\code` listing, and after a blank line in one; `verbatimlinepenalty`, `verbatimblankpenalty` for `verbatim` — see "Listing style" in the commands reference |
 | `wrappenalty` | `10000` | against a break inside a wrapped figure's band |
 
 ## Display math

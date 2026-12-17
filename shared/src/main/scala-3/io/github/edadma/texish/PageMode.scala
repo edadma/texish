@@ -156,10 +156,18 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         // topskip: when the page's first box arrives, pad above it so the first baseline sits at the same
         // place on every page, however tall that line happens to be; a line taller than topskip gets no pad.
         // Inserted at contribution time so the overflow check below sees the true page size.
+        //
+        // A topskip with stretch is TeX's: the pad is glue that stretches with the page (and never a breakpoint), and
+        // its stretch counts in the page's badness. That is what plain TeX's \raggedbottom sets (`10pt plus 60pt`):
+        // under raggedbottom the fil at the foot soaks up the slack, so the stretch is never seen, but it lets a page
+        // end a few lines short at little cost, and so lets a penalty — a listing's blank-line bonus, say — choose
+        // a better break nearby. A rigid topskip (the default) pads as a rigid space, as it always did.
         if !topskipDone && !box.isSpace && !box.isInstanceOf[ControlBox] then
-          val pad = t.getGlue("topskip").naturalSize - box.ascent
+          val topskip = t.getGlue("topskip")
+          val pad     = topskip.naturalSize - box.ascent
 
-          if pad > 0 then insert(length - 1, VSpaceBox(pad))
+          if topskip.stretch > 0 then insert(length - 1, Glue(pad max 0, topskip.stretch, 0, topskip.stretchOrder).noBreak)
+          else if pad > 0 then insert(length - 1, VSpaceBox(pad))
           topskipDone = true
 
         if shippedSize(boxes) > t.getNumber("vsize") then breakPage()
@@ -281,9 +289,13 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         case Some(Value.Text(s)) => s
         case _                   => ""
 
-      t.set(s"top${prefix}mark", top)
-      t.set(s"first${prefix}mark", marks.headOption.getOrElse(top))
-      t.set(s"bot${prefix}mark", marks.lastOption.getOrElse(top))
+      // Global, as TeX's marks are and as pageno is: a page can ship while a group is open (a float's or a box's,
+      // whose \par flushes the paragraph before it), and a local assignment would be undone when that group closed —
+      // the next page would then read the mark of a page or more before as its topmark, and a markless page under a
+      // new section would carry the old section's name in its head.
+      t.setGlobal(s"top${prefix}mark", top)
+      t.setGlobal(s"first${prefix}mark", marks.headOption.getOrElse(top))
+      t.setGlobal(s"bot${prefix}mark", marks.lastOption.getOrElse(top))
 
     record("", boxes.collect { case m: MarkBox if !m.sub => m.text }.toSeq)
     record("sub", boxes.collect { case m: MarkBox if m.sub => m.text }.toSeq)

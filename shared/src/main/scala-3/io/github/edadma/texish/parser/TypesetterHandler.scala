@@ -277,7 +277,10 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * distance (default 1.2 × the listing size); `above`/`below` extra space before and after; `background`,
     * `frame`, `bar` decoration colours (`none` or unset: off); `framewidth` (0.4pt), `barwidth` (2pt), `padding`
     * (4pt when decorated) their geometry; `minlines` the fewest lines a page break may leave of a listing at either
-    * end (default 1: no control). */
+    * end (default 1: no control); `linepenalty` the penalty for a page break between two lines of the listing and
+    * `blankpenalty` the one for a break straight after a blank line (both default 0: no penalty), so a negative
+    * `blankpenalty` and a positive `linepenalty` make the page breaker prefer a blank line — the gap between two
+    * functions — to stranding a doc comment at the foot of a page away from the function it documents. */
   private case class ListingStyle(
       size: Option[Double],
       leading: Option[Double],
@@ -290,6 +293,8 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       barWidth: Double,
       padding: Double,
       minLines: Int,
+      linePenalty: Int,
+      blankPenalty: Int,
   ):
     def decorated: Boolean = background != null || frame != null || bar != null
 
@@ -321,6 +326,8 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       barWidth = opt("barwidth").getOrElse(2.0),
       padding = opt("padding").getOrElse(if decorated then 4.0 else 0.0),
       minLines = opt("minlines").fold(1)(_.round.toInt),
+      linePenalty = opt("linepenalty").fold(0)(_.round.toInt),
+      blankPenalty = opt("blankpenalty").fold(0)(_.round.toInt),
     )
 
   /** What selecting the listing face (and its `leading`) sets, and so what a listing restores when it ends:
@@ -370,7 +377,8 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * at the code face's rigid width. The face is sized and led as asked;
     * `above` space goes before; decorated lines become [[ListingStrip]]s spanning the measure, strutted to exactly
     * one leading so their slices touch; breaks inside the first and last `minlines - 1` lines are forbidden by
-    * penalties; then `below` space. A run styled bold or italic is set in that cut of the listing face. No line
+    * penalties, and any other break takes `blankpenalty` after a blank line and `linepenalty` elsewhere (a blank line
+    * being one with nothing but spaces); then `below` space. A run styled bold or italic is set in that cut of the listing face. No line
     * breaking — one input line is one output line, set as literal fixed-width runs so leading spaces survive; a line
     * wider than the measure (less the decoration's insets) is reported as an overfull listing line.
     *
@@ -405,7 +413,12 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     for (runs, i) <- lines.zipWithIndex do
       val content = lineContent(runs, base, fontFor)
       checkOverfull(i, runs, content, room)
-      if i > 0 && (i < keep || n - i < keep) then t add new Penalty(Penalty.Inhibit)
+      if i > 0 then
+        val p =
+          if i < keep || n - i < keep then Penalty.Inhibit
+          else if blank(lines(i - 1)) && !blank(runs) then style.blankPenalty
+          else style.linePenalty
+        if p != 0 then t add new Penalty(p)
       if style.decorated then
         val inner = new HBox(content)
         t add new ListingStrip(
@@ -431,6 +444,9 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     if style.below != 0 then t add VSpaceBox(style.below)
     t.indentParagraph = false
     afterListing = 1
+
+  /** Whether a listing line sets nothing but spaces. */
+  private def blank(runs: Seq[CodeRun]): Boolean = runs.forall(_.text.forall(_ == ' '))
 
   /** A variable's value as a trimmed string, or "" if it is unset — for reading the `codelang` / `codetheme`
     * selections that a `\code` block consults. */
