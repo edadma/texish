@@ -271,18 +271,21 @@ passes.
   arguments may sit on separate lines; a blank line is a paragraph break and is not skipped. A bare
   word on the next line is the document's text, never an argument, so `\font lmroman 12` may end a
   line with prose on the next;
-- **`[name:default]`** declares an optional parameter, supplied at the call site **positionally, in
-  brackets**: `\emph{word}` takes the default, `\emph[light]{word}` overrides it, and a macro with
-  two of them is called `\dropcap[3][6]{L}{orem}`;
+- **`[name:default]`** declares an optional parameter, supplied at the call site **by name, bare,**
+  as a primitive's options are — `\emph weight:light {word}`, `\f size:{two words} {…}`, several in
+  any order — or **positionally, in brackets**: `\emph[light]{word}`, `\dropcap[3][6]{L}{orem}`.
+  `\emph{word}` takes the default. Named options are read where the first optional parameter falls,
+  and only a declared name directly followed by a colon is taken, so ordinary text with a colon in it
+  is left alone;
 - **`*`** as the first parameter is a star flag, for the LaTeX `\section*` convention, tested inside
   the body with `\if {\star}`;
 - **`<name>`** takes its argument verbatim, unexpanded — how a grammar or a code sample survives
   being read.
 
-Note the two different bracket conventions, which are easy to confuse. A **macro's** optional
-arguments are positional and bracketed, as above. An **engine primitive's** are named and bare —
-`\hbox to:100`, `\geometry paper:a6`, `\picture width:3in`. Writing a primitive's option in
-brackets compiles, runs, and silently takes the default.
+The bare named form is the one to write, for macros and primitives alike — `\hbox to:100`,
+`\geometry paper:a6`, `\picture width:3in`. A macro also accepts the bracketed positional form, but
+an **engine primitive** does not: writing a primitive's option in brackets compiles, runs, and
+silently takes the default.
 
 `\let` aliases a name to whatever another means right now, `\gdef` defines globally, and
 `\newenvironment` pairs begin and end code for `\begin`/`\end`. `\end` breaks the body's last

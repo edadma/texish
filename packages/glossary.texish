@@ -1,0 +1,102 @@
+// glossary — terms defined once, marked where the text uses them, and collected at the
+// back of the book with their definitions, in the manner of LaTeX's glossaries package.
+//
+//     \use{book}
+//     \use{glossary}
+//     \include{terms.texish}
+//
+//     A \gls{compiler} reads source code. \Glspl{compiler} differ in …
+//
+//     \backmatter
+//     \printglossary
+//
+// ---- Defining an entry ---------------------------------------------------------
+// glossaryentry declares one term: its key, then the term as printed, its plural and
+// the text it sorts by — all optional, given as name:value before the key — and its
+// definition, a short paragraph that may hold markup.
+//
+//     \glossaryentry term:{native code} {nativecode} {Machine instructions …}
+//     \glossaryentry plural:indices {index} {…}
+//
+// The term defaults to the key, the plural to the term with an s, and the sort text
+// to the term. The definition is kept as written, as source, and read again where the
+// glossary prints it, so the markup in it is set there and not here. Keep the entries
+// in a file of their own that the document includes before the first use; an entry
+// must be declared before it is marked.
+//
+// ---- Marking a use -------------------------------------------------------------
+// gls prints the term, glspl its plural, and Gls and Glspl the same with a capital
+// first letter, for the start of a sentence. Every marked use files the key into the
+// contents list "glo", whose page is learned when the page carrying it ships, exactly
+// as an index entry's is. The first use in the document is set through
+// glsfirstformat (italic, as a textbook introduces a term) and carries the label
+// gls:key, the target the glossary's "First used on page" refers to; every later use
+// is set through glsformat (plain). Redefine either for another look.
+//
+// With glossaryindex set to 1, every marked use also files an index entry for the
+// term, under its sort text, so the index and the glossary agree on where a term is.
+//
+// A key that was never declared prints ??key in bold — as an unresolved reference
+// prints ?? — and writes a warning; it never stops the document.
+//
+// ---- Printing ------------------------------------------------------------------
+// printglossary opens with glossaryheading (a section in an article, a chapter in a
+// book, under the title glossarytitle, both declared by the document and book
+// packages) and sets, in sorted order, ONLY the terms marked in this document: a term
+// declared but never used is not printed, so a part of a book published on its own
+// carries only its own terms. Each entry is a hanging paragraph — the term in bold,
+// its definition, then its page — and the option pages: chooses which page:
+//
+//     \printglossary                 First used on page 4.
+//     \printglossary pages:all       Pages 4, 7–9.
+//     \printglossary pages:none      no page at all
+//
+// Like an index, the glossary appears once the document has been set through, since a
+// glossary of a document read once cannot know which terms it uses or where.
+
+\global\set glossaryindex {0}
+\set glossaryhang {18}
+\set glossaryskip {4}
+
+\def glossaryentry [term:] [plural:] [sort:] key text {
+  \set glsT {\key}
+  \if {\term}\set glsT {\term}\fi
+  \set glsP {\cat{\glsT}{s}}
+  \if {\plural}\set glsP {\plural}\fi
+  \set glsS {\glsT}
+  \if {\sort}\set glsS {\sort}\fi
+  \global\mapset glsterms {\key} {\glsT}
+  \global\mapset glsplurals {\key} {\glsP}
+  \global\mapset glssorts {\key} {\glsS}
+  \global\mapset glsdefs {\key} {\detokenize{\text}}
+}
+
+// The marking macros run inside a paragraph, so each is one line of source.
+\def glsfirstformat w {\italic{\w}}
+\def glsformat w {\w}
+\def glsmissing k {\message{Warning: glossary entry '\k' is not defined}{\bfseries ??\k}}
+\def glscap w cap {\if {\= {\cap} {1}}\cat{\upcase{\head{\w}}}{\tail{\w}}\else\w\fi}
+\def glsmark k {\addcontentsline{glo}{1}{\k}{\cat{\mapget glssorts {\k}}{\cat{@}{\k}}}\if {\= {\calc{glossaryindex}} {1}}\index{\cat{\mapget glssorts {\k}}{\cat{@}{\mapget glsterms {\k}}}}\fi}
+\def glsshow k w {\if {\maphas glsseen {\k}}\glsformat{\w}\else\global\mapset glsseen {\k} {1}\label{\cat{gls:}{\k}}\glsfirstformat{\w}\fi}
+\def glsuse k m cap {\if {\maphas glsterms {\k}}\glsmark{\k}\glsshow{\k}{\glscap{\mapget \m {\k}}{\cap}}\else\glsmissing{\k}\fi}
+\def gls k {\glsuse{\k}{glsterms}{0}}
+\def glspl k {\glsuse{\k}{glsplurals}{0}}
+\def Gls k {\glsuse{\k}{glsterms}{1}}
+\def Glspl k {\glsuse{\k}{glsplurals}{1}}
+
+// glossaryformat sets one entry; glossarypagenote the page after its definition.
+\def glossarypagenote key pages {\if {\= {\glsPages} {first}}\space First used on page \pageref{\cat{gls:}{\key}}.\else\if {\= {\glsPages} {all}}\space\if {\contains{\pages}{,}}Pages\else\if {\contains{\pages}{–}}Pages\else Page\fi\fi\space\pages.\fi\fi}
+\def glossaryformat lvl key disp pages {
+  \if {\maphas glsterms {\key}}
+    \par
+    \vskip \glossaryskip
+    \hangindent{\glossaryhang}
+    \noindent{\bfseries \mapget glsterms {\key}}\quad\scantokens{\trim{\mapget glsdefs {\key}}}\glossarypagenote{\key}{\pages}
+  \fi
+}
+\def printglossary [pages:first] {
+  \glossaryheading
+  \set glsPages {\pages}
+  \indexlist {glo}{glossaryformat}
+  \par
+}

@@ -406,10 +406,48 @@ class Processor(val handler: Handler):
     * [[substituteNamedParams]]. A mandatory parameter reads the next braced group or token; an optional parameter
     * reads a following `[…]` if one is present and otherwise expands to its declared default — so a missing optional
     * never consumes input.
+    *
+    * An optional parameter may also be given by NAME at the call site, in the bare `name:value` form primitives take
+    * (`\hbox to:100`): where the first optional parameter falls, a run of `name:value` tokens naming declared optional
+    * parameters is read, in any order — `\glossaryentry term:{native code} plural:x {key} {…}`. The value is the rest
+    * of the token after the colon, or the following argument when the colon ends the token. A parameter so named is
+    * not then read positionally; one not named still takes a following `[…]` or its default. Only a declared name
+    * followed directly by a colon is taken, so text that merely contains a colon is left alone.
     */
   def readMacroArgs(params: Vector[MacroParam], pos: CharReader): Map[String, Vector[Token]] =
+    val optionalNames = params.collect { case MacroParam(n, ParamKind.Optional(_)) => n }.toSet
+    var named         = Option.empty[Map[String, Vector[Token]]]
+
+    def namedOption(tok: Token): Option[(String, String)] = tok match
+      case Token.Text(s, _) =>
+        val i = s.indexOf(':')
+        if i > 0 && optionalNames.contains(s.substring(0, i)) then Some((s.substring(0, i), s.substring(i + 1)))
+        else None
+      case _ => None
+
+    def readNamed(): Map[String, Vector[Token]] =
+      val out = Map.newBuilder[String, Vector[Token]]
+      var more = true
+      while more do
+        val skipped = skipArgumentSpaces(t => namedOption(t).isDefined)
+        if hasMoreTokens then
+          namedOption(peekToken()) match
+            case Some((name, rest)) =>
+              val at = Token.pos(nextToken())
+              out += name -> (if rest.nonEmpty then Vector(Token.Text(rest, at)) else stripOuterBraces(readArgument(pos)))
+            case None =>
+              skipped.foreach(nl => pushBack(Vector(nl)))
+              more = false
+        else more = false
+      out.result()
+
     params.map { p =>
       val tokens = p.kind match
+        case ParamKind.Optional(deflt) =>
+          if named.isEmpty then named = Some(readNamed())
+          named.get.get(p.name) match
+            case Some(v) => v
+            case None    => readOptionalArg(pos).getOrElse(deflt)
         // A braced argument arrives WITHOUT its outer braces, as in TeX: the braces delimit the argument, they do
         // not scope it. Kept, they turned every substituted body into a group of its own, so a setting made inside
         // the argument was reverted at the argument's closing brace -- before a paragraph the body was still in the
@@ -417,8 +455,7 @@ class Processor(val handler: Handler):
         // paragraph of the body but its last. readArgument always returns one balanced group, so stripping the
         // first and last tokens is exact. A macro that wants its argument scoped writes the braces itself.
         case ParamKind.Mandatory       => stripOuterBraces(readArgument(pos))
-        case ParamKind.Optional(deflt) => readOptionalArg(pos).getOrElse(deflt)
-        case ParamKind.Star            => readStarFlag(pos)
+        case ParamKind.Star          => readStarFlag(pos)
         case ParamKind.Raw             => Vector(Token.Text(readRawArgument(pos), pos))
       p.name -> tokens
     }.toMap

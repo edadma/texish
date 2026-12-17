@@ -530,6 +530,11 @@
   }}
 }
 
+// The glossary package's heading lives here beside the index's, so a book can open
+// it as a chapter the way it opens the index.
+\def glossarytitle {Glossary}
+\def glossaryheading {\section*{\glossarytitle}}
+
 // ---- Bibliography and citations ------------------------------------------------
 // \begin{thebibliography} … \end{thebibliography} sets a numbered reference list, and
 // \cite names entries of it in the running text. The two are joined by the ordinary

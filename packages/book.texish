@@ -332,3 +332,4 @@
 \def bibname {Bibliography}
 \def bibheading {\chapter*{\bibname}}
 \def indexheading {\chapter*{\indextitle}}
+\def glossaryheading {\chapter*{\glossarytitle}}
