@@ -1865,6 +1865,8 @@ abstract class Typesetter:
       "footskip"      -> in / 4, // bottom of the body to the top of the running footer
       "topskip"       -> Glue(10 * pt), // TeX's \topskip: distance from the page top to the first baseline
       "raggedbottom"  -> 0.0, // nonzero: pad page bottoms with fil instead of stretching the page's glue
+      "emdashtie"     -> 1.0, // nonzero: the space before a spaced em dash is unbreakable (HorizontalMode)
+      "frenchspacing" -> 0.0, // nonzero: no sentence spaces — a space after a period is the ordinary one (SpaceFactor)
 
       // display math ($$…$$): the glue set above and below a displayed formula
       "abovedisplayskip" -> Glue(currentFont.size * 0.83 * pt, currentFont.size * 0.17 * pt, currentFont.size * 0.17 * pt),

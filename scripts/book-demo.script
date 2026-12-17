@@ -164,7 +164,7 @@ declaration plus a redefinition of how the section number prints.
 
 \chapter{Putting it together}
 
-This is Chapter~3, the first chapter of Part~II. The part divider before it stepped the
+This is Chapter~3, the first chapter of Part~II\@. The part divider before it stepped the
 part counter to II but left the chapter counter alone, so the chapters number straight
 through both parts. Parts are organisational only; they group chapters without resetting
 their numbers.
@@ -193,7 +193,7 @@ head. Starred sectioning is how a book sets apart material that should not be nu
 
 \chapter{Reference tables}
 
-This is Appendix~A. It was written with the same \mono{chapter} command as every
+This is Appendix~A\@. It was written with the same \mono{chapter} command as every
 chapter before it; only the counter and the announcing word changed.
 
 \section{A lettered section}

@@ -20,6 +20,25 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // vertical mode on its own. Horizontal glue and shifted boxes leave vertical mode themselves (see leaveVmode).
   proc.registerPrimitive("leavevmode", SimplePrimitive(() => t.leaveVmode))
 
+  // \@ sets the space factor to 1000 where it stands (TeX's `\spacefactor1000`, LaTeX's \@): a period after it ends a
+  // sentence even after a capital, whose code 999 would otherwise keep the space after the period ordinary — so
+  // `written in C\@. Then` takes a sentence space. In vertical mode it does nothing; it begins no paragraph. See
+  // SpaceFactor.
+  proc.registerPrimitive(
+    "@",
+    SimplePrimitive(() =>
+      t.mode match
+        case h: HorizontalMode => h.spaceFactorReset()
+        case _                 =>,
+    ),
+  )
+
+  // \frenchspacing turns sentence spaces off for the rest of the group — every typed space is the ordinary interword
+  // space, after a period too — and \nonfrenchspacing turns them back on (the default). Both set the `frenchspacing`
+  // parameter, as plain TeX's macros of the same names set the \sfcode table.
+  proc.registerPrimitive("frenchspacing", SimplePrimitive(() => t.set("frenchspacing", 1.0)))
+  proc.registerPrimitive("nonfrenchspacing", SimplePrimitive(() => t.set("frenchspacing", 0.0)))
+
   // \strut adds an invisible box one baselineskip tall (and zero wide) to the current line, so the line keeps a
   // regular height and depth no matter its glyphs — TeX's \strut. In vertical mode it begins a paragraph first.
   proc.registerPrimitive("strut", SimplePrimitive(() => { t.leaveVmode; t.add(t.strut) }))
