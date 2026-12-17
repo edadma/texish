@@ -280,6 +280,60 @@ per subentry level) and `\indexhang` (the indent of an entry's run-on lines) are
 `\indexformat`, `\indexgroup`, `\see` and `\seealso` are macros. Underneath, `\indexlist` does the
 gathering — see the commands reference.
 
+## A glossary
+
+The `glossary` package keeps a textbook's terms in one place, ties each to where the text uses it, and
+collects the ones a document actually uses at the back, with their definitions.
+
+```texish
+\use{book}
+\use{glossary}
+\include{terms.texish}
+
+...
+
+An avin program is read by a \gls{compiler}, which turns it into \gls{nativecode}.
+\Glspl{compiler} for many languages need every type written out.
+
+...
+
+\backmatter
+\printglossary
+```
+
+where `terms.texish` declares each entry once — options first, as name:value, then the key and the
+definition:
+
+```texish
+\glossaryentry {compiler} {A program that reads source code and writes the machine code that does
+  what it says.}
+\glossaryentry term:{native code} {nativecode} {Instructions in the processor's own machine language.}
+\glossaryentry term:null plural:nulls {null} {A value meaning “no object”; avin has no \mono{null}.}
+\glossaryentry term:{type inference} sort:{inference, type} {typeinference} {…}
+```
+
+The term defaults to the key, the plural to the term with an *s*, the sort text to the term. A
+definition may hold markup; it is kept as source and set where the glossary is printed.
+
+`\gls{key}` prints the term, `\glspl{key}` its plural, and `\Gls` / `\Glspl` capitalise the first
+letter for the start of a sentence. The **first** use in the document is set in italic, as a textbook
+introduces a term, and carries the label `gls:key`; every later use is plain. Redefine
+`\glsfirstformat` and `\glsformat` (each takes the word) for another look.
+
+`\printglossary` sets, sorted, **only the terms marked in this document** — a term declared but never
+used is left out, so a chapter or fascicle rendered on its own has a glossary of just its own terms.
+Each entry is a hanging paragraph: the term in bold, its definition, then "First used on page N."
+`\printglossary pages:all` lists every page the term is marked on instead ("Pages 1–2, 7."), and
+`pages:none` no page. The heading is `\glossaryheading`, a `\section*` (a `\chapter*` in `book`) titled
+`\glossarytitle`, "Glossary".
+
+With `\global\set glossaryindex {1}` every marked use also files an index entry for the term, under its
+sort text, so the index and the glossary list the same pages.
+
+Like the index, the glossary appears once the document has been set through. An undeclared key prints
+**??key** in the text and writes a warning rather than stopping. Each term's sort text must be distinct:
+the glossary rides the index machinery, which finds a term by its sort text.
+
 ## Theorems, exercises and proofs
 
 The `theorem` package gives amsthm's numbered environments:

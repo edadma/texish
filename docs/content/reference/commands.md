@@ -81,8 +81,27 @@ pass has not reached yet appears once the document has been set through.
 | `\indexlist group:<macro> {list}{format}` | low-level: gather a named list in makeindex syntax and call `format{level}{number}{display}{pages}` once per term and subterm (`level` 1, 2, …), `pages` being the page list as source — printed order, each folio once, consecutive folios merged into `a–b` ranges, encapsulated pages set as `\cmd{…}`, cross-references `\cmd{text}` last. `group:` calls `\macro{A}` (or `Numbers` / `Symbols`) before each letter group |
 | `\marginalnote rise:… {offset}{width}{…}` | low-level: the box `\marginpar` is built on, placed at `offset` from the left edge of the text block |
 
-In `book` the reference list and the index open as chapters rather than sections, and `\bibname` is
-"Bibliography" rather than "References".
+In `book` the reference list, the index and the glossary open as chapters rather than sections, and
+`\bibname` is "Bibliography" rather than "References".
+
+## Glossary *(package: `\use{glossary}`)*
+
+Terms are declared once, marked where the text uses them, and collected at the back. Only terms
+marked in the document are printed, so a part of a book rendered on its own carries only its own
+terms. Like the index it resolves across passes.
+
+| Command | Effect |
+|---------|--------|
+| `\glossaryentry term:… plural:… sort:… {key}{definition}` | declare a term. All three options are optional: the term defaults to the key, the plural to the term plus `s`, the sort text to the term. The definition is kept as source (markup and `\mono` allowed) and set where the glossary prints it. Declare before the first use — usually in a file the document `\include`s |
+| `\gls{key}` `\glspl{key}` | print the term / its plural, and record the use's page |
+| `\Gls{key}` `\Glspl{key}` | the same with a capital first letter, for the start of a sentence |
+| `\printglossary` | under `\glossaryheading` (`\glossarytitle`, "Glossary"), every used term in sorted order as a hanging paragraph: the term in bold, its definition, "First used on page N." |
+| `\printglossary pages:all` / `pages:none` | "Page 4." / "Pages 4, 7–9." — every page the term is marked on — or no page at all |
+| `\glsfirstformat`, `\glsformat` | the look of the first use (italic, labelled `gls:key`, the page "First used on" refers to) and of every later one (plain); redefine for another look |
+| `\global\set glossaryindex {1}` | also file an index entry for the term (under its sort text) at every marked use, so the index and the glossary agree |
+| `\glossaryformat`, `\glossarypagenote` | the macros that set one entry and its page note; `\glossaryhang`, `\glossaryskip` its hanging indent and the space above it |
+
+An undeclared key prints **??key** in the text and writes a warning; it never stops the document.
 
 ## Cross-references and contents *(format)*
 
@@ -930,7 +949,7 @@ linework and the run-time overlay cannot drift out of register.
 
 | Command | Effect |
 |---------|--------|
-| `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument) |
+| `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument). At the call site an optional arg is given by name — `\f name:value`, `\f name:{two words}`, any order, where the first optional parameter falls — or positionally as `[…]` |
 | `\newenvironment name {begin}{end}` | define a `\begin`/`\end` environment; `\end` breaks the body's last paragraph, then runs the end-code |
 | `\newenvironment name endinpar:1 {begin}{end}` | the end-code runs while the body's last paragraph is still open (to set something on its last line), and the paragraph is broken after it |
 | `\newrawenvironment name {code}` | define an environment whose body is not processed: `\begin{name}` reads the source literally to `\end{name}`, puts it in `rawbody` as text and the directory of the file it was written in in `rawdir`, and runs `code` in a group — to keep a body for later (as `solution` does) |
