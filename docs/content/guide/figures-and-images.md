@@ -66,9 +66,12 @@ picture:
 ```
 
 A float's body has no paragraph indent, and `\includegraphics` is horizontal material, as in
-LaTeX: between paragraphs it opens one, which `\centering` centres. A `\caption` is a paragraph
-of its own, set flush (centred here) `abovecaptionskip` (10pt) below what comes before it, so it
-always sits beneath the picture, never beside it.
+LaTeX: between paragraphs it opens one, which `\centering` centres. A `\caption` is a block
+of its own, `abovecaptionskip` (10pt) below what comes before it, so it always sits beneath the
+picture, never beside it. It is laid out as LaTeX lays one out: centred when it fits on one line,
+with or without `\centering`, and a justified paragraph from the margin when it is longer — not a
+stack of centred, ragged lines. "Figure 1.2" is tied, so the number never starts a line alone.
+`\makecaption{text}` is the macro that does this, for a document that wants another layout.
 
 **Numbering.** With the `book` format, floats number within the chapter: "Figure 2.3". A float
 in an unnumbered chapter — `\chapter*{Introduction}`, or any chapter of the front or back matter

@@ -361,11 +361,15 @@ class BookTests extends AnyFreeSpec with Matchers:
     text should include("See 1 .")   // and to the Introduction's
   }
 
-  "a caption written straight after a picture sets beneath it, flush with the margin" in {
+  "a caption written straight after a picture sets beneath it, centred on the measure when it fits" in {
     val t       = run("\\mainmatter\n\\chapter{One}\n\\figure[h]{\\vrule width:60pt height:20pt \\caption{A picture.}}\nend")
     val chapter = t.drawn.find(_._1 == "Chapter").get
     val figure  = t.drawn.find(_._1 == "Figure").get
-    figure._2 shouldBe chapter._2 // not beside the rule, not indented
+    val picture = t.drawn.find(_._1 == "picture.").get
+    // centred as LaTeX's \@makecaption centres a one-line caption: as far in on the left as the line's end is from
+    // the right margin, give or take the width of the last word — and not beside the rule, which is 60pt wide
+    (figure._2 - chapter._2) should be > 100.0
+    (picture._2 - chapter._2) should be < t.getNumber("hsize") - 100.0
   }
 
   "a float kept here is held off the text above and below by intextsep" in {

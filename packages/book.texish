@@ -131,12 +131,12 @@
     \def headline {}
     \def footline {}
     \vfil
-    \centerline{\font lmroman 17 regular \doctitle}
+    \centerpar{\font lmroman 17 regular \doctitle}
     \if {\= {\calc{halftitlesubtitle}} {1}}
       \if {\= {\docsubtitle} {}}
       \else
         \vskip 8pt
-        \centerline{\font lmroman 12 regular \docsubtitle}
+        \centerpar{\font lmroman 12 regular \docsubtitle}
       \fi
     \fi
     \vfil
@@ -147,7 +147,9 @@
 }
 
 // The title page: the title, author and date set large and centred over vertical
-// fill, on a recto of its own.
+// fill, on a recto of its own. Each is a \centerpar, so a title wider than the measure
+// breaks onto centred lines, as LaTeX's does, rather than overhanging both margins; the
+// half-title, a part's title and (flush left, \leftpar) a chapter's title do the same.
 //
 // Its verso belongs to whatever comes next. A \copyrightpage there fills it; anything
 // else — the contents, a chapter, \mainmatter — opens on a recto of its own, and the
@@ -163,16 +165,16 @@
   \def headline {}
   \def footline {}
   \vfil
-  \centerline{\font lmroman 24 bold \doctitle}
+  \centerpar{\font lmroman 24 bold \doctitle}
   \if {\= {\docsubtitle} {}}
   \else
     \vskip 12pt
-    \centerline{\font lmroman 16 regular \docsubtitle}
+    \centerpar{\font lmroman 16 regular \docsubtitle}
   \fi
   \vskip 36pt
-  \centerline{\font lmroman 14 regular \docauthor}
+  \centerpar{\font lmroman 14 regular \docauthor}
   \vskip 14pt
-  \centerline{\font lmroman 12 regular \docdate}
+  \centerpar{\font lmroman 12 regular \docdate}
   \vfil
   \eject
 }}
@@ -279,7 +281,7 @@
     \centerline{\font lmroman 18 bold Part \thepart}
     \vskip 24pt
   \fi
-  \centerline{\font lmroman 28 bold \t}
+  \centerpar{\font lmroman 28 bold \t}
   \vfil
 }
 
@@ -350,7 +352,7 @@
       \tocentry{0}{}{\t}
     \fi
   \fi
-  \leftline{\font lmroman 24 bold \t}
+  \leftpar{\font lmroman 24 bold \t}
   \global\set chaptertitle {\detokenize{\t}}
   \if {\= {\calc{chapnumber}} {0}}
     \chapterbookmark{\t}

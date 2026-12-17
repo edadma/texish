@@ -84,8 +84,10 @@
 \def Gls k {\glsuse{\k}{glsterms}{1}}
 \def Glspl k {\glsuse{\k}{glsplurals}{1}}
 
-// glossaryformat sets one entry; glossarypagenote the page after its definition.
-\def glossarypagenote key pages {\if {\= {\glsPages} {first}}\space First used on page \pageref{\cat{gls:}{\key}}.\else\if {\= {\glsPages} {all}}\space\if {\contains{\pages}{,}}Pages\else\if {\contains{\pages}{–}}Pages\else Page\fi\fi\space\pages.\fi\fi}
+// glossaryformat sets one entry; glossarypagenote the page after its definition, the
+// word tied to the number ("page~4", "Pages~4, 7–9") so the number is never left alone
+// at the start of a line.
+\def glossarypagenote key pages {\if {\= {\glsPages} {first}}\space First used on page~\pageref{\cat{gls:}{\key}}.\else\if {\= {\glsPages} {all}}\space\if {\contains{\pages}{,}}Pages\else\if {\contains{\pages}{–}}Pages\else Page\fi\fi~\pages.\fi\fi}
 \def glossaryformat lvl key disp pages {
   \if {\maphas glsterms {\key}}
     \par

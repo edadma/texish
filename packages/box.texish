@@ -282,7 +282,7 @@
 // leaves its number for a following \label, so \autoref prints "Heading N". settings is run inside each box first,
 // as the framed environment's first argument is. \boxkindtitle{heading}{number}{title} gives the title's form;
 // \def it to change it.
-\def boxkindtitle heading num title {\heading \num\if {\= {\size {\detokenize{\title}}} {0}}\else: \title\fi}
+\def boxkindtitle heading num title {\heading~\num\if {\= {\size {\detokenize{\title}}} {0}}\else: \title\fi}
 
 \def newboxkind name heading list [within:] settings {{
   \newcounter{\name}

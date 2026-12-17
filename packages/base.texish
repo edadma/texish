@@ -31,6 +31,31 @@
 \def leftline t {\hbox to:\hsize {\t\hfil}}
 \def rightline t {\hbox to:\hsize {\hfil\t}}
 
+// Display lines that may be too long for one line: a title, a subtitle, a part or chapter
+// title. \centerpar sets its text exactly as \centerline does when it fits the measure; when
+// it does not, it sets it as a paragraph of centred lines broken to the measure, as LaTeX
+// sets a title, instead of overhanging both margins. \leftpar is the flush-left form: one
+// \leftline when it fits, else a ragged-right paragraph. A font switch inside the text
+// (\centerpar{\font lmroman 24 bold \doctitle}) also sets the leading, 1.2 times the size,
+// which spaces the broken lines. The text is set once to measure it and once to place it,
+// as LaTeX's caption is.
+\def centerpar t {
+  \setbox centerparbox \hbox{\t}
+  \if {\> {\wd centerparbox} {\calc{hsize}}}
+    {\centering\set parindent {0}\noindent\t\par}
+  \else
+    \centerline{\t}
+  \fi
+}
+\def leftpar t {
+  \setbox centerparbox \hbox{\t}
+  \if {\> {\wd centerparbox} {\calc{hsize}}}
+    {\set leftskip {0}\set rightskip {0 plus 1fil}\set parfillskip {0 plus 1fil}\set parindent {0}\noindent\t\par}
+  \else
+    \leftline{\t}
+  \fi
+}
+
 // \centering switches the rest of the current group to centred lines: the surrounding
 // glue stretches equally on both sides and the last line is not filled to the right,
 // so every line of a wrapped paragraph centres. Use it inside a group or a figure body

@@ -54,7 +54,7 @@
 
 \def solutionexercisenumber {\thmnumber}
 
-\def solutionmarker lbl {\space{\itshape (Solution on page \pageref{\lbl}.)}}
+\def solutionmarker lbl {\space{\itshape (Solution on page~\pageref{\lbl}.)}}
 
 // ---- Storing -------------------------------------------------------------------
 // Parallel sequences, one item per solution: the body as written, the directory of
@@ -113,7 +113,7 @@
 \def solutionsgroupformat name num title {
   \par
   \vskip 14pt plus 4pt
-  \noindent{\bfseries \if {\num}\name\space\num\space·\space\fi\scantokens{\title}}\par
+  \noindent{\bfseries \if {\num}\name~\num\space·\space\fi\scantokens{\title}}\par
   \nobreak
   \vskip 4pt
 }
@@ -121,7 +121,7 @@
 \def solutionformat num lbl {
   \par
   \vskip 6pt plus 2pt
-  \noindent{\bfseries Exercise\space\num}\space(page\space\pageref{\lbl})\quad
+  \noindent{\bfseries Exercise~\num}\space(page~\pageref{\lbl})\quad
 }
 
 \def solutionprint i {

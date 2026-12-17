@@ -14,17 +14,19 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 |---------|--------|
 | `\title{…}` `\subtitle{…}` `\author{…}` `\date{…}` | set the title-block fields |
 | `\thetitle` `\thesubtitle` `\theauthor` `\thedate` | what those recorded, to set anywhere else (a cover, a running head) |
-| `\maketitle` | typeset the centered title block (a subtitle, if given, under the title, smaller) |
+| `\maketitle` | typeset the centered title block (a subtitle, if given, under the title, smaller); a line too long for the measure breaks onto centred lines |
 | `\begin{abstract}…\end{abstract}` | a centered, indented summary |
 | `\section{…}` `\subsection{…}` `\subsubsection{…}` | auto-numbered headings (each has a starred, unnumbered form) |
 | `\paragraph{…}` `\subparagraph{…}` | bold run-in headings below the numbered levels |
 | `\appendix` | letter the top level from here on — `A`, `B`, … (in `book`, the chapters) |
-| `\begin{itemize}` `\begin{enumerate}` `\item` | bulleted and numbered lists |
-| `\begin{description}` `\item[Term]` | terms with hanging definitions |
+| `\begin{itemize}` `\begin{enumerate}` `\item` | bulleted and numbered lists; an item's run-over lines hang under its text, one `listindent` (22pt) in per level |
+| `\begin{description}` `\item[Term]` | terms with hanging definitions: the term starts at the enclosing margin, the definition's run-over lines one `listindent` in |
+| `\set listtopsep {8pt plus 2pt minus 4pt}` `\set listitemsep {4pt plus 2pt minus 1pt}` `\set sublisttopsep {…}` `\set sublistitemsep {…}` | the space above and below a list and between its items (LaTeX's `\topsep` / `\itemsep`); the `sub` pair for a list nested in an item (4pt and 2pt by default) |
+| `\set afterlistindent {0}` | text that carries on after `\end{…}` of a list starts flush (the default, 0), or indented (1). A blank line after the list does not yet restore the indent as it does in LaTeX |
 | `\begin{quote}` `\begin{quotation}` | indented quotation blocks |
 | `\footnote{…}` | a numbered footnote |
 | `\marginpar{…}` | a note in the margin beside the line, taking no room in the text |
-| `\figure[htb]{…}` `\table[htb]{…}` `\caption{…}` | floats with numbered captions. A float body has no paragraph indent. A caption is a paragraph of its own, set flush (or centred under `\centering`) `abovecaptionskip` (10pt) below what precedes it — so written straight after a picture or table it sets beneath it; inside a line (`\centerline{\caption{…}}`) it sets in place. `\captionnumber` is the number it prints and records |
+| `\figure[htb]{…}` `\table[htb]{…}` `\caption{…}` | floats with numbered captions. A float body has no paragraph indent. A caption is a block of its own, `abovecaptionskip` (10pt) below what precedes it — so written straight after a picture or table it sets beneath it; laid out as LaTeX does, centred when it fits on one line and a justified paragraph from the margin when it does not (whatever the float's `\centering`); inside a line (`\centerline{\caption{…}}`) it sets in place. "Figure~1" is tied. `\captionnumber` is the number it prints and records; `\makecaption{text}` lays it out and may be redefined |
 
 List labels change with depth and each is a macro of its own, so redefining one changes that level
 throughout: `\labelenumi`…`\labelenumiv` are `1.`, `(a)`, `i.`, `A.`, and `\labelitemi`…`\labelitemiv`
@@ -45,7 +47,7 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 | `\part{…}` `\part*{…}` `\chapter{…}` `\chapter*{…}` | a part page (numbered in roman, a `\label` after it captures the numeral, listed in the contents; the starred form is title only), a chapter opening on a recto (the starred form unnumbered and out of the contents) |
 | `\frontcover[colour][bleed]{…}` `\backcover[colour][bleed]{…}` | a page covering the whole trim — no margins, head or folio, outside the page numbering — painted `colour` and drawing its body as a page-sized `\picture` (origin at the trim's bottom-left; `coverwidth`, `coverheight`, `coverbleed` in points); a `bleed` insets the trim by that much on a paper that includes it |
 | `\halftitle` | the title alone on a recto, no head or folio; its verso left blank (`\set halftitlesubtitle {1}` adds the subtitle) |
-| `\maketitle` | the title page, on a recto, no head or folio; the subtitle under the title |
+| `\maketitle` | the title page, on a recto, no head or folio; the subtitle under the title. A title (or subtitle, author, date) wider than the measure breaks onto centred lines, as do a half-title and a part title; a long chapter title breaks flush left |
 | `\copyrightpage{…}` | the title page's verso: its paragraphs set small at the foot, no head or folio |
 | `\epigraph{text}{source}` | an opening quotation after a `\chapter`: italic, on a narrower measure at the right, the source flush right after an em dash (`epigraphwidth` 0.55 of the measure, `epigraphskip` 18pt after, `\epigraphfont` and `\epigraphsourcefont` one-argument style macros) |
 
@@ -82,7 +84,8 @@ pass has not reached yet appears once the document has been set through.
 | `\citet[note]{keys}` | *(bibliography)* "Abelson and Sussman (1985)", or "Abelson and Sussman [1]" |
 | `\nocite{keys}` | *(bibliography)* put entries in the list without citing them |
 | `\printbibliography[options][title]` | *(bibliography)* the list of entries cited, under `\bibheading`; options are words — `all` (every entry), `backrefs` ("Cited on pages 4, 17."), `annotations` (each entry's `annotation` beneath it); the title replaces `\bibname` |
-| `\set bibbackrefs {1}` `\set bibannotations {1}` `\set bibcitenames {2}` `\set bibhang {18}` | *(bibliography, `\global`)* back-references / annotations in every list; authors named before "et al."; the author–year hanging indent in points |
+| `\set bibbackrefs {1}` `\set bibannotations {1}` `\set bibcitenames {2}` `\set bibhang {18}` | *(bibliography, `\global`)* back-references / annotations in every list; authors named before "et al."; the author–year hanging indent in points. "et al." is tied to the name and within itself, and an author–year citation's year to the name, so neither breaks |
+| `\set bibannotationindent {12}` `\bibannotationskip` `\bibannotationstyle` | *(bibliography)* an annotation is set apart from its entry: indented this many points further than the entry's run-over lines, after `\bibannotationskip` (`\vskip 2pt plus 1pt`), in `\bibannotationstyle` (`\small`); `\global\set` / `\def` to change |
 | `\bibformatauthors` `\bibformattitle` `\bibformatbook` `\bibformatarticle` `\bibformatincollection` `\bibformatthesis` `\bibformatpublisher` `\bibformatlinks` `\bibformatbackref` `\bibformatannotation` `\bibitemskip` | *(bibliography)* the pieces an entry is set from, each redefinable; they read the entry as `\bibE` |
 | `\readbibtex{file.bib}` | low-level: a BibTeX database as a map from key to entry — `key`, `kind`, `entrytype`, each field decoded from TeX markup to text (`url`, `doi` as written), and `authors`/`editors` as sequences of `{first, von, last, jr}` maps |
 | `\indexterm{…}` | an entry's source text, expanded: macros expand, variables and computed values (`\nth`, `\seq`, `\calc`, …) become their value, markup commands stay written. What `\index` files |
@@ -105,7 +108,7 @@ terms. Like the index it resolves across passes.
 | `\glossaryentry term:… plural:… sort:… {key}{definition}` | declare a term. All three options are optional: the term defaults to the key, the plural to the term plus `s`, the sort text to the term. The definition is kept as source (markup and `\mono` allowed) and set where the glossary prints it. Declare before the first use — usually in a file the document `\include`s |
 | `\gls{key}` `\glspl{key}` | print the term / its plural, and record the use's page |
 | `\Gls{key}` `\Glspl{key}` | the same with a capital first letter, for the start of a sentence |
-| `\printglossary` | under `\glossaryheading` (`\glossarytitle`, "Glossary"), every used term in sorted order as a hanging paragraph: the term in bold, its definition, "First used on page N." |
+| `\printglossary` | under `\glossaryheading` (`\glossarytitle`, "Glossary"), every used term in sorted order as a hanging paragraph: the term in bold, its definition, "First used on page N." — "page~N" tied, so the number is never alone on a line |
 | `\printglossary pages:all` / `pages:none` | "Page 4." / "Pages 4, 7–9." — every page the term is marked on — or no page at all |
 | `\glsfirstformat`, `\glsformat` | the look of the first use (italic, labelled `gls:key`, the page "First used on" refers to) and of every later one (plain); redefine for another look |
 | `\global\set glossaryindex {1}` | also file an index entry for the term (under its sort text) at every marked use, so the index and the glossary agree |
@@ -464,6 +467,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\clearwrap` | drop past the foot of the current wrap before the next full-width block |
 | `\newlength{name}` `\setlength{name}{d}` `\addtolength{name}{d}` | declare / set / adjust a length (a dimension variable, read back as `\name`) |
 | `\centerline` `\leftline` `\rightline` `\centering` | alignment |
+| `\centerpar{…}` `\leftpar{…}` | a display line that may be too long: exactly `\centerline` / `\leftline` when it fits the measure, else a paragraph of centred / ragged-right lines broken to it (a font switch inside sets their leading). The titles of `document` and `book` use them |
 | `\rlap` `\llap` | zero-width overlap boxes |
 | `\kern` `\hskip` `\vskip` | rigid / glue spacing; `\kern` is horizontal in a paragraph or `\hbox` and vertical on the page or in a `\vbox`/`\vtop` |
 | `\strut` | an invisible zero-width box one baselineskip tall, so a line keeps a regular height and depth whatever its glyphs |
@@ -793,9 +797,10 @@ over GF(256). Nothing calls `\use{barcode}` directly.
 
 ## Floats and text wrapping *(`\use{float}`)*
 
-The package upgrades `\figure`/`\table` to real edge floats and adds in-flow figures the
-text flows around, all sharing one caption sequence (`\caption`, numbered on independent
-figure and table counters, filing into the lists of figures and tables).
+The package loads `document`, whose `\figure`/`\table` are the edge floats and whose `\caption`
+it uses, and adds in-flow figures the text flows around, all sharing one caption sequence
+(`\caption`, numbered on independent figure and table counters, filing into the lists of figures
+and tables).
 
 | Command | Effect |
 |---------|--------|
