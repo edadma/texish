@@ -2,8 +2,7 @@ package io.github.edadma.texish.parser
 
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
-
-import io.github.edadma.texish.{Box, Builder, CharBox, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, Typesetter, VSpaceBox, VerticalMode}
+import io.github.edadma.texish.{Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, Typesetter, VSpaceBox, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -259,9 +258,11 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       placeLines(() => typesetter.typeface("jetbrains"), styled)
 
   /** Set lines exactly as the `verbatim` environment sets its body: the typewriter role of the current family, one
-    * uncoloured run per line. Used by `\verbatimfile`. */
+    * uncoloured run per line, in the `verbatim…` listing style (not `code…` — a program's output is styled apart from
+    * its code). Used by `\verbatimfile`. */
   def placeVerbatim(lines: Seq[String]): Unit =
-    if !suppressed then placeLines(() => typesetter.mono(), lines.map(line => Seq(plainRun(line))))
+    if !suppressed then
+      placeLines(() => typesetter.mono(), lines.map(line => Seq(plainRun(CodeFile.expandTabs(line)))), "verbatim")
 
   /** A run of unhighlighted text: the running ink, the regular cut. */
   private def plainRun(text: String): CodeRun = CodeRun(text, CodeStyle(typesetter.currentColor))
@@ -440,14 +441,15 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
 
   /** Split a raw verbatim/code body into its source lines: drop the newline that follows `\begin{…}` and the one
     * just before `\end{…}` (neither is part of the content), keep every interior blank line, and tolerate CRLF
-    * endings. */
+    * endings. A tab is expanded to the next 8-column stop (`CodeFile.expandTabs`), as a terminal shows it, rather
+    * than set as one space. */
   private def verbatimLines(body: String): Seq[String] =
     var s = body
     if s.startsWith("\r\n") then s = s.substring(2)
     else if s.startsWith("\n") then s = s.substring(1)
     if s.endsWith("\r\n") then s = s.dropRight(2)
     else if s.endsWith("\n") then s = s.dropRight(1)
-    s.split("\n", -1).toIndexedSeq.map(l => if l.endsWith("\r") then l.dropRight(1) else l)
+    s.split("\n", -1).toIndexedSeq.map(l => CodeFile.expandTabs(if l.endsWith("\r") then l.dropRight(1) else l))
 
   def suppressOutput(suppress: Boolean): Unit = suppressed = suppress
 
