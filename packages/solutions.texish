@@ -29,8 +29,9 @@
 // are themselves read raw. An exercise with no solution simply has none printed.
 //
 // The engine pieces it is built from are general: newrawenvironment declares an
-// environment whose body arrives as text in the variable rawbody, and scantokens reads
-// a text as fresh input in place.
+// environment whose body arrives as text in the variable rawbody (and the directory of
+// its file in rawdir), and scantokens reads a text as fresh input in place — with
+// dir: given, as if from a file in that directory.
 //
 // Each solution carries two labels, solex<n> at the exercise and solans<n> at the
 // printed solution, so the references run both ways and resolve across passes like
@@ -56,13 +57,17 @@
 \def solutionmarker lbl {\space{\itshape (Solution on page \pageref{\lbl}.)}}
 
 // ---- Storing -------------------------------------------------------------------
-// Five parallel sequences, one item per solution: the body as written, the exercise's
-// number, and the chapter it belongs to — its name word, number and title source, and
-// a key joining the three so \printsolutions can tell where one chapter's solutions
-// end. Only the book package records a chapter title; without one the key is empty
-// and the solutions are printed under no headings.
+// Parallel sequences, one item per solution: the body as written, the directory of
+// the file it was written in, the exercise's number, and the chapter it belongs to —
+// its name word, number and title source, and a key joining the three so
+// \printsolutions can tell where one chapter's solutions end. Only the book package
+// records a chapter title; without one the key is empty and the solutions are printed
+// under no headings. The directory is what lets a body be read again as if from its
+// own file, so a codefile path in a solution written in an included chapter resolves
+// against that chapter, not against the file doing the printing.
 \newcounter{solutionno}
 \global\set solbodies {\seq{}}
+\global\set soldirs {\seq{}}
 \global\set solnumbers {\seq{}}
 \global\set solgroups {\seq{}}
 \global\set solgnames {\seq{}}
@@ -86,6 +91,7 @@
   \set solid {\arabic{\value{solutionno}}}
   \solutionrecordgroup
   \global\set solbodies {\append{\solbodies}{\rawbody}}
+  \global\set soldirs {\append{\soldirs}{\rawdir}}
   \global\set solnumbers {\append{\solnumbers}{\solutionexercisenumber}}
   \global\set solgroups {\append{\solgroups}{\solgkey}}
   \global\set solgnames {\append{\solgnames}{\solgname}}
@@ -123,7 +129,7 @@
   \if {\= {\solG} {\solutionlastgroup}}\else\solutionsgroupformat{\nth{\solgnames}{\i}}{\nth{\solgnums}{\i}}{\nth{\solgtitles}{\i}}\global\set solutionlastgroup {\solG}\fi
   \solutionformat{\nth{\solnumbers}{\i}}{\cat{solex}{\i}}
   \label{\cat{solans}{\i}}
-  \scantokens{\trim{\nth{\solbodies}{\i}}}
+  \scantokens dir:{\nth{\soldirs}{\i}} {\trim{\nth{\solbodies}{\i}}}
   \par
 }
 

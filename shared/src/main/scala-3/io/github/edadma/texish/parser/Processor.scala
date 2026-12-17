@@ -874,10 +874,15 @@ class Processor(val handler: Handler):
 
   /** Typeset a freshly built source string as part of the current document — re-entrant, so a primitive can
     * synthesize content (a table of contents replaying its entries) and have it processed in place, returning to
-    * the enclosing document at the same stack depth. Unlike [[loadModule]] output is not suppressed. */
-  def processContent(content: String): Unit =
+    * the enclosing document at the same stack depth. Unlike [[loadModule]] output is not suppressed.
+    *
+    * `dir`, when given, is the directory of the file the text was first written in: while it is read, [[sourceDir]]
+    * answers that directory, exactly as it does for an `\include`d file, so a path in the text (`\codefile`,
+    * `\verbatimfile`) resolves as it would have where the text was written. Without it the text belongs to whatever
+    * file is reading it now. */
+  def processContent(content: String, dir: String | Null = null): Unit =
     val minDepth = tokenSources.size
-    tokenSources.push(TokenizerSource(Tokenizer(content, activeChars)))
+    tokenSources.push(TokenizerSource(Tokenizer(content, activeChars), dir))
     processTokensUntilDepth(minDepth)
 
   /** The commands whose result is a value — arithmetic, comparison, string, sequence, map-reading, counter and

@@ -682,8 +682,11 @@ sets every kept solution in order, each chapter's under a heading ("Chapter 8 ·
 each solution run in after **Exercise 8.2.3** (page 141), the page its exercise is on.
 Because the body is read again as input when it is printed, a solution can hold anything a
 chapter can — paragraphs, lists, math, and code listings, whose `\code{…}` and
-`\begin{code}` bodies are raw reads of their own. An exercise without a solution has none
-printed.
+`\begin{code}` bodies are raw reads of their own. It is read as if from the file it was
+written in, so a solution in an `\include`d chapter can name a listing relative to that
+chapter — `\codefile{../code/ch08/reverse.avin}`, `\verbatimfile{reverse.out}` — just as the
+chapter's own text does, wherever `\printsolutions` is. An exercise without a solution has
+none printed.
 
 A note at the exercise pointing to its solution's page is off by default — when every
 exercise has a solution, the reader knows where to look and a note under each is clutter.
@@ -700,8 +703,9 @@ Each solution is labelled
 over passes like any `\pageref`.
 
 The package is built on two general commands: `\newrawenvironment name {code}`, whose
-`\begin{name}` reads its body raw into `rawbody` and runs `code`, and `\scantokens{text}`,
-which reads a text again as input.
+`\begin{name}` reads its body raw into `rawbody` (and the directory of the file it was
+written in into `rawdir`) and runs `code`, and `\scantokens dir:D {text}`, which reads a text
+again as input — with `dir:`, as if from a file in directory `D`.
 
 See [figures and images](/guide/figures-and-images/) for `\figure`, `\caption`, and
 centering, and [text and markup](/guide/text-and-markup/) for emphasis, code, colour, and
