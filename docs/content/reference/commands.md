@@ -420,6 +420,8 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\lower` `\raise` | shift a box vertically; the box may come from a macro or a register (`\box`, `\copy`), and the amount may be signed (`\lower-\d`), as may `\kern`, `\hskip`, `\vskip` and a `to:` size |
 | `\setbox` `\box` `\copy` `\unhbox` `\unvbox` `\wd`/`\ht`/`\dp` `\isvoid` | box registers, their dimensions, splicing, and the empty test |
 | `\vsplit name to:<dim>` | cut a saved vbox at a page-style breakpoint |
+| `\beginvbox name` … `\endvbox` | the environment form of `\setbox name \vbox{…}`: the material between them is set at the current `\hsize` into a vbox saved in register `name`. The body is read straight from the input, so an environment can wrap it and `\code`/`\verb` in it still read raw; the pairs nest |
+| `\pageroom` | how tall a box contributed now may be and still fit on the current page, as a dimension (TeX's `\pagegoal` less `\pagetotal`): the text height less everything on the page, footnotes and floats included, and less the `lineskip` above a tall box; `\vsize` on an empty page. Inside a box there is no page, and it is `16383.99998pt` |
 | `\columns {n} {…}` | set the body as *n* columns that flow across pages, the last page balanced (`gap:<dim>` before `{n}` sets the gutter) |
 | `\leaders` `\cleaders` `\xleaders` | fill space by tiling a box |
 | `\dotfill` `\hrulefill` | a dotted / ruled leader (e.g. contents lines) |
@@ -685,6 +687,31 @@ figure and table counters, filing into the lists of figures and tables).
 
 Captions file into the lists of figures and tables that `document`'s `\listoffigs` / `\listoftabs`
 print, resolved on the second typesetting pass.
+
+## Framed boxes *(`\use{box}`)*
+
+Tinted, ruled, titled boxes in the manner of LaTeX's tcolorbox and mdframed — notes, rule boxes,
+biographies — that break across pages, and numbered kinds of them with labels and lists. See the
+[document guide](/guide/document-format/#framed-and-tinted-boxes) for worked examples.
+
+| Command | Effect |
+|---------|--------|
+| `\begin{framed}[settings][title]…\end{framed}` | a box around the body (paragraphs, lists, math, `\code`, a `\wrapfigure`); `settings` is run inside the box first (`\set boxbg {#eef4fb}`), `title` heads it. A box taller than the room left on the page is cut with `\vsplit` to fill it and continues on the next; the cut edges are open (no rule across them, square corners) and the title is on the first piece only. A box is never cut so that a piece is shorter than `boxminpiece`, so a short box moves whole to the next page instead |
+| `\newboxkind{name}{Heading}{list}[within]{settings}` | define a numbered environment `\begin{name}[title]`: its own counter (within `chapter` or any counter given), the title `Heading N: title`, an entry in contents list `list`, and the number for a following `\label` (`\autoref` prints `Heading N`) |
+| `\contentslist{list}{lofformat}` | the list of a kind's boxes (e.g. a "List of Biographies"), from the engine's general contents lists |
+| `\boxkindtitle{heading}{number}{title}` `\boxtitleformat{title}` | the title's form and its style (bold); `\def` either to restyle |
+
+| Variable | Default | Effect |
+|----------|---------|--------|
+| `boxbg` | `none` | background tint (a colour, or `none`) |
+| `boxframe` | `all` | `all` (a rule on every side), `left` (a bar down the left only), or `none` |
+| `boxrule` `boxrulecolor` | `0.6pt` `black` | the rule's width (for `left`, the bar's) and colour |
+| `boxpad` | `6pt` | padding between the frame and the text, every side |
+| `boxradius` | `0pt` | corner radius for `frame all` and for the tint of `frame none` |
+| `boxtitlebg` `boxtitlecolor` | `none` `black` | the title bar's fill (`none`: a title line on the tint) and the title's colour |
+| `boxabove` `boxbelow` | `8pt` `8pt` | space above and below the box |
+| `boxparindent` `boxparskip` | `0pt` `4pt` | paragraph indent and paragraph space in the body |
+| `boxminpiece` | `36pt` | the least body height a piece may have when a box breaks |
 
 ## Chemistry *(`\use{chem}`)*
 

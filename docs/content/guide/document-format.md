@@ -364,6 +364,82 @@ A *length* is a dimension variable. `\newlength` declares one, `\setlength` assi
 \if {\> {\the\pageno} {1}} not the first page \else the first page \fi
 ```
 
+## Framed and tinted boxes
+
+`\use{box}` adds the `framed` environment: a box with a tint, a rule (all round, or a bar down the
+left), padding, rounded corners and a title, around any body — paragraphs, lists, display math,
+`\code` listings. Its look is a handful of `box…` variables (listed in the
+[command reference](/reference/commands/#framed-boxes-usebox)); the first optional argument is run
+inside the box before anything else, so settings written there last for that box alone, and the
+second is the title.
+
+```texish
+\use{box}
+
+\begin{framed}
+A plain box: a thin black rule all round, 6pt of padding.
+\end{framed}
+
+\begin{framed}[\set boxbg {#f4f4f4} \set boxradius {5pt} \set boxtitlebg {#dcdcdc}][The design recipe]
+\begin{enumerate}
+\item Describe the data.
+\item Write the signature and purpose.
+\item Work examples, then write the function, then test it.
+\end{enumerate}
+\end{framed}
+```
+
+**Breaking.** A box longer than the room left on the page is cut — at a place a page could break,
+with the engine's `\vsplit` — so that it fills the page, and it continues at the top of the next. The
+cut is left *open*: the tint and the side rules run to the edge of the page's text, there is no rule
+across the cut and the corners there are square, so a reader sees one box carried over rather than
+two. The title appears only on the first piece. No piece is shorter than `boxminpiece` (three
+lines), so a short box that does not fit below the text moves to the next page whole instead of
+breaking.
+
+**Notes, tips and warnings** are a left bar and a tint. Keep a style as a macro of settings and hand
+it to the box:
+
+```texish
+\def notestyle {\set boxframe {left} \set boxrule {3pt} \set boxrulecolor {#3b73b9} \set boxbg {#eef4fb}}
+\def tipstyle {\set boxframe {left} \set boxrule {3pt} \set boxrulecolor {#3c8d40} \set boxbg {#eef7ee}}
+\def warnstyle {\set boxframe {left} \set boxrule {3pt} \set boxrulecolor {#c0392b} \set boxbg {#fbeeec}
+  \set boxtitlecolor {#c0392b}}
+
+\begin{framed}[\notestyle][Note]
+Integers in avin never overflow.
+\end{framed}
+```
+
+**Numbered kinds.** `\newboxkind{name}{Heading}{list}[within]{settings}` makes an environment that
+numbers its boxes (within the chapter, here), titles each "Heading N: title", accepts a `\label`
+for `\autoref`, and files itself into a contents list, which `\contentslist` prints like a list of
+figures. A biography, with a small portrait floated right inside the box by the `float` package's
+`\wrapfigure` (the box always closes below the picture, however short the text):
+
+```texish
+\use{float}
+\use{box}
+\newboxkind{biography}{Biography}{bio}[chapter]{\set boxbg {#f6f1e7} \set boxradius {4pt}
+  \set boxtitlebg {#e9dfc9} \set boxrulecolor {#8a6d3b}}
+
+\begin{biography}[Euclid (c.~300 BC)]
+\label{bio:euclid}
+\wrapfigure{r}{0.9in}{\includegraphics[width=0.9in]{euclid.jpg}}
+Euclid of Alexandria collected the geometry of his time into the {\itshape Elements} …
+\end{biography}
+
+… the algorithm Euclid gives (\autoref{bio:euclid}) …
+
+\chapter*{List of Biographies}
+\contentslist{bio}{lofformat}
+```
+
+`\autoref{bio:euclid}` prints "Biography 3.1". A rule box is another kind —
+`\newboxkind{rule}{Rule}{rules}[chapter]{…}` — and a kind needs no list if none is wanted; give it a
+name nothing prints. The kind's title form is `\boxkindtitle{heading}{number}{title}`, and its style
+`\boxtitleformat{title}` (bold); `\def` either to restyle every box.
+
 ## Running heads and feet
 
 The format ships a page number in the footer. Override `\footline`, or define a
