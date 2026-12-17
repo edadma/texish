@@ -532,7 +532,8 @@ It takes $O(n)$ time.
 ```
 
 The `solution` body is not set where it is written. It is read raw, exactly as typed, and
-kept under the exercise's number (`8.2.3` — chapter, section, exercise); `\printsolutions`
+kept under the exercise's number — the theorem package's `\thmnumber`, so the same number
+the exercise's head shows (`8.2.3` with `[section]` in a book); `\printsolutions`
 sets every kept solution in order, each chapter's under a heading ("Chapter 8 · Lists") and
 each solution run in after **Exercise 8.2.3** (page 141), the page its exercise is on.
 Because the body is read again as input when it is printed, a solution can hold anything a
@@ -549,7 +550,8 @@ its text, for the note to run on from the exercise's last line.
 The look is in three macros to redefine: `\solutionformat{number}{label}` begins a solution
 (`\pageref{\label}` is its exercise's page), `\solutionsgroupformat{name}{number}{title}`
 heads a chapter's solutions, and `\solutionmarker{label}` is the note at the exercise. The
-exercise counter is `solutioncounter` (default `exercise`). Each solution is labelled
+number a solution is filed under is `\solutionexercisenumber` (by default `\thmnumber`).
+Each solution is labelled
 `solex<n>` at the exercise and `solans<n>` where it is printed, so the references resolve
 over passes like any `\pageref`.
 

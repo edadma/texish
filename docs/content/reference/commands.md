@@ -59,7 +59,7 @@ the solutions package keeps each one's solution for the back of the book.
 | `\begin{solution} … \end{solution}` | written after an exercise (or inside it, at the end): the body is not set here but kept, raw, under the exercise's number; it may hold paragraphs, lists, math, `\code` and `\begin{code}` |
 | `\printsolutions` | set every kept solution in order, under a heading per chapter ("Chapter 8 · Lists"), each run in after "Exercise 8.2.3 (page 141)" |
 | `\set solutionmarkers {1}` | (`\global`) also note "(Solution on page N.)" where each solution is written; off by default |
-| `\set solutioncounter {name}` | the counter the exercises step (default `exercise`); the filed number is `\solutionexercisenumber`, section number and that counter |
+| `\solutionexercisenumber` | the number a solution is filed under: the theorem package's `\thmnumber` for the exercise it follows, so it matches the exercise's own head |
 | `\solutionformat`, `\solutionsgroupformat`, `\solutionmarker` | the macros that set a solution's run-in head, a chapter's heading and the marker; redefine for another look |
 
 ## Citations, bibliography and index *(format)*

@@ -37,10 +37,11 @@
 // any other pageref.
 
 // ---- Settings ------------------------------------------------------------------
-// solutioncounter names the counter the exercises step — the environment's own name
-// under the theorem package. The number a solution is filed under is
-// solutionexercisenumber: the section number (chapter.section in a book) and the
-// counter's value, "8.2.3". Redefine it for a different scheme.
+// The number a solution is filed under is solutionexercisenumber: the number the
+// theorem package gave the latest theorem-style environment (its thmnumber, "8.2.3"),
+// which is the exercise the solution follows or sits in. So whatever numbering the
+// newtheorem declaration chose is what the solution shows. Redefine it for another
+// scheme.
 //
 // solutionmarkers turns on a reference at the exercise to its solution's page. It is
 // off by default: in a book whose every exercise has a solution, the back matter is
@@ -48,10 +49,9 @@
 // solutionmarker sets the note where the solution environment is written — so write
 // the solution inside its exercise, at the end of its text, for the note to run on
 // from the last line.
-\global\set solutioncounter {exercise}
 \global\set solutionmarkers {0}
 
-\def solutionexercisenumber {\cat{\thesectionnum}{\cat{.}{\arabic{\value{\solutioncounter}}}}}
+\def solutionexercisenumber {\thmnumber}
 
 \def solutionmarker lbl {\space{\itshape (Solution on page \pageref{\lbl}.)}}
 

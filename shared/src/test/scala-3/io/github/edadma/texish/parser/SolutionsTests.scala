@@ -93,6 +93,10 @@ class SolutionsTests extends AnyFreeSpec with Matchers:
     back should include("Exercise1.1.3(page1)")
     back should include("Exercise2.1.1(page2)")
     back should not include "1.1.2" // the exercise with no solution has none printed
+    // the number a solution is filed under is the one the exercise's own head shows (theorem's \thmnumber)
+    front should include("Exercise1.1.1.")
+    front should include("Exercise1.1.3.")
+    front should include("Exercise2.1.1.")
   }
 
   "solutions are grouped under a heading for each chapter" in {
