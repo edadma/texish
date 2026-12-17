@@ -278,6 +278,45 @@ per subentry level) and `\indexhang` (the indent of an entry's run-on lines) are
 `\indexformat`, `\indexgroup`, `\see` and `\seealso` are macros. Underneath, `\indexlist` does the
 gathering — see the commands reference.
 
+## Theorems, exercises and proofs
+
+The `theorem` package gives amsthm's numbered environments:
+
+```texish
+\use{theorem}
+\newtheorem{theorem}{Theorem}[chapter]      // Theorem 3.1, 3.2, … reset each chapter
+\newtheorem{lemma}[theorem]{Lemma}          // shares the theorem sequence: Lemma 3.3
+\theoremstyle{definition}
+\newtheorem{exercise}{Exercise}[section]    // Exercise 3.2.1, reset each section
+
+\begin{exercise}[Reverse]\label{ex:rev}
+Write a function that reverses a list.
+\end{exercise}
+
+See \autoref{ex:rev}, \nameref{ex:rev}.     // See Exercise 3.2.1, Reverse.
+```
+
+A `\label` inside a theorem names the theorem: `\ref` gives its number, `\autoref` its head word
+and number, `\nameref` its note. After `\end` a `\label` names the enclosing section again.
+
+`\theoremstyle` applies to the `\newtheorem`s after it: `plain` (the default) sets a bold head over
+an italic body, `definition` a bold head over an upright body, `remark` an italic head over an
+upright body. Numbering within a sectioning level prefixes that level's full number, so in a book
+`[section]` numbers chapter.section.n.
+
+`\begin{proof}…\end{proof}` sets an italic "Proof." head (`\proofname`, or the head given in
+brackets: `\begin{proof}[Proof of \autoref{thm:main}]`), an upright body, and the end-of-proof box
+`\qed` flush right at the end of the last line. A proof that already set `\qed` — at the end of a
+display, say — gets no second box.
+
+The space above and below every theorem and proof is the pair of lengths `theorempreskip` and
+`theorempostskip`, each `3pt plus 1pt minus 1pt`; change them with `\setlength`.
+
+For a package that builds on a theorem environment (solutions collected at the back of a book, for
+instance), each `\begin` sets four global variables: `\thmenv` (the environment's name),
+`\thmhead` (its head word), `\thmnumber` (its formatted number, `3.2.1`) and `\thmnote` (its note,
+empty when none). They keep those values after `\end` until the next theorem begins.
+
 ## Spacing and page breaks
 
 ```texish

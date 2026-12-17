@@ -190,6 +190,7 @@ class Processor(val handler: Handler):
   registerPrimitive("newenvironment", NewEnvironmentPrimitive)
   registerPrimitive("begin", BeginPrimitive)
   registerPrimitive("end", EndPrimitive)
+  registerPrimitive(EndParagraphName, EndParagraphPrimitive)
 
   // Number-formatting primitives (section/list/footnote labels)
   registerPrimitive("arabic", ArabicPrimitive)

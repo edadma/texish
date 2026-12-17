@@ -686,6 +686,22 @@ figure and table counters, filing into the lists of figures and tables).
 Captions file into the lists of figures and tables that `document`'s `\listoffigs` / `\listoftabs`
 print, resolved on the second typesetting pass.
 
+## Theorems and proofs *(`\use{theorem}`)*
+
+amsthm-style numbered environments — theorems, definitions, exercises — and proofs.
+
+| Command | Effect |
+|---------|--------|
+| `\newtheorem{env}{Head}` | define environment `env`, numbered on a counter of its own: **Theorem 1.** |
+| `\newtheorem{env}[other]{Head}` | share `other`'s counter (and its numbering) |
+| `\newtheorem{env}{Head}[parent]` | number within `parent`, reset when it steps: `[chapter]` → 1.1, `[section]` in a book → 8.2.3 (a sectioning level prefixes its full number) |
+| `\theoremstyle{plain\|definition\|remark}` | the style of the `\newtheorem`s after it: `plain` (default) bold head, italic body; `definition` bold head, upright body; `remark` italic head, upright body |
+| `\begin{env}[note]…\end{env}` | a theorem, the note in parentheses in its head. A `\label` inside names the theorem: `\ref` its number, `\autoref` its head and number (`Exercise 2.1`), `\nameref` its note |
+| `\begin{proof}[head]…\end{proof}` | italic run-in head (`\proofname`, "Proof", or the given one), upright body, the end-of-proof box at the end of its last line |
+| `\qed` | the end-of-proof box, flush right; a proof that sets it itself gets no second one |
+| `\setlength{theorempreskip}{…}` `\setlength{theorempostskip}{…}` | the space above / below every theorem and proof (each `3pt plus 1pt minus 1pt`) |
+| `\thmenv` `\thmhead` `\thmnumber` `\thmnote` | the most recent theorem's environment, head word, formatted number (`8.2.3`) and note — set globally at each `\begin`, for packages that hang off a theorem |
+
 ## Chemistry *(`\use{chem}`)*
 
 | Command | Effect |
@@ -818,7 +834,8 @@ linework and the run-time overlay cannot drift out of register.
 | Command | Effect |
 |---------|--------|
 | `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument) |
-| `\newenvironment name {begin}{end}` | define a `\begin`/`\end` environment |
+| `\newenvironment name {begin}{end}` | define a `\begin`/`\end` environment; `\end` breaks the body's last paragraph, then runs the end-code |
+| `\newenvironment name endinpar:1 {begin}{end}` | the end-code runs while the body's last paragraph is still open (to set something on its last line), and the paragraph is broken after it |
 | `\let` `\global` `\gdef` | aliasing and global definitions |
 | `\if` `\else` `\fi` | conditionals; `\if`, `\while` and `\filter` all test one rule — `0`, `false`, an empty string or sequence and an unset name are false. In a value position an `\if` is worth the branch it chose |
 | `\ifx \a \b` | whether two names *mean* the same thing — alike macros, a `\let` copy and its original, two names that mean nothing at all |
