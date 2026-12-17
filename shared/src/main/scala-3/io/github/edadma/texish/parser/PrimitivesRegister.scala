@@ -59,6 +59,54 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
     },
   )
 
+  // beginvbox name / endvbox - the environment form of \setbox name \vbox{…}: everything between the two is set at
+  // the current \hsize into a vbox, which \endvbox saves in register `name` (local to the group \endvbox runs in, as
+  // \setbox is). Unlike a braced \vbox argument, the body is read straight from the input, so a \begin…\end
+  // environment can wrap it and \code or \verb inside it still read their text raw. The names ride a stack so the
+  // pairs nest.
+  val vboxNames = scala.collection.mutable.Stack[String]()
+
+  proc.registerPrimitive(
+    "beginvbox",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        vboxNames.push(proc.readIdentifier(pos))
+        handler.flushPendingSpace()
+        t.vbox()
+    },
+  )
+  proc.registerPrimitive(
+    "endvbox",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        if vboxNames.isEmpty then handler.error("\\endvbox without a matching \\beginvbox", pos)
+        else
+          val name = vboxNames.pop()
+
+          t.paragraph()
+          val box = t.mode.exit
+          // the body's final newline must not leak a paragraph break into what follows (as for \endminipage)
+          handler.flushPendingSpace()
+          proc.handler.set(name, Value.Native(box))
+    },
+  )
+
+  // pageroom - how tall a box contributed to the page now may be and still fit on it, as a dimension (TeX's
+  // \pagegoal less \pagetotal): the text height less everything already on the page, footnotes and floats included,
+  // and less the interline glue (lineskip) a tall box gets below the previous one. A whole empty page gives \vsize.
+  // Inside a box (a \vbox, a \parbox, a column) there is no page to run out of, so it is the largest dimension,
+  // 16383.99998pt. With \vsplit, this is how a package cuts a long block to fill the rest of a page.
+  proc.registerPrimitive(
+    "pageroom",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val room = t.mode match
+          case page: PageMode => page.roomForBox
+          case _              => 16383.99998
+        valueResult(proc, Value.Dimen(room))
+    },
+  )
+
   // unhbox name / unvbox name - splice the saved box's contents directly into the current list (rather than
   // nesting the box itself), then empty the register. unhbox requires an \hbox register, unvbox a \vbox.
   proc.registerPrimitive(

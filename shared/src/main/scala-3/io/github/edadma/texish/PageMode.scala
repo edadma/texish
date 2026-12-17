@@ -114,6 +114,17 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
 
     t.getNumber("vsize") - shippedSize(boxes ++ alongside) - above
 
+  /** How tall a box contributed next may be and still end on this page (TeX's `\pagegoal` less `\pagetotal`), for a
+    * box at least a baselineskip tall: everything already on the page, footnotes and floats included, is counted as
+    * the overflow check counts it, less the lineskip interline glue such a box gets below the previous one. On an
+    * empty page it is the whole `vsize` (a box taller than topskip takes no pad). Material split by hand to fill the
+    * rest of the page — a framed box cut with `\vsplit` — is sized against this.
+    */
+  def roomForBox: Double =
+    val above = if !topskipDone || previousBox == null then 0.0 else t.getGlue("lineskip").naturalSize
+
+    t.getNumber("vsize") - shippedSize(boxes) - above
+
   /** Whether anything that takes room is on the page yet — a box, as opposed to glue, penalties and marks. */
   def hasContent: Boolean = boxes.exists(b => !b.isSpace && !b.isInstanceOf[ControlBox])
 

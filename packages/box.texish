@@ -1,0 +1,312 @@
+// box — tinted, framed, titled boxes that break across pages, in the manner of LaTeX's tcolorbox and mdframed,
+// and numbered box kinds (Biography 3.2, Rule 1.4) with labels and a list of each kind.
+//
+//     \use{box}
+//
+//     \begin{framed}
+//     A plain ruled box: paragraphs, lists, display math and \code listings may all go in the body.
+//     \end{framed}
+//
+//     \begin{framed}[\set boxbg {#eef4fb} \set boxframe {left} \set boxrule {3pt}][Note]
+//     A note with a blue left bar and a pale tint, titled "Note".
+//     \end{framed}
+//
+//     \newboxkind{biography}{Biography}{bio}[chapter]{\set boxbg {#f6f1e7} \set boxradius {4pt}}
+//     \begin{biography}[Euclid (c. 300 BC)]
+//     \label{bio:euclid}
+//     ...
+//     \end{biography}
+//     ... see \autoref{bio:euclid} ...           // "Biography 3.2"
+//     \contentslist{bio}{lofformat}               // the list of biographies
+//
+// The look of a box is a handful of variables, read when the box closes. Set them before a box, in a group, or —
+// the usual way — in the box's first optional argument, which is run inside the box's own group so the settings
+// last for that box alone. A box kind keeps its settings as the last argument of \newboxkind.
+//
+//   boxbg           background tint: a colour, or none (the default)
+//   boxframe        all (a rule on every side, the default), left (a bar down the left side only), or none
+//   boxrule         the rule's width (0.6pt); for frame left, the bar's width
+//   boxrulecolor    the rule's colour (black)
+//   boxpad          inner padding between the frame and the text, on every side (6pt)
+//   boxradius       corner radius (0pt, square); rounds frame all and the tint of frame none
+//   boxtitlebg      the title bar's fill: a colour, or none (the default) for a title line set on the box's tint
+//   boxtitlecolor   the title's text colour (black)
+//   boxabove        space above the box (8pt) — and boxbelow, space below it (8pt)
+//   boxminpiece     the least body height a piece may have when the box breaks (36pt, three lines)
+//   boxparindent    the body's paragraph indent (0pt) — and boxparskip, the space between its paragraphs (4pt)
+//   boxtitleformat  a macro of one argument that styles the title (bold by default); \def it to restyle
+//
+// Breaking. The body is set into a box at the inner measure; if that does not fit in what is left of the page it is
+// cut with the engine's \vsplit, at a place a page could break, so each piece fills its page. A piece that continues
+// on the next page has OPEN edges at the cut: the tint and the side rules run to the cut, there is no rule across
+// it and its corners there are square, and the padding is kept so the text never touches the edge. The title
+// appears only on the first piece. A box is never cut so that either piece is shorter than boxminpiece: one that
+// does not fit and is too short to cut that way moves whole to the next page, so a short box never breaks.
+//
+// Footnotes in a box body are not supported (they would ride inside the box's material).
+
+// ---- The look, with its defaults -----------------------------------------------
+\set boxbg {none}
+\set boxframe {all}
+\set boxrule {0.6pt}
+\set boxrulecolor {black}
+\set boxpad {6pt}
+\set boxradius {0pt}
+\set boxtitlebg {none}
+\set boxtitlecolor {black}
+\set boxabove {8pt}
+\set boxbelow {8pt}
+\set boxminpiece {36pt}
+\set boxparindent {0pt}
+\set boxparskip {4pt}
+\def boxtitleformat t {\bfseries\ignorespaces\t}
+
+// Whether the box has a title, and its text, are set per box by the environment that opens it.
+\set boxtitled {0}
+\def boxtitletext {}
+
+// ---- The general environment ---------------------------------------------------
+// The first optional argument is run as code (settings), the second is the title. The body is read straight from
+// the input into a box register between the engine's \beginvbox and \endvbox, so \code and \verb work in it.
+\newenvironment framed [style:] [title:] {
+  \par
+  \style
+  \if {\= {\size {\detokenize{\title}}} {0}}\else
+    \set boxtitled {1}
+    \def boxtitletext {\title}
+  \fi
+  \boxopen
+} {
+  \boxclose
+}
+
+// \boxopen measures the frame, sets the title, and opens the body at the inner measure: the page measure less the
+// rules and the padding on both sides (a left bar has no right-hand rule, and frame none no rule at all).
+\def boxopen {
+  \par
+  \set boxouter {\hsize}
+  \set boxleftrule {0pt}
+  \set boxrightrule {0pt}
+  \set boxtoprule {0pt}
+  \if {\= {\boxframe} {all}}
+    \set boxleftrule {\boxrule}
+    \set boxrightrule {\boxrule}
+    \set boxtoprule {\boxrule}
+  \fi
+  \if {\= {\boxframe} {left}}\set boxleftrule {\boxrule}\fi
+  \set hsize {\calc{boxouter - boxleftrule - boxrightrule - 2 * boxpad}}
+  \parindent \boxparindent
+  \parskip \boxparskip
+  \set boxtitleht {0pt}
+  \if {\boxtitled}
+    \setbox boxtitlebox \vbox{\noindent\color{\boxtitlecolor}\boxtitleformat{\boxtitletext}\par}
+    \set boxtitleh {\ht boxtitlebox}
+    \set boxtitledp {\dp boxtitlebox}
+    \set boxtitleht {\calc{boxtitleh + boxtitledp}}
+  \fi
+  \beginvbox boxbody
+}
+
+// \boxclose ends the body and sets it out in as many pieces as the pages need. A \wrapfigure in the body (a
+// portrait beside a biography) reserves no height of its own, so the body first steps past its foot: a picture
+// taller than the text beside it still ends inside the frame.
+\def boxclose {
+  \clearwrap
+  \endvbox
+  \set hsize {\boxouter}
+  \vskip \boxabove
+  \set boxfirst {1}
+  \boxpieces
+  \vskip \boxbelow
+}
+
+// \boxmeasure{first}{last} sets boxdecor to the height a piece adds to its body: the padding above and below, the
+// rules on its closed ends, and on the first piece the title (with a padding below it, and one more in a bar).
+// (A variable and a macro must not share a name: the variable wins, and the "call" would print its value.)
+\def boxmeasure first last {
+  \set boxdecor {\calc{2 * boxpad}}
+  \if {\first}
+    \set boxdecor {\calc{boxdecor + boxtoprule}}
+    \if {\boxtitled}
+      \set boxdecor {\calc{boxdecor + boxtitleht + boxpad}}
+      \if {\= {\boxtitlebg} {none}}\else\set boxdecor {\calc{boxdecor + boxpad}}\fi
+    \fi
+  \fi
+  \if {\last}\set boxdecor {\calc{boxdecor + boxtoprule}}\fi
+}
+
+// One step of the loop: set the rest of the body whole if it fits, else cut off what fits (keeping boxminpiece on
+// each side of the cut), set it as an open-ended piece, start a new page, and go round again. When even boxminpiece
+// does not fit below what is already on the page, the box starts on the next page instead. A macro that calls
+// itself rather than \while, so that \setbox and \vsplit act on the registers of the box's own group.
+\def boxpieces {
+  \set boxroom {\pageroom}
+  \set boxrestht {\ht boxbody}
+  \set boxrestdp {\dp boxbody}
+  \set boxrest {\calc{boxrestht + boxrestdp}}
+  \boxmeasure{\boxfirst}{1}
+  \if {\<= {\calc{boxrest + boxdecor}} {\boxroom}}
+    \setbox boxpiece \box boxbody
+    \boxemit{\boxfirst}{1}
+  \else
+    \boxmeasure{\boxfirst}{0}
+    \set boxtake {\calc{boxroom - boxdecor}}
+    \set boxcap {\calc{boxrest - boxminpiece}}
+    \if {\< {\boxcap} {\boxtake}}\set boxtake {\boxcap}\fi
+    \set boxfresh {\if {\< {\boxroom} {\vsize}}0\else 1\fi}
+    \if {\< {\boxtake} {\boxminpiece}}\if {\boxfresh}\set boxtake {\calc{boxroom - boxdecor}}\fi\fi
+    \if {\< {\boxtake} {\boxminpiece}}
+      \eject
+      \boxpieces
+    \else
+      \setbox boxpiece \vsplit boxbody to:\boxtake
+      \if {\isvoid boxbody}
+        \boxemit{\boxfirst}{1}
+      \else
+        \boxemit{\boxfirst}{0}
+        \set boxfirst {0}
+        \eject
+        \boxpieces
+      \fi
+    \fi
+  \fi
+}
+
+// Set one piece: stack the padding, the title (first piece only) and the body into a box, then draw the frame
+// behind it at the full measure. first and last say which ends are closed.
+\def boxemit first last {
+  \setbox boxinner \vbox{
+    \offinterlineskip
+    \if {\first}\kern\boxtoprule\fi
+    \kern\boxpad
+    \if {\first}\if {\boxtitled}
+      \copy boxtitlebox
+      \kern\boxpad
+      \if {\= {\boxtitlebg} {none}}\else\kern\boxpad\fi
+    \fi\fi
+    \box boxpiece
+    \kern\boxpad
+    \if {\last}\kern\boxtoprule\fi
+  }
+  \set boxh {\ht boxinner}
+  \set boxbar {0}
+  \if {\first}\if {\boxtitled}\set boxbar {\calc{boxtoprule + 2 * boxpad + boxtitleht}}\fi\fi
+  \set boxindent {\calc{boxleftrule + boxpad}}
+  \hbox{\hbox to:0pt{\boxdraw{\first}{\last}\hss}\kern\boxindent\box boxinner}
+}
+
+// ---- Drawing the frame ---------------------------------------------------------
+// The outline of a piece, as path segments: a rectangle from (xa, ya) to (xb, yb) whose bottom corners have radius
+// rb and top corners radius rt (0 for square). 0.4477 is one less the cubic Bézier constant for a quarter circle.
+\def boxoutline xa ya xb yb rb rt {
+  \moveto{\calc{\xa + \rb} \ya}
+  \lineto{\calc{\xb - \rb} \ya}
+  \curveto{\calc{\xb - \rb * 0.4477} \ya  \xb \calc{\ya + \rb * 0.4477}  \xb \calc{\ya + \rb}}
+  \lineto{\xb \calc{\yb - \rt}}
+  \curveto{\xb \calc{\yb - \rt * 0.4477}  \calc{\xb - \rt * 0.4477} \yb  \calc{\xb - \rt} \yb}
+  \lineto{\calc{\xa + \rt} \yb}
+  \curveto{\calc{\xa + \rt * 0.4477} \yb  \xa \calc{\yb - \rt * 0.4477}  \xa \calc{\yb - \rt}}
+  \lineto{\xa \calc{\ya + \rb}}
+  \curveto{\xa \calc{\ya + \rb * 0.4477}  \calc{\xa + \rb * 0.4477} \ya  \calc{\xa + \rb} \ya}
+  \close
+}
+
+// The picture behind a piece. The tint fills the outline (to the middle of the rule, which then covers its edge);
+// the title bar is its colour clipped to the same outline; the rule is stroked last. At an open end the outline runs
+// out to the cut with square corners, and the rule is drawn as open strokes that stop there.
+\def boxdraw first last {
+  \set boxri {0}
+  \if {\= {\boxframe} {all}}\set boxri {\calc{boxrule / 2}}\fi
+  \set boxxa {\boxri}
+  \set boxxb {\calc{boxouter - boxri}}
+  \set boxya {0}
+  \set boxrb {0}
+  \if {\last}\set boxya {\boxri}\set boxrb {\boxradius}\fi
+  \set boxyb {\boxh}
+  \set boxrt {0}
+  \if {\first}\set boxyb {\calc{boxh - boxri}}\set boxrt {\boxradius}\fi
+  \if {\= {\boxframe} {left}}\set boxrb {0}\set boxrt {0}\fi
+  \picture width:{\boxouter} height:{\boxh} {
+    \nostroke
+    \if {\= {\boxbg} {none}}\else
+      \fill{\boxbg}
+      \path{\boxoutline{\boxxa}{\boxya}{\boxxb}{\boxyb}{\boxrb}{\boxrt}}
+    \fi
+    \if {\boxbar}\if {\= {\boxtitlebg} {none}}\else
+      \group{
+        \clip{\path{\boxoutline{\boxxa}{\boxya}{\boxxb}{\boxyb}{\boxrb}{\boxrt}}}
+        \fill{\boxtitlebg}
+        \rect{0 \calc{boxh - boxbar} \boxouter \boxbar}
+      }
+    \fi\fi
+    \if {\= {\boxframe} {left}}
+      \fill{\boxrulecolor}
+      \rect{0 0 \boxrule \boxh}
+    \fi
+    \if {\= {\boxframe} {all}}
+      \nofill
+      \stroke{\boxrulecolor}
+      \linewidth{\boxrule}
+      \if {\first}\if {\last}
+        \path{\boxoutline{\boxxa}{\boxya}{\boxxb}{\boxyb}{\boxrb}{\boxrt}}
+      \else
+        \path{
+          \moveto{\boxxa 0}
+          \lineto{\boxxa \calc{boxyb - boxrt}}
+          \curveto{\boxxa \calc{boxyb - boxrt * 0.4477}  \calc{boxxa + boxrt * 0.4477} \boxyb  \calc{boxxa + boxrt} \boxyb}
+          \lineto{\calc{boxxb - boxrt} \boxyb}
+          \curveto{\calc{boxxb - boxrt * 0.4477} \boxyb  \boxxb \calc{boxyb - boxrt * 0.4477}  \boxxb \calc{boxyb - boxrt}}
+          \lineto{\boxxb 0}
+        }
+      \fi\else\if {\last}
+        \path{
+          \moveto{\boxxa \boxh}
+          \lineto{\boxxa \calc{boxya + boxrb}}
+          \curveto{\boxxa \calc{boxya + boxrb * 0.4477}  \calc{boxxa + boxrb * 0.4477} \boxya  \calc{boxxa + boxrb} \boxya}
+          \lineto{\calc{boxxb - boxrb} \boxya}
+          \curveto{\calc{boxxb - boxrb * 0.4477} \boxya  \boxxb \calc{boxya + boxrb * 0.4477}  \boxxb \calc{boxya + boxrb}}
+          \lineto{\boxxb \boxh}
+        }
+      \else
+        \line{\boxxa 0 \boxxa \boxh}
+        \line{\boxxb 0 \boxxb \boxh}
+      \fi\fi
+    \fi
+  }
+}
+
+// ---- Numbered kinds ------------------------------------------------------------
+// \newboxkind{name}{Heading}{list}[within]{settings} defines an environment `name`, opened \begin{name}[title], that
+// steps its own counter (numbered within a chapter, or within any counter named as [within]), titles the box
+// "Heading N: title", files the box into the contents list `list` (printed with \contentslist{list}{format}), and
+// leaves its number for a following \label, so \autoref prints "Heading N". settings is run inside each box first,
+// as the framed environment's first argument is. \boxkindtitle{heading}{number}{title} gives the title's form;
+// \def it to change it.
+\def boxkindtitle heading num title {\heading \num\if {\= {\size {\detokenize{\title}}} {0}}\else: \title\fi}
+
+\def newboxkind name heading list [within:] settings {{
+  \newcounter{\name}
+  \if {\= {\size {\within}} {0}}\else\counterwithin{\name}{\within}\fi
+  \newenvironment \name [title:] {
+    \par
+    \settings
+    \stepcounter{\name}
+    \if {\= {\size {\within}} {0}}
+      \set boxnum {\arabic{\value{\name}}}
+    \else\if {\= {\within} {chapter}}
+      \set boxnum {\cat{\thechapter}{\cat{.}{\arabic{\value{\name}}}}}
+    \else
+      \set boxnum {\cat{\arabic{\value{\within}}}{\cat{.}{\arabic{\value{\name}}}}}
+    \fi\fi
+    \global\set currentlabel {\boxnum}
+    \global\set currentlabeltype {\heading}
+    \global\set currentlabelname {\title}
+    \set boxtitled {1}
+    \def boxtitletext {\boxkindtitle{\heading}{\boxnum}{\title}}
+    \boxopen
+    \addcontentsline{\list}{1}{\boxnum}{\title}
+  } {
+    \boxclose
+  }
+}}
+
