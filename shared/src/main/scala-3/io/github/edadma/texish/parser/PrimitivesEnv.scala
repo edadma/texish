@@ -48,7 +48,9 @@ object UseHookPrimitive extends Primitive:
 /** Every environment is stored in one global map variable `envStore`: environment name → a two-element `Seq`
   * of parameterless `Macro`s holding the *unevaluated* begin-code and end-code. `\begin{name}` opens a group and
   * runs the begin-code; the matching `\end{name}` runs the end-code and then closes the group, so anything the
-  * begin-code sets is local to the body and visible to the end-code, exactly as a LaTeX environment behaves. */
+  * begin-code sets is local to the body and visible to the end-code, exactly as a LaTeX environment behaves. An
+  * environment declared with `endinpar:1` carries a third element, `Bool(true)`: its `\end` runs the end-code
+  * before breaking the body's last paragraph rather than after. */
 private val EnvStoreName = "envStore"
 
 /** Read an environment name written LaTeX-style in braces (`\begin{quote}`); a bare identifier is also accepted
@@ -60,13 +62,19 @@ private[parser] def readEnvName(proc: Processor, pos: CharReader): String =
     case _                      => ""
   }.mkString.trim
 
-/** Look up an environment: its begin-code's parameters, the begin-code tokens, and the end-code tokens. */
-private def envCode(proc: Processor, name: String): Option[(Vector[MacroParam], Vector[Token], Vector[Token])] =
+/** Look up an environment: its begin-code's parameters, the begin-code tokens, the end-code tokens, and whether the
+  * end-code runs inside the body's last paragraph (`endinpar:1`). */
+private def envCode(
+    proc: Processor,
+    name: String,
+): Option[(Vector[MacroParam], Vector[Token], Vector[Token], Boolean)] =
   proc.handler.get(EnvStoreName) match
     case Value.Map(m) =>
       m.get(name) match
         case Some(Value.Seq(Vector(Value.Macro(params, begin, _), Value.Macro(_, end, _)))) =>
-          Some((params, begin, end))
+          Some((params, begin, end, false))
+        case Some(Value.Seq(Vector(Value.Macro(params, begin, _), Value.Macro(_, end, _), flag))) =>
+          Some((params, begin, end, Value.truthy(flag)))
         case _ => None
     case _ => None
 
@@ -78,14 +86,17 @@ private def envCode(proc: Processor, name: String): Option[(Vector[MacroParam], 
 object IgnoreSpacesPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit = proc.ignoreSpaces()
 
-/** `\newenvironment name [param…] {begin-code} {end-code}` — define an environment. Parameters are named
-  * identifiers (as in `\def`) and are bound only in the begin-code, where `\begin{name}` supplies them as
+/** `\newenvironment name [endinpar:1] [param…] {begin-code} {end-code}` — define an environment. Parameters are
+  * named identifiers (as in `\def`) and are bound only in the begin-code, where `\begin{name}` supplies them as
   * arguments. Both code blocks are stored verbatim and only run when the environment is used. The definition is
-  * global so a package can supply environments to a document. */
+  * global so a package can supply environments to a document. The bare option `endinpar:1`, right after the
+  * name, makes `\end` run the end-code while the body's last paragraph is still open, so the end-code can set
+  * something on that paragraph's last line (a proof's end-of-proof box); the paragraph is broken after it. */
 object NewEnvironmentPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
     proc.handler.globalAssign = false // environment definitions are always global; ignore any stray prefix
     val name = readEnvName(proc, pos)
+    val inPar = proc.readOptionalParams(pos).get("endinpar").exists(Value.truthy)
 
     // Read the parameter list (mandatory names and optional [name:default] specs) up to the begin-code brace,
     // exactly as \def does.
@@ -93,7 +104,8 @@ object NewEnvironmentPrimitive extends Primitive:
 
     val beginCode = proc.moduleBody(stripOuterBraces(proc.readArgument(pos)))
     val endCode   = proc.moduleBody(stripOuterBraces(proc.readArgument(pos)))
-    val pair = Value.Seq(Vector(Value.Macro(params, beginCode, pos), Value.Macro(Vector.empty, endCode, pos)))
+    val codes = Vector(Value.Macro(params, beginCode, pos), Value.Macro(Vector.empty, endCode, pos))
+    val pair  = Value.Seq(if inPar then codes :+ Value.Bool(true) else codes)
     val updated = proc.handler.get(EnvStoreName) match
       case Value.Map(m) => Value.Map(m + (name -> pair))
       case _            => Value.Map(Map(name -> pair))
@@ -115,14 +127,14 @@ object BeginPrimitive extends Primitive:
     // box directly, the same as the brace matrix primitives — it runs no begin/end code.
     if tryMathArrayEnv(proc, name, pos) then return
     envCode(proc, name) match
-      case Some((params, begin, _)) =>
+      case Some((params, begin, _, _)) =>
         val expanded = proc.substituteNamedParams(begin, proc.readMacroArgs(params, pos))
         proc.envStack.push(name)
         proc.pushBack(Token.BeginGroup(pos) +: expanded)
       case None => proc.handler.error(s"Unknown environment '$name'", pos)
 
 /** `\end{name}` — finish any paragraph the body left open, run the environment's end-code, and then close the
-  * scope. Breaking the paragraph here, before the scope closes, lets the line builder read the environment's scoped
+  * scope (an `endinpar:1` environment runs its end-code first and then finishes the paragraph, still in scope). Breaking the paragraph here, before the scope closes, lets the line builder read the environment's scoped
   * paragraph shape (`\leftskip`, `\hangindent`, …) while it is still in effect — without it the paragraph would be
   * laid out only at the next break, after the values had been restored (LaTeX's `\end` issues `\par` for the same
   * reason). The trailing synthetic `EndGroup` runs after the end-code, so the end-code can see anything the
@@ -131,13 +143,22 @@ object EndPrimitive extends Primitive:
   def execute(proc: Processor, pos: CharReader): Unit =
     val name = readEnvName(proc, pos)
     envCode(proc, name) match
-      case Some((_, _, end)) =>
+      case Some((_, _, end, inPar)) =>
         if proc.envStack.isEmpty then proc.handler.error(s"\\end{$name} with no open environment", pos)
         val open = proc.envStack.pop()
         if open != name then proc.handler.error(s"\\end{$name} does not match \\begin{$open}", pos)
-        proc.handler.endParagraph()
-        proc.pushBack(end :+ Token.EndGroup(pos))
+        if inPar then proc.pushBack(end ++ Vector(Token.ControlSeq(EndParagraphName, pos), Token.EndGroup(pos)))
+        else
+          proc.handler.endParagraph()
+          proc.pushBack(end :+ Token.EndGroup(pos))
       case None => proc.handler.error(s"Unknown environment '$name'", pos)
+
+/** The paragraph break an `endinpar:1` environment's `\end` queues after its end-code. The name holds a character
+  * no control sequence typed in a document can (names are letters only), so it cannot be called or redefined. */
+private[parser] val EndParagraphName = "end@par"
+
+object EndParagraphPrimitive extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit = proc.handler.endParagraph()
 
 // ============ ESCAPE SEQUENCES ============
 

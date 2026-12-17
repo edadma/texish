@@ -285,7 +285,10 @@ arguments are positional and bracketed, as above. An **engine primitive's** are 
 brackets compiles, runs, and silently takes the default.
 
 `\let` aliases a name to whatever another means right now, `\gdef` defines globally, and
-`\newenvironment` pairs begin and end code for `\begin`/`\end`.
+`\newenvironment` pairs begin and end code for `\begin`/`\end`. `\end` breaks the body's last
+paragraph before running the end code; `\newenvironment name endinpar:1 {…}{…}` runs the end code
+while that paragraph is still open instead — how a proof sets its end-of-proof box on its last line —
+and breaks it afterwards.
 
 **A macro used as a value is worth what its body computes**, however many statements that takes:
 

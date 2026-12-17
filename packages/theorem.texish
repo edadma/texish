@@ -1,46 +1,111 @@
 // theorem — amsthm-style theorem environments, layered over the counters package.
 //
 //     \use{theorem}
-//     \newtheorem{theorem}{Theorem}            // its own counter
-//     \newtheorem{lemma}[theorem]{Lemma}       // shares the theorem counter
-//     \newtheorem{definition}{Definition}[section]   // numbered within each section
+//     \newtheorem{theorem}{Theorem}[chapter]   // numbered within each chapter: 1.1, 1.2, …
+//     \newtheorem{lemma}[theorem]{Lemma}       // shares the theorem counter (and its numbering)
+//     \theoremstyle{definition}
+//     \newtheorem{exercise}{Exercise}[section] // numbered within each section: 8.2.3
 //
-//     \begin{theorem}[Pythagoras]
+//     \begin{theorem}[Pythagoras]\label{thm:pyth}
 //     For a right triangle with legs $a$, $b$ and hypotenuse $c$, $a^2 + b^2 = c^2$.
 //     \end{theorem}
 //
-// sets, in the plain style:  *Theorem 1 (Pythagoras).* with the run-in head in bold
+// sets, in the plain style:  *Theorem 1.1 (Pythagoras).* with the run-in head in bold
 // and the body in italic. \newtheorem{name}{Head} defines an environment `name`; the
-// optional argument before the head shares another environment's counter, and the
-// optional argument after it numbers the theorem within a section (or any counter),
-// printing the parent's value as a prefix ("1.1"). A note in brackets after \begin
-// is shown in parentheses in the head. The body text should start on the line after
-// \begin so a normal interword space follows the head.
+// optional argument before the head shares another environment's counter (and the
+// numbering that environment's counter was given), and the optional argument after it
+// numbers the theorem within a section (or any counter), printing the parent's number
+// as a prefix: in a book, [chapter] gives 1.1 and [section] gives 8.2.3. A note in
+// brackets after \begin is shown in parentheses in the head. The body text should start
+// on the line after \begin so a normal interword space follows the head.
+//
+// A \label inside the environment names the theorem itself: \ref gives its number,
+// \autoref its head word and number ("Exercise 2.1"), \nameref its note. After \end the
+// reference point reverts to the enclosing section, as LaTeX's does.
+//
+// \theoremstyle{plain|definition|remark} sets the style of the \newtheorem calls that
+// follow it: plain (the default) is a bold head over an italic body, definition a bold
+// head over an upright body, remark an italic head over an upright body.
+//
+// The space above and below every theorem and proof is the pair of lengths
+// theorempreskip and theorempostskip (3pt plus 1pt minus 1pt each), changed with
+// \setlength.
+//
+// For packages that hang off a theorem environment (solutions collected at the back,
+// say), each \begin records the theorem globally: thmenv is the environment's name,
+// thmhead its head word, thmnumber its formatted number ("8.2.3") and thmnote its note
+// (empty when none). They keep those values after \end until the next theorem begins.
 
-// The run-in head is bold; the body is set in italic (the plain theorem style). The
-// body shape reverts at \end, which closes the environment's group. The counter is
-// the environment's own (created here) unless another is shared in; when a parent
-// counter is given, its value prefixes the number.
+\newlength{theorempreskip}
+\setlength{theorempreskip}{3pt plus 1pt minus 1pt}
+\newlength{theorempostskip}
+\setlength{theorempostskip}{3pt plus 1pt minus 1pt}
+
+// The style later \newtheorem calls take, and two maps filled by \newtheorem: each
+// environment's style, and the counter its number is printed within (empty for none).
+\global\set thmstyle {plain}
+\global\set thmstyles {\map{}}
+\global\set thmwithin {\map{}}
+
+\def theoremstyle s {\global\set thmstyle {\s}}
+
+// The number of a parent counter as a value: a sectioning level's full dotted number (so
+// a book's [section] prefixes chapter.section), any other counter's arabic value.
+\def thmparentnum w {\if {\= {\w} {chapter}}{\thechapter}\else\if {\= {\w} {section}}{\thesectionnum}\else\if {\= {\w} {subsection}}{\thesubsectionnum}\else\if {\= {\w} {subsubsection}}{\thesubsubsectionnum}\else{\arabic{\value{\w}}}\fi\fi\fi\fi}
+
+// The counter is the environment's own (created here) unless another is shared in; a
+// shared counter brings the numbering its owner was given. The style is the one in force
+// now. Both are recorded in maps keyed by the environment, so they are read at \begin.
+// The head is set in the style's head face, then the body face; the body faces revert at
+// \end, which closes the environment's group.
 \def newtheorem env [shared:] heading [within:] {{
 \if {\= {\size {\shared}} {0}}
 \newcounter{\env}
 \if {\= {\size {\within}} {0}}\else\counterwithin{\env}{\within}\fi
 \fi
+\global\mapset thmstyles {\env} {\thmstyle}
+\if {\= {\size {\within}} {0}}
+\if {\maphas thmwithin {\shared}}\global\mapset thmwithin {\env} {\mapget thmwithin {\shared}}\else\global\mapset thmwithin {\env} {}\fi
+\else\global\mapset thmwithin {\env} {\within}\fi
 \newenvironment \env [note:] {
-\vskip 3pt plus 1pt minus 1pt
+\vskip \theorempreskip
 \if {\= {\size {\shared}} {0}}\set thmcnt {\env}\else\set thmcnt {\shared}\fi
 \stepcounter{\thmcnt}
-\noindent\bfseries\heading \if {\= {\size {\within}} {0}}\arabic{\value{\thmcnt}}\else\arabic{\value{\within}}.\arabic{\value{\thmcnt}}\fi\if {\= {\size {\note}} {0}}\else{ (\note)}\fi.\mdseries\itshape
-} {\upshape\vskip 3pt plus 1pt minus 1pt}
+\set thmparent {\mapget thmwithin {\env}}
+\global\set thmenv {\env}
+\global\set thmhead {\heading}
+\global\set thmnote {\note}
+\if {\= {\size {\thmparent}} {0}}\global\set thmnumber {\arabic{\value{\thmcnt}}}\else\global\set thmnumber {\cat{\thmparentnum{\thmparent}}{\cat{.}{\arabic{\value{\thmcnt}}}}}\fi
+\set thmsavedlabel {\if {\= {\currentlabel} {}}{}\else{\currentlabel}\fi}
+\set thmsavedlabeltype {\if {\= {\currentlabeltype} {}}{}\else{\currentlabeltype}\fi}
+\set thmsavedlabelname {\if {\= {\currentlabelname} {}}{}\else{\currentlabelname}\fi}
+\global\set currentlabel {\thmnumber}
+\global\set currentlabeltype {\heading}
+\global\set currentlabelname {\note}
+\set thmsty {\mapget thmstyles {\env}}
+\noindent\if {\= {\thmsty} {remark}}\itshape\else\bfseries\fi\heading \thmnumber\if {\= {\size {\note}} {0}}\else{ (\note)}\fi.\mdseries\if {\= {\thmsty} {plain}}\itshape\else\upshape\fi
+} {
+\upshape
+\global\set currentlabel {\thmsavedlabel}
+\global\set currentlabeltype {\thmsavedlabeltype}
+\global\set currentlabelname {\thmsavedlabelname}
+\vskip \theorempostskip
+}
 }}
 
-// A proof environment with an italic run-in "Proof." head and an upright body. Place
-// \qed at the end of the proof to set the end-of-proof box flush right on the last line.
-\newenvironment proof {
-\vskip 3pt plus 1pt minus 1pt
-\noindent\itshape Proof.\upshape
-} {\vskip 3pt plus 1pt minus 1pt}
+// A proof environment with an italic run-in head and an upright body, ending with the
+// end-of-proof box flush right on its last line. The head is \proofname ("Proof"), or the
+// note when one is given: \begin{proof}[Proof of Theorem 2] sets "Proof of Theorem 2.".
+// A proof that already set \qed itself (at the end of a display, say) gets no second box.
+// endinpar:1 runs the end-code while the proof's last paragraph is still open, so the box
+// joins its last line; the end-code then breaks the paragraph itself.
+\def proofname {Proof}
+\newenvironment proof endinpar:1 [note:] {
+\vskip \theorempreskip
+\global\set thmqeddone {0}
+\noindent\itshape \if {\= {\size {\note}} {0}}\proofname\else\note\fi.\upshape
+} {\if {\thmqeddone}\else\qed\fi\par\vskip \theorempostskip}
 
 // The end-of-proof box is drawn on the \picture layer rather than set from a font glyph, so it needs no
 // particular character in the body face: a hollow square, stroked but not filled, the height of a capital.
-\def qed {\hfill\picture width:{6.5} height:{6.5} {\nofill\stroke{black}\linewidth{0.5pt}\rect{0.5 0.5 5.5 5.5}}}
+\def qed {\global\set thmqeddone {1}\hfill\picture width:{6.5} height:{6.5} {\nofill\stroke{black}\linewidth{0.5pt}\rect{0.5 0.5 5.5 5.5}}}
