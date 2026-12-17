@@ -419,6 +419,11 @@ sections, parts above the chapters, and the three matter divisions. `\frontmatte
 pages in lowercase roman and leaves chapters unnumbered, `\mainmatter` restarts arabic folios
 at 1 and numbers chapters, and `\backmatter` unnumbers them again while the folio runs on.
 
+A `\part{Title}` is a page of its own ("Part II" over the title), and it is a reference target like a chapter:
+a `\label` written right after it makes `\ref` print the roman numeral (`II`), `\autoref` "Part II", `\nameref`
+the title and `\pageref` the part page, forward or backward. `\contents` lists each part on its own line in bold, with
+extra space above it, ahead of its chapters. `\part*{Title}` sets the title alone, with no number, no label and no contents entry.
+
 **A book is two-sided by default**, as LaTeX's is: every part, chapter and matter division
 opens on a recto, the folio sits in the outer corner, and the text block mirrors on versos.
 A book that will be read on a screen or printed on one side says so:
