@@ -166,17 +166,21 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     if capturing then captureSink.nn.append("\n")
     else if !suppressed then
       typesetter.mode match
-        case _: VerticalMode if afterListing > 0 =>
-          // After a listing: the first break ends the listing's own line; if the next line is blank, the text
-          // after it is a new paragraph and indented. Any other line in between ends the watch.
-          if afterListing == 1 then afterListing = 2
-          else
-            if !lineHasContent then typesetter.indentParagraph = true
-            afterListing = 0
+        case _: VerticalMode if afterBlock > 0 =>
+          // After a block that is part of the paragraph around it (a list, a listing — see `endParEnv`): the first
+          // break ends the block's own source line. A blank line after it makes the text that follows a new
+          // paragraph, indented. A line that set nothing and left the vertical list alone (a \label, a \vskip)
+          // keeps the watch; a paragraph opened since the block ends it — text (the HorizontalMode case below), or
+          // one opened and closed within the line, as a heading's \noindent\par is, whose flush start must stand.
+          if typesetter.paragraphsStarted != afterBlockParagraphs then afterBlock = 0
+          else if afterBlock == 1 then afterBlock = 2
+          else if !lineHasContent then
+            typesetter.indentParagraph = true
+            afterBlock = 0
         case _: HorizontalMode if newlineCount == 0 || !(typesetter.mode eq pendingNewlineMode) =>
           // the first line break in this paragraph: one pending from a paragraph that has since closed (a box
           // body's last line, say) is stale and says nothing about whether this line is blank
-          afterListing = 0
+          afterBlock = 0
           newlineCount = 1
           pendingNewlineMode = typesetter.mode
         case _: HorizontalMode if newlineCount == 1 && lineHasContent =>
@@ -334,9 +338,25 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * `selectFont` re-derives the leading and the interword glue from the face it selects. */
   private val ListingFaceVars = Seq("baselineskip", "spaceskip", "xspaceskip")
 
-  /** The watch for a blank line after a listing, which leaves the paragraph indent off: 0 none, 1 the listing's
-    * own source line has not ended yet, 2 it has — a blank line now turns the following paragraph's indent back on. */
-  private var afterListing = 0
+  /** The watch for a blank line after a block that belongs to the paragraph around it (see [[endParEnv]]): 0 none,
+    * 1 the block's own source line has not ended yet, 2 it has — a blank line now turns the following paragraph's
+    * indent back on. */
+  private var afterBlock = 0
+
+  /** The typesetter's count of paragraphs opened when the watch began, so a paragraph opened since ends it. */
+  private var afterBlockParagraphs = 0L
+
+  /** End a block that is part of the paragraph around it — a list, a listing — the way LaTeX's `\@endparenv` does:
+    * the open paragraph is broken and the indent is left off, so text written straight after the block carries the
+    * surrounding paragraph on, flush; but a blank line after it starts a new paragraph, indented. A blank line is not
+    * a token the macro layer can see, so the handler — which does see it — keeps the watch. `\endparenv` is this
+    * as a primitive, for the packages' list environments. */
+  def endParEnv(): Unit =
+    typesetter.paragraph()
+    resetNewlineCount()
+    typesetter.indentParagraph = false
+    afterBlock = 1
+    afterBlockParagraphs = typesetter.paragraphsStarted
 
   /** The listing face's bold/italic cuts, made on demand from `base`. */
   private def cutsOf(base: Font): CodeStyle => Font =
@@ -383,7 +403,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * wider than the measure (less the decoration's insets) is reported as an overfull listing line.
     *
     * A listing is part of the paragraph around it, as in LaTeX's listings: text written straight after it carries
-    * on, flush; after a blank line it is a new paragraph, indented (see `afterListing`).
+    * on, flush; after a blank line it is a new paragraph, indented (see [[endParEnv]]).
     *
     * Line numbers and a caption, when they come, belong here: a number is one more box at the head of each line's
     * content (inside the inset), a caption a box before or after the stack, kept to it by a penalty like the ones
@@ -442,8 +462,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     t.currentFont = savedFont // the running font, leading and interword glue again
     for case (name, Some(v)) <- savedVars do t.set(name, v)
     if style.below != 0 then t add VSpaceBox(style.below)
-    t.indentParagraph = false
-    afterListing = 1
+    endParEnv()
 
   /** Whether a listing line sets nothing but spaces. */
   private def blank(runs: Seq[CodeRun]): Boolean = runs.forall(_.text.forall(_ == ' '))

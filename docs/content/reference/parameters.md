@@ -55,7 +55,7 @@ recto, which is what LaTeX's `\leftmark` and `\rightmark` are for.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `parindent` | `20pt` | first-line indent of a paragraph |
+| `parindent` | `20pt` | first-line indent of a paragraph — not of the first paragraph after a heading or `\noindent`, nor of text that carries straight on after a list or listing (`\endparenv`), which a blank line there makes a new, indented paragraph, as in LaTeX |
 | `parskip` | `0pt plus 1pt` | vertical glue between paragraphs |
 | `leftskip` | `0pt` | glue added at the left of every line |
 | `rightskip` | `0pt` | glue added at the right of every line |

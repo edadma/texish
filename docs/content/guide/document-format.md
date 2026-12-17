@@ -186,17 +186,31 @@ off the text above and below by `listtopsep` (8pt plus 2pt minus 4pt), its items
 (4pt plus 2pt minus 1pt); a list nested in an item uses the smaller `sublisttopsep` and
 `sublistitemsep`. Each level moves the margin in by `listindent` (22pt), and an item's run-over lines
 hang under its text, with the bullet or number out in the indent; a `description` term starts at the
-enclosing margin and its definition's run-over lines are indented. Text that carries straight on
-after `\end{itemize}` continues the interrupted paragraph, so it starts flush. All of these are
-variables:
+enclosing margin and its definition's run-over lines are indented. The spacing is set by variables:
 
 ```texish
 \set listitemsep {0}           // items set solid
-\set afterlistindent {1}       // indent the text after a list
 ```
 
-LaTeX indents the text after a list again when a **blank line** follows `\end{…}`; texish does not yet
-tell that case apart, so it starts flush too unless `afterlistindent` is 1.
+What follows a list depends on the source, exactly as in LaTeX. Text that carries straight on
+after `\end{itemize}` continues the interrupted paragraph, so it starts flush; text after a
+**blank line** is a new paragraph, so it is indented:
+
+```texish
+\begin{itemize}
+\item a point
+\end{itemize}
+and this continues the sentence, flush.
+
+\begin{itemize}
+\item a point
+\end{itemize}
+
+This is a new paragraph, indented.
+```
+
+The list environments end with the `\endparenv` primitive, which is what tells the two apart; an
+environment of your own that should behave the same way ends with it too.
 
 Each `enumerate` level has a counter of its own, so a nested list never disturbs the numbering of the
 list around it.

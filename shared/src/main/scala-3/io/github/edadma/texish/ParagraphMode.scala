@@ -297,6 +297,10 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
             )
             lineOverflowReported = true
             hbox add boxes.remove(0)
+            // The line is overfull already; it still ends only at a legal break, never in front of whatever is tied
+            // or joined to the box that did not fit. TeX's line would run on to the next interword space, so a tie
+            // after a word wider than the measure (`Figure~1` on a 20pt measure) keeps the number on its line.
+            runToBreak()
           else
             val sizeBefore = hbox.size
             boxes.head match
@@ -368,11 +372,16 @@ class ParagraphMode(val t: Typesetter) extends HorizontalMode:
                 // overflows up to the next legal break, as TeX's would. (With an interword space just before
                 // it, nothing was carried and the line ends at that space; the tie then opens the next line and is
                 // discarded there, again as in TeX.)
-                if carry.nonEmpty && (isTie(boxes.head) || isTie(hbox.last)) then
-                  while boxes.nonEmpty && !isBreakSpace(boxes.head) do
-                    boxes.remove(0) match
-                      case m: MigratingBox => migrating += m
-                      case b               => hbox add b
+                if carry.nonEmpty && (isTie(boxes.head) || isTie(hbox.last)) then runToBreak()
+
+      // Lay down everything up to the next legal break — interword glue that is not a tie, or a forcing penalty —
+      // onto a line that will overflow anyway. An author discretionary on the way is set unbroken.
+      def runToBreak(): Unit =
+        while boxes.nonEmpty && !isBreakSpace(boxes.head) && !isForcedBreak(boxes.head) do
+          boxes.remove(0) match
+            case m: MigratingBox     => migrating += m
+            case d: DiscretionaryBox => boxes.insertAll(0, d.noBreak)
+            case b                   => hbox add b
 
       line()
 

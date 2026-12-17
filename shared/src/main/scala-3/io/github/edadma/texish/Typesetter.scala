@@ -1811,11 +1811,17 @@ abstract class Typesetter:
     endHooks.clear()
     while modeStack.nonEmpty do done()
 
+  /** How many paragraphs have been opened so far — so a watch kept across source lines (the blank line after a list,
+    * see TypesetterHandler.endParEnv) can tell whether one began in between, even one opened and closed inside a
+    * single macro. */
+  var paragraphsStarted: Long = 0
+
   def start: Typesetter =
     mode match
       case v: VerticalMode =>
         val paragraphMode = new ParagraphMode(this)
 
+        paragraphsStarted += 1
         push(paragraphMode)
 
         if indentParagraph then paragraphMode add HSpaceBox(getNumber("parindent"), indent = true)

@@ -106,11 +106,6 @@ class PackageTypographyTests extends AnyFreeSpec with Matchers:
       runovers.map(_._2).min shouldBe (t.margin + indent) +- 1e-6
     }
 
-    "afterlistindent 1 indents the text after a list" in {
-      val t = run(s"\\use{document}\n\\set afterlistindent {1}\n\\begin{itemize}\n\\item ITEMA\n\\end{itemize}\nAFTER $long\n")
-      t.x("AFTER") shouldBe (t.margin + t.getNumber("parindent")) +- 1e-6
-    }
-
     "the spacing is settable" in {
       val t = run(
         "\\use{document}\n\\set listitemsep {0}\n\\begin{itemize}\n\\item ITEMA\n\\item ITEMB\n\\end{itemize}\n",

@@ -79,7 +79,9 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
   // vrule - 0 args but optional params. Each of height: and depth: that is not given is running, as in TeX: the
   // rule takes it from the line it sits in (so a \vrule in a table cell spans that cell). One that is given fixes
   // that dimension. width: sets the rule's thickness (default 0.4pt). ascent:/descent: are synonyms of
-  // height:/depth:.
+  // height:/depth:. A vertical rule is horizontal material, so in vertical mode it begins a paragraph, as in TeX
+  // (TeXbook ch. 24: \vrule is a horizontal command); on the vertical list it would have nothing to take its running
+  // height from and would draw nothing at all.
   proc.registerPrimitive(
     "vrule",
     new Primitive {
@@ -88,6 +90,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         val thickness = opts.get("width").flatMap(points).getOrElse(0.4)
         val height    = opts.get("height").orElse(opts.get("ascent")).flatMap(points)
         val depth     = opts.get("depth").orElse(opts.get("descent")).flatMap(points)
+        t.leaveVmode
         t.add(new VRule(t, thickness, t.currentColor, height, depth))
     },
   )

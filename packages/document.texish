@@ -212,18 +212,27 @@
 // A starred section marks too, as a starred chapter already does here — LaTeX leaves
 // its marks alone, but an unnumbered heading still tells a reader where they are, and
 // the alternative is a head that goes on naming the section before it.
+//
+// The mark, the contents entry and the bookmark all go AFTER the heading's line, as
+// LaTeX's \@sect puts its mark and \addcontentsline, never before it. None of them is
+// discardable, so the glue that follows one is a legal page break: set before the
+// heading, it could stay at the foot of one page while the heading went to the next,
+// and the running head there named the new section, the contents gave the page before,
+// and the bookmark jumped to it. Straight after the line, with the \nobreak behind them,
+// nothing can come between them and the heading; an anchor after a line marks the top
+// of that line, so the bookmark still shows the heading.
 \def section * t {
   \clearwrap
   \vskip 14pt plus 3pt minus 1pt
-  \submark{\t}
   \if {\star}
-    \pdfbookmark level:1 {\t}
     \leftline{\font lmroman 14 bold \t}
+    \pdfbookmark level:1 {\t}
   \else
     \stepcounter{section}
-    \headingmeta{1}{\thesectionnum}{Section}{\t}
     \leftline{\font lmroman 14 bold \thesection\hskip 10 \t}
+    \headingmeta{1}{\thesectionnum}{Section}{\t}
   \fi
+  \submark{\t}
   \nobreak
   \vskip 8pt plus 2pt
   \noindent\par
@@ -236,8 +245,8 @@
     \leftline{\font lmroman 12 bold \t}
   \else
     \stepcounter{subsection}
-    \headingmeta{2}{\thesubsectionnum}{Subsection}{\t}
     \leftline{\font lmroman 12 bold \thesubsection\hskip 10 \t}
+    \headingmeta{2}{\thesubsectionnum}{Subsection}{\t}
   \fi
   \nobreak
   \vskip 6pt plus 1pt
@@ -251,8 +260,8 @@
     \leftline{\font lmroman 11 bold \t}
   \else
     \stepcounter{subsubsection}
-    \headingmeta{3}{\thesubsubsectionnum}{Subsubsection}{\t}
     \leftline{\font lmroman 11 bold \thesubsubsection\hskip 10 \t}
+    \headingmeta{3}{\thesubsubsectionnum}{Subsubsection}{\t}
   \fi
   \nobreak
   \vskip 5pt plus 1pt
@@ -426,13 +435,10 @@
 // Every list opens and closes alike. \listbegin ends the paragraph the list interrupts — before
 // the margin moves, so that paragraph keeps its own — then adds the space above, moves the
 // margin in one listindent per level and notes that no item has been set yet. \listend ends the
-// last item's paragraph while the list's margin still stands, adds the space below, and leaves
-// the indent off: text that carries straight on after \end{itemize} continues the paragraph
-// the list sat in, so it starts flush, as in LaTeX. LaTeX indents it again when a blank line
-// follows the list; texish cannot yet tell the two apart (a blank line after \noindent keeps
-// the indent off, which is what holds a heading's next paragraph flush), so both start flush.
-// \set afterlistindent {1} makes the text after every list indent instead.
-\set afterlistindent {0}
+// last item's paragraph while the list's margin still stands, adds the space below, and ends
+// the list with the engine's endparenv, as LaTeX does with its own: text that carries straight
+// on after \end{itemize} continues the paragraph the list sat in, so it starts flush, and text
+// after a blank line is a new paragraph, indented.
 \def listtop {\if {\> {\calc{listdepth}} {1}}\addvspace\sublisttopsep\else\addvspace\listtopsep\fi}
 \def listbegin {
   \par
@@ -444,7 +450,7 @@
 \def listend {
   \par
   \listtop
-  \if {\= {\calc{afterlistindent}} {0}}\noindent\fi
+  \endparenv
 }
 
 \newenvironment itemize {

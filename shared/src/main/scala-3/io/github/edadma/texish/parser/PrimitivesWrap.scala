@@ -121,6 +121,11 @@ private[parser] def registerWrapPrimitives(proc: Processor, handler: TypesetterH
   // not narrow around the figure. A sectioning command issues \clearwrap so its heading steps below the figure;
   // running text needs no clearing, since its lines narrow and flow past the figure on their own. Padding nothing
   // when the content has already cleared the figure, it is always safe to call.
+  //
+  // The foot of the figure is where the wrap ends, so a page may break there: the pad is followed by a zero penalty,
+  // a legal break that keeps the figure whole on its page. Without it there was none — the pad is rigid space, so the
+  // glue a heading puts after it is not a legal break either (its predecessor is discardable), and the page builder
+  // had to carry the whole wrap, figure and text, over to the next page.
   proc.registerPrimitive(
     "clearwrap",
     new Primitive {
@@ -129,7 +134,9 @@ private[parser] def registerWrapPrimitives(proc: Processor, handler: TypesetterH
           case g: VerticalMode =>
             val floor = g.cutouts.flatMap(c => g.cutoutBand(c).map(_._2)).maxOption.getOrElse(0.0)
             val gap   = floor - g.naturalHeight
-            if gap > 0 then t.add(VSpaceBox(gap))
+            if gap > 0 then
+              t.add(VSpaceBox(gap))
+              t.add(new Penalty(0))
             g.cutouts.clear()
           case _ =>
     },

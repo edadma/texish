@@ -20,8 +20,10 @@ so they fire in ordinary running text:
 A tie is the current font's interword space, so on a justified line it stretches and shrinks
 with every other space; it is never widened to a sentence space, so `Dr.~Smith` sets a plain
 space after the full stop. Where the only way to fit a line would be to break at a tie, the
-line breaks elsewhere or runs long. A no-break space character (U+00A0) typed in the source
-is read as a tie too.
+line breaks elsewhere or runs long — even when the word before the tie is itself wider than the
+measure: the line runs on to the next ordinary space and is reported as overfull, as in TeX, rather
+than breaking at the tie. A no-break space character (U+00A0) typed in the source is read as a tie
+too, and so is a `~` in a `.bib` field, wherever the bibliography sets it.
 
 ### Sentence spaces and dashes
 

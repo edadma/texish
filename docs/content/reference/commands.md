@@ -22,7 +22,7 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 | `\begin{itemize}` `\begin{enumerate}` `\item` | bulleted and numbered lists; an item's run-over lines hang under its text, one `listindent` (22pt) in per level |
 | `\begin{description}` `\item[Term]` | terms with hanging definitions: the term starts at the enclosing margin, the definition's run-over lines one `listindent` in |
 | `\set listtopsep {8pt plus 2pt minus 4pt}` `\set listitemsep {4pt plus 2pt minus 1pt}` `\set sublisttopsep {…}` `\set sublistitemsep {…}` | the space above and below a list and between its items (LaTeX's `\topsep` / `\itemsep`); the `sub` pair for a list nested in an item (4pt and 2pt by default) |
-| `\set afterlistindent {0}` | text that carries on after `\end{…}` of a list starts flush (the default, 0), or indented (1). A blank line after the list does not yet restore the indent as it does in LaTeX |
+| *(after a list)* | as in LaTeX, text that carries straight on after `\end{…}` of a list continues the interrupted paragraph and starts flush, and text after a blank line is a new paragraph, indented. The list environments end with `\endparenv` |
 | `\begin{quote}` `\begin{quotation}` | indented quotation blocks |
 | `\footnote{…}` | a numbered footnote |
 | `\marginpar{…}` | a note in the margin beside the line, taking no room in the text |
@@ -478,6 +478,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\smallskip` `\medskip` `\bigskip` | named vertical gaps |
 | `\par` | end the current paragraph (the explicit form of a blank line; useful inside a macro) |
 | `\indent` `\noindent` | force / suppress the next paragraph's indent |
+| `\endparenv` | end a block that is part of the paragraph around it, as LaTeX's `\@endparenv` ends a list: the open paragraph is broken and the indent left off, so text written straight after continues flush, while a **blank line** after it makes the next paragraph indented. A line in between that sets nothing (a `\label`) does not end the watch. Unlike `\noindent` it opens no paragraph. The list environments and the code listings end this way |
 | `\leavevmode` | begin a paragraph if none is open, keeping the running indent state — for inline content led by a box (e.g. a superscript) that a plain character would otherwise have started |
 | `\rtl` `\ltr` | set the paragraph base direction right-to-left / left-to-right (see [Right-to-left text](/guide/right-to-left/)) |
 | `\newpage` | end the current page and start a new one |
@@ -508,7 +509,7 @@ penalties, and so on).
 
 | Command | Effect |
 |---------|--------|
-| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it; as in TeX, `height:` and `depth:` may be negative (the ink runs from −depth to height, and nothing is painted when their sum is not positive — `height:2.8 depth:-2.3` is a raised 0.5pt bar). As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line |
+| `\hrule` `\vrule` | a horizontal / vertical rule; `width:…`, `height:…`, `depth:…` size it; as in TeX, `height:` and `depth:` may be negative (the ink runs from −depth to height, and nothing is painted when their sum is not positive — `height:2.8 depth:-2.3` is a raised 0.5pt bar). As in TeX, `\hrule` is 0.4pt high and 0pt deep and runs to the width of its box, and the box after it gets no interline glue (strut a table's rows); `\vrule` is 0.4pt wide and runs to the height and depth of its line. `\vrule` is horizontal material: between paragraphs (or at the top of a float or `\vbox`) it begins a paragraph, keeping the running indent state, as in TeX |
 | `\fbox{…}` `\framebox{…}` | frame the content (padding `fboxsep`, rule `fboxrule`, current pen colour) |
 | `\colorbox[alpha]{color}{…}` | fill the content's background with a colour, no frame (translucent via `[alpha]` or `#RRGGBBAA`) |
 | `\fcolorbox{frame}{bg}{…}` | frame in one colour around a body filled with another (either may be `#RRGGBBAA`) |

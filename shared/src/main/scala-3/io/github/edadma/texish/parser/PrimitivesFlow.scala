@@ -14,6 +14,12 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   proc.registerPrimitive("noindent", SimplePrimitive(() => t.noindent))
   proc.registerPrimitive("indent", SimplePrimitive(() => t.indent))
 
+  // \endparenv ends a block that is part of the paragraph around it — a list — as LaTeX's \@endparenv does: it breaks
+  // the open paragraph and leaves the indent off, so text written straight after the block continues the paragraph
+  // flush, while text after a blank line is a new paragraph and indented. Unlike \noindent it opens no paragraph, so
+  // the blank line that follows can still turn the indent back on (see TypesetterHandler.endParEnv).
+  proc.registerPrimitive("endparenv", SimplePrimitive(() => handler.endParEnv()))
+
   // \leavevmode begins a paragraph if one is not open, respecting the running \indent state — TeX's macro of the
   // same name, made a primitive here. Use it before inline material that would otherwise strand on the vertical
   // list, chiefly a box (a paragraph led by a superscript or an \hbox) where a plain character would have left
