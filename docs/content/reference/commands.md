@@ -478,10 +478,13 @@ penalties, and so on).
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
 | `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) |
-| `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — for a program's output |
+| `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — in the same `verbatim…` listing style, not `code…` — for a program's output |
 
 `\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
-holds the command, so an `\include`d chapter names its code relative to itself. All options are
+holds the command, so an `\include`d chapter names its code relative to itself. A body kept by a
+`\newrawenvironment` and read again later with `\scantokens dir:D {…}` — `D` being the `rawdir`
+kept with it — still counts as written in its own file; that is how a `solution` printed at the
+back resolves the paths it was written with. All options are
 optional: with none the whole file is set. `lines:` takes a 1-based inclusive range — `5`, `3-10`,
 `3-` (to the end) or `-10` — numbered as an editor shows the file. `region:` takes the lines between
 `tag::R[]` and `end::R[]` marker lines (Asciidoctor's convention), each a line comment on its own
@@ -490,6 +493,10 @@ more than once (its pieces are joined) and regions may nest. Marker lines — of
 appear in the listing; leading and trailing blank lines are dropped and the common indentation is
 stripped. A missing file, an unknown or unclosed region, an empty range, and `lines:` with
 `region:` together are errors.
+
+In every listing — `\code`, the `code` and `verbatim` environments, `\codefile` and
+`\verbatimfile` — a tab expands to the next 8-column stop, as a terminal shows it
+(`one⇥two` is `one     two`), rather than being set as one space.
 
 `\verb` and `\code` read their text raw from the input, so — like LaTeX's `\verb` — they cannot be produced by a
 macro. `\code` styles a listing by the theme named in `codetheme` (`\set codetheme {print}`); the
@@ -922,8 +929,8 @@ linework and the run-time overlay cannot drift out of register.
 | `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument) |
 | `\newenvironment name {begin}{end}` | define a `\begin`/`\end` environment; `\end` breaks the body's last paragraph, then runs the end-code |
 | `\newenvironment name endinpar:1 {begin}{end}` | the end-code runs while the body's last paragraph is still open (to set something on its last line), and the paragraph is broken after it |
-| `\newrawenvironment name {code}` | define an environment whose body is not processed: `\begin{name}` reads the source literally to `\end{name}`, puts it in `rawbody` as text, and runs `code` in a group — to keep a body for later (as `solution` does) |
-| `\scantokens{text}` | read a text as fresh input, here — the counterpart of `\newrawenvironment` and `\detokenize`; raw readers in it (`\code`, `\verb`, `\begin{code}`) read as from the file |
+| `\newrawenvironment name {code}` | define an environment whose body is not processed: `\begin{name}` reads the source literally to `\end{name}`, puts it in `rawbody` as text and the directory of the file it was written in in `rawdir`, and runs `code` in a group — to keep a body for later (as `solution` does) |
+| `\scantokens dir:D {text}` | read a text as fresh input, here — the counterpart of `\newrawenvironment` and `\detokenize`; raw readers in it (`\code`, `\verb`, `\begin{code}`) read as from the file. With the optional `dir:`, the text is read as if from a file in directory `D` (what `rawdir` held), so `\codefile` and `\verbatimfile` in it resolve relative paths as they would have where it was written; without it, against the file reading it now. `\include`, `\use` and images resolve against the document either way |
 | `\let` `\global` `\gdef` | aliasing and global definitions |
 | `\if` `\else` `\fi` | conditionals; `\if`, `\while` and `\filter` all test one rule — `0`, `false`, an empty string or sequence and an unset name are false. In a value position an `\if` is worth the branch it chose |
 | `\ifx \a \b` | whether two names *mean* the same thing — alike macros, a `\let` copy and its original, two names that mean nothing at all |

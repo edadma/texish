@@ -26,10 +26,29 @@ object CodeFile:
       case Marker(kind, name) => Some((kind, name))
       case _                  => None
 
-  /** The file's text as lines: CRLF tolerated, and the final line ending not taken for an empty last line. */
+  /** The file's text as lines: CRLF tolerated, the final line ending not taken for an empty last line, and tabs
+    * expanded (see [[expandTabs]]) — before dedenting, so the columns are the file's own. */
   def lines(text: String): IndexedSeq[String] =
     val s = if text.endsWith("\r\n") then text.dropRight(2) else if text.endsWith("\n") then text.dropRight(1) else text
-    s.split("\n", -1).toIndexedSeq.map(l => if l.endsWith("\r") then l.dropRight(1) else l)
+    s.split("\n", -1).toIndexedSeq.map(l => expandTabs(if l.endsWith("\r") then l.dropRight(1) else l))
+
+  /** The width of a tab stop in a listing, in columns: 8, as a terminal shows tabs. */
+  val TabWidth = 8
+
+  /** One line with each tab replaced by the spaces that reach the next multiple-of-[[TabWidth]] column, as a terminal
+    * shows it: `"one\ttwo"` is `"one     two"`. Every listing (verbatim, code, and both file commands) sets its lines
+    * through this, so a tab never collapses to one space. A line with no tab is returned as it is. */
+  def expandTabs(line: String): String =
+    if line.indexOf('\t') < 0 then line
+    else
+      val sb = new StringBuilder
+      line.foreach { c =>
+        if c == '\t' then
+          val n = TabWidth - sb.length % TabWidth
+          sb ++= " " * n
+        else sb += c
+      }
+      sb.toString
 
   /** Parse a `lines:` value — `N`, `A-B`, `A-` (to the end) or `-B` (from the start), 1-based and inclusive — into
     * (first, last) with `last` None for "to the end". */
