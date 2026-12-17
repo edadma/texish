@@ -41,7 +41,7 @@ corner — and `\geometry twoside:off` makes it one-sided. A `\geometry` that do
 
 | Command | Effect |
 |---------|--------|
-| `\frontmatter` `\mainmatter` `\backmatter` | open a matter division on a recto: roman folios from i and unnumbered chapters; arabic from 1 and numbered; unnumbered with the folio running on. `\thepage` is the folio as printed, so `\pageref`, index, contents and solution page numbers read roman in the front matter |
+| `\frontmatter` `\mainmatter` `\backmatter` | open a matter division on a recto: roman folios from i and unnumbered chapters; arabic from 1 and numbered; unnumbered with the folio running on. An unnumbered `\chapter` of the front and back matter still has a contents line, with no number; a `\chapter*` never has one. In a book the bibliography, glossary and index headings file contents lines too. `\thepage` is the folio as printed, so `\pageref`, index, contents and solution page numbers read roman in the front matter |
 | `\part{…}` `\part*{…}` `\chapter{…}` `\chapter*{…}` | a part page (numbered in roman, a `\label` after it captures the numeral, listed in the contents; the starred form is title only), a chapter opening on a recto (the starred form unnumbered and out of the contents) |
 | `\frontcover[colour][bleed]{…}` `\backcover[colour][bleed]{…}` | a page covering the whole trim — no margins, head or folio, outside the page numbering — painted `colour` and drawing its body as a page-sized `\picture` (origin at the trim's bottom-left; `coverwidth`, `coverheight`, `coverbleed` in points); a `bleed` insets the trim by that much on a paper that includes it |
 | `\halftitle` | the title alone on a recto, no head or folio; its verso left blank (`\set halftitlesubtitle {1}` adds the subtitle) |

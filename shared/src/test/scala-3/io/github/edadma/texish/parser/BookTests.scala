@@ -257,6 +257,39 @@ class BookTests extends AnyFreeSpec with Matchers:
     t.drawn.find(_._1 == "body").get._2 should be < left + hsize * 0.2  // the text after it is back on the full measure
   }
 
+  "an epigraph's source too long for one line stays on the epigraph's measure" in {
+    val t = run(
+      "\\geometry twoside:off\n\\mainmatter\n\\chapter{One}\n\\epigraph{Quoted}{Harold Abelson and Gerald Jay " +
+        "Sussman, Structure and Interpretation of Computer Programs, 1985}\nbody",
+    )
+    val left  = t.getNumber("hoffset")
+    val hsize = t.getNumber("hsize")
+    for w <- Seq("Harold", "Programs") do // the first word of the source and one on its second line
+      t.drawn.find(_._1.contains(w)).get._2 should be >= left + hsize * 0.45 - 0.01
+  }
+
+  "an unnumbered \\chapter of the front and back matter is in the contents; a \\chapter* is not" in {
+    val t = settledRun(
+      "\\geometry twoside:off\n\\frontmatter\n\\contents\n\\chapter{Preface}\nbody\n\n\\chapter*{Hidden}\nbody\n\n" +
+        "\\mainmatter\n\\chapter{One}\nbody\n\n\\backmatter\n\\chapter{Solutions}\nbody",
+    )
+    val toc = t.sheetText(0)
+    pageAfter(toc, "Preface") shouldBe "ii"
+    pageAfter(toc, "Solutions") shouldBe "2"
+    toc.exists(_.contains("Hidden")) shouldBe false
+    toc should not contain "Chapter" // no number or label word for the unnumbered ones
+  }
+
+  "a book's glossary and index headings file contents lines" in {
+    val t = settledRun(
+      "\\use{glossary}\n\\geometry twoside:off\n\\glossaryentry {term}{A word.}\n\\frontmatter\n\\contents\n" +
+        "\\mainmatter\n\\chapter{One}\nA \\gls{term}.\\index{term}\n\n\\backmatter\n\\printglossary\n\\printindex",
+    )
+    val toc = t.sheetText(0)
+    pageAfter(toc, "Glossary") shouldBe "2"
+    pageAfter(toc, "Index") shouldBe "3"
+  }
+
   /** `run`, repeated until the references settle (contents, index and forward page references need a second pass),
     * returning the last pass's typesetter.
     */

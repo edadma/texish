@@ -308,7 +308,9 @@
   \def thechapter {\Alph{\value{chapter}}}
 }
 
-// A chapter with no number has no contents line, but it is still listed in the PDF
+// An unnumbered \chapter of the front or back matter (a preface, the solutions) has a
+// contents line with no number, as in LaTeX; a \chapter* never has one, wherever it is.
+// Every chapter without a number is still listed in the PDF
 // outline (the viewer's bookmark sidebar) — the introduction, the solutions, the
 // bibliography and the index all are. In the back matter of a book with parts it is
 // listed beside the parts rather than inside the last of them.
@@ -342,6 +344,12 @@
       \global\set chapnumber {1}
     \fi
   \fi
+  \if {\= {\calc{chapnumbered}} {0}}
+    \if {\star}
+    \else
+      \tocentry{0}{}{\t}
+    \fi
+  \fi
   \leftline{\font lmroman 24 bold \t}
   \global\set chaptertitle {\detokenize{\t}}
   \if {\= {\calc{chapnumber}} {0}}
@@ -356,7 +364,8 @@
 // ---- Epigraph ------------------------------------------------------------------
 // \epigraph{text}{source} sets an opening quotation, written straight after a
 // \chapter heading: the text on a narrower measure pushed to the right of the page,
-// and under it the source after an em dash, flush right. Four settings style it:
+// and under it the source after an em dash, flush right on the same narrower measure
+// (a source too long for one line breaks ragged-left there). Four settings style it:
 //
 //     epigraphwidth        the measure, as a fraction of the text width (0.55)
 //     epigraphskip         the space after it, in points, before the text (18)
@@ -379,10 +388,11 @@
     \set parskip {0}
     \noindent\epigraphfont{\text}\par
     \vskip 3pt
-    \set leftskip {0}
+    \set epigraphindent {\calc{hsize * (1 - epigraphwidth)}}
+    \set leftskip {\epigraphindent plus 1fil}
     \set rightskip {0}
     \set parfillskip {0}
-    \noindent\hfill--- \epigraphsourcefont{\source}\par
+    \noindent--- \epigraphsourcefont{\source}\par
   }
   \vskip \epigraphskip
 }
@@ -430,7 +440,10 @@
 // The document package opens its contents, its lists of figures and tables, its
 // reference list and its index with a \section*, the top level an article has. In a
 // book each is a division in its own right — opening on a recto like a chapter, with
-// its name in the running head — so each is a \chapter* here instead. The lists
+// its name in the running head — so each is a \chapter* here instead. A book's reader
+// looks for the bibliography, the glossary and the index in the contents, so those
+// three file an unnumbered contents line (the contents and the lists of figures and
+// tables do not list themselves). The lists
 // themselves are inherited from the document package unchanged; only the heading
 // above them differs.
 //
@@ -444,7 +457,11 @@
     \hbox to:\hsize {\hskip \tocskip {\font lmroman 10 bold Part \num\hskip 8 \ttl}\tocleader\hskip 6 \pg}
   \else
     \set tocskip {\tocindent{\lvl}}
-    \hbox to:\hsize {\hskip \tocskip \num\hskip 8 \ttl\tocleader\hskip 6 \pg}
+    \if {\= {\num} {}}
+      \hbox to:\hsize {\hskip \tocskip \ttl\tocleader\hskip 6 \pg}
+    \else
+      \hbox to:\hsize {\hskip \tocskip \num\hskip 8 \ttl\tocleader\hskip 6 \pg}
+    \fi
   \fi
 }
 
@@ -466,6 +483,6 @@
 // surrounding colour (set urlcolor, or linkcolor for internal links, to colour them
 // for a screen edition).
 \set urlcolor {}
-\def bibheading {\chapter*{\bibname}}
-\def indexheading {\chapter*{\indextitle}}
-\def glossaryheading {\chapter*{\glossarytitle}}
+\def bibheading {\chapter*{\bibname}\tocentry{0}{}{\bibname}}
+\def indexheading {\chapter*{\indextitle}\tocentry{0}{}{\indextitle}}
+\def glossaryheading {\chapter*{\glossarytitle}\tocentry{0}{}{\glossarytitle}}

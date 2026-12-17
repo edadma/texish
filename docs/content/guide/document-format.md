@@ -704,6 +704,10 @@ section on the recto.
 sections, parts above the chapters, and the three matter divisions. `\frontmatter` numbers
 pages in lowercase roman and leaves chapters unnumbered, `\mainmatter` restarts arabic folios
 at 1 and numbers chapters, and `\backmatter` unnumbers them again while the folio runs on.
+A chapter the front or back matter leaves unnumbered — a preface, the solutions — is still
+listed in the contents, without a number, as in LaTeX; a `\chapter*` is never listed, wherever
+it is (add one with `\tocentry{0}{}{Title}`, as for an unnumbered introduction in the main
+matter). The bibliography, the glossary and the index each list themselves the same way.
 `\thepage` is the folio exactly as printed, so every page reference — `\pageref`, the index,
 the contents, a solution's page — reads roman for a page in the front matter, as its foot does.
 
