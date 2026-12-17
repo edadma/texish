@@ -295,7 +295,9 @@
 // the counter left alone. Either way the title is recorded as a page mark, so the
 // running head names whichever chapter a page belongs to. The title's source is also
 // kept in the variable chaptertitle, for a package that names the current chapter
-// later on (the solutions package heads each chapter's solutions with it).
+// later on (the solutions package heads each chapter's solutions with it). A \nobreak
+// under the number line and under the title keeps the heading in one piece and with
+// the text it opens, as a section's does.
 \def thechapter {\arabic{\value{chapter}}}
 
 // The word a numbered chapter is announced by, and the form of its number. Both are
@@ -344,6 +346,7 @@
       \stepcounter{chapter}
       \gdef captionnumber {\cat{\thechapter}{\cat{.}{\arabic{\value \captioncounter}}}}
       \leftline{\font lmroman 14 bold \chaptername \thechapter}
+      \nobreak
       \vskip 8pt
       \headingmeta{0}{\thechapter}{\chaptername}{\t}
       \global\set chapnumber {1}
@@ -362,6 +365,7 @@
   \fi
   \mark{\t}
   \submark{}
+  \nobreak
   \vskip 20pt plus 4pt minus 2pt
   \noindent\par
 }

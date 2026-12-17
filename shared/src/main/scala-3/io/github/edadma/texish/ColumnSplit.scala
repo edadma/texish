@@ -18,8 +18,8 @@ object ColumnSplit:
   private def legal(v: Vector[Box], i: Int): Boolean =
     v(i) match
       case p: Penalty   => p.penalty < Penalty.Inhibit
-      case g: Glue      => !g.nobreak && i > 0 && !v(i - 1).isSpace
-      case _: VSpaceBox => i > 0 && !v(i - 1).isSpace
+      case g: Glue      => !g.nobreak && Breakpoint.followsMaterial(v, i)
+      case _: VSpaceBox => Breakpoint.followsMaterial(v, i)
       case _            => false
 
   private def trimEnd(v: Vector[Box]): Vector[Box] =

@@ -214,13 +214,16 @@
 // the alternative is a head that goes on naming the section before it.
 //
 // The mark, the contents entry and the bookmark all go AFTER the heading's line, as
-// LaTeX's \@sect puts its mark and \addcontentsline, never before it. None of them is
-// discardable, so the glue that follows one is a legal page break: set before the
-// heading, it could stay at the foot of one page while the heading went to the next,
-// and the running head there named the new section, the contents gave the page before,
-// and the bookmark jumped to it. Straight after the line, with the \nobreak behind them,
-// nothing can come between them and the heading; an anchor after a line marks the top
-// of that line, so the bookmark still shows the heading.
+// LaTeX's \@sect puts its mark and \addcontentsline, never before it. Straight after
+// the line, with the \nobreak behind them, nothing can come between them and the
+// heading, so the running head, the contents and the bookmark all name the heading's
+// own page; an anchor after a line marks the top of that line, so the bookmark still
+// shows the heading.
+//
+// The \nobreak holds however many such points follow it — the ones written here, and a
+// \label or \index the author writes after the heading. The page builder looks through
+// marks and anchors when it asks whether a space follows material, so the paragraph's
+// space after a \label is no more a break than the space under the heading is.
 \def section * t {
   \clearwrap
   \vskip 14pt plus 3pt minus 1pt

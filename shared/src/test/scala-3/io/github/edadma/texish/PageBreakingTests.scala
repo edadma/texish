@@ -7,7 +7,8 @@ import scala.collection.mutable.ArrayBuffer
 
 /** Page breaking follows TeX's legal-breakpoint rules: a break is allowed at a glue whose predecessor is
   * non-discardable or at a penalty below Penalty.Inhibit; a penalty at or below Penalty.Force ships the page
-  * immediately; the break item and any discardables after it are dropped at the top of the new page.
+  * immediately; the break item and any discardables after it are dropped at the top of the new page. A break is
+  * fired by material that overflows the page, never by a space alone (that waits for the next box or the page's end).
   */
 class PageBreakingTests extends AnyFreeSpec with Matchers:
 
@@ -80,9 +81,42 @@ class PageBreakingTests extends AnyFreeSpec with Matchers:
     pm add Glue(10, 5, 5)
     pm add Glue(60, 5, 5) // overflow with nothing but glue after the only legal breakpoint
 
+    // a space fires no break by itself; ending the page (settle) takes the break it implies
+    doc.shipped.length shouldBe 0
+    pm.settle()
     doc.shipped.length shouldBe 1
     lines(doc.shipped(0)) shouldBe 1
     pm.isEmpty shouldBe true
+  }
+
+  "an overflowing space waits for material, so a no-break can still go above it" in quietly {
+    // TeX's page builder acts when a box arrives. A space that overflows is left on the list until then, so a
+    // later no-break can still go above it (`addpenalty`) and keep the next line with the one before.
+    val (doc, pm) = setup(100)
+
+    pm add Line(40)
+    pm add Glue(10, 5, 5)
+    pm add Line(40)
+    pm add Glue(30, 0, 0) // overflows: 40 + 10 + 1 + 40 + 30 > 100
+    doc.shipped.length shouldBe 0
+    pm.insert(pm.length - 1, Penalty(Penalty.Inhibit)) // what \addpenalty does: above the space, not after it
+    pm add Line(10) // now the page overflows with material: the only legal break is the first glue
+
+    doc.shipped.length shouldBe 1
+    lines(doc.shipped(0)) shouldBe 1
+  }
+
+  "and material arriving after it breaks the page there, as before (control)" in quietly {
+    val (doc, pm) = setup(100)
+
+    pm add Line(40)
+    pm add Glue(10, 5, 5)
+    pm add Line(40)
+    pm add Glue(30, 0, 0)
+    pm add Line(10)
+
+    doc.shipped.length shouldBe 1
+    lines(doc.shipped(0)) shouldBe 2
   }
 
   "glue preceded by glue is not a breakpoint" in quietly {
@@ -91,6 +125,7 @@ class PageBreakingTests extends AnyFreeSpec with Matchers:
     pm add Line(90)
     pm add Glue(5, 0, 0)
     pm add Glue(20, 0, 0) // overflows; only the first glue is legal
+    pm.settle()
 
     doc.shipped.length shouldBe 1
     lines(doc.shipped(0)) shouldBe 1

@@ -457,8 +457,8 @@ private[parser] def splitVList(boxes: Seq[Box], target: Double): (Seq[Box], Seq[
   def legal(i: Int): Boolean =
     v(i) match
       case p: Penalty   => p.penalty < Penalty.Inhibit
-      case g: Glue      => !g.nobreak && i > 0 && !v(i - 1).isSpace
-      case _: VSpaceBox => i > 0 && !v(i - 1).isSpace
+      case g: Glue      => !g.nobreak && Breakpoint.followsMaterial(v, i)
+      case _: VSpaceBox => Breakpoint.followsMaterial(v, i)
       case _            => false
 
   val heights = v.scanLeft(0.0)(_ + _.height) // measure in vertical mode is the box height

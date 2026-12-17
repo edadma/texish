@@ -69,6 +69,12 @@ unnumbered run-in headings, `\paragraph` and `\subparagraph`, which set their ti
 line as the text they introduce. Every numbered heading has a starred form (`\section*{…}`) that
 skips the counter and files no contents entry.
 
+A heading is never left alone at the foot of a page: it ends with a `\nobreak`, so a page that
+cannot hold the heading and the first lines of its text breaks before the heading instead. That
+holds however many `\label`s and `\index` entries are written after the heading, as LaTeX's does —
+labels, index and contents entries, bookmarks and marks are invisible points, and the page builder
+looks through them when it decides where a page may end.
+
 `\appendix` restarts the top-level counter and switches its number to a letter, so the sections after
 it read Appendix A, B, … while every command around them stays the same. In the `book` package it
 does the same to the chapters, and the section numbers, float captions and contents entries beneath
@@ -542,6 +548,24 @@ positive `\penalty` steers a break away from a spot that would strand material a
 page. On an ordinary page (rigid interline glue) this comes to the same thing as filling each page
 as far as it will go.
 
+A space between paragraphs is a place a page may end when it follows material — a line or a box —
+as in TeX. Unlike TeX, the invisible points between them do not count as material: a `\label`, an
+`\index` entry, a contents entry, a bookmark or a `\mark` written after a `\nobreak` leaves the space
+after it as unbreakable as the space before it, so writing one never opens a break.
+
+To keep something with the block above it when it is written after that block has ended, put a
+no-break above the block's space below, as LaTeX's `\addpenalty` does — the spacing is unchanged and
+no page can end between the two:
+
+```texish
+\addpenalty{10000}
+```
+
+The penalty goes above the whole run of space at the foot of the vertical list (a listing's space
+below and its environment's after it are two), and above any labels or marks among it. Inside a
+paragraph it does nothing. The `solutions` package keeps an exercise's "(Solution on page N.)" note
+with it this way.
+
 Inside a paragraph `\penalty` steers line breaks the same way, and `\penalty -10000` forces one. As
 in TeX, the line ends at the penalty and the glue before it stays in the line: a line ended by a
 forced break alone is justified like any other, while `\hfil\penalty -10000` lets the `\hfil` take
@@ -906,8 +930,10 @@ none printed.
 A note at the exercise pointing to its solution's page is off by default — when every
 exercise has a solution, the reader knows where to look and a note under each is clutter.
 `\global\set solutionmarkers {1}` turns it on; the note "(Solution on page 312.)" is set
-where the `solution` is written, so write the solution inside the exercise, at the end of
-its text, for the note to run on from the exercise's last line.
+where the `solution` is written. Write the solution inside the exercise, at the end of its
+text, for the note to run on from the exercise's last line; written after the exercise, the
+note is a line of its own below it, and no page break falls between the exercise's last line
+and the note — a page that cannot hold both breaks earlier.
 
 The look is in three macros to redefine: `\solutionformat{number}{label}` begins a solution
 (`\pageref{\label}` is its exercise's page), `\solutionsgroupformat{name}{number}{title}`

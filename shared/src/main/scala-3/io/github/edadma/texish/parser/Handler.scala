@@ -82,6 +82,10 @@ trait Handler:
     * no paragraphs and does nothing. */
   def endParagraph(): Unit = ()
 
+  /** An environment is ending: a block that ended its body (a listing, a list) does not set the indent of what
+    * follows the environment. A host with no paragraphs does nothing. */
+  def closeBlockWatch(): Unit = ()
+
   /** Told that a token other than whitespace — text, a command, a brace — has been read, so the source line it
     * sits on is not blank. A typesetting host uses it to tell a genuinely blank line (a paragraph break) from a
     * line holding only a command that sets nothing (`\set`, `\def`, `\itshape`), which is not one. */

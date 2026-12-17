@@ -162,6 +162,35 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // \nobreak forbids a page break at this point; \eject ends the paragraph and forces one (\vfill\eject fills
   // the rest of the page first). Both are penalties under the hood — see \penalty.
   proc.registerPrimitive("nobreak", SimplePrimitive(() => t.add(Penalty(Penalty.Inhibit))))
+
+  // \addpenalty {n} puts a penalty ABOVE the space at the foot of the vertical list rather than after it, as LaTeX's
+  // \addpenalty does, so the space stays as it was and the penalty decides whether a page may end above it. Where
+  // LaTeX's handles the one skip its \addvspace leaves, texish does not merge consecutive spaces, so this goes above
+  // the whole run of them — a listing's space below and its environment's after it — and above any labels, marks and
+  // anchors among them. `\addpenalty{10000}` written after a block has ended keeps what follows with the block's last
+  // line, spacing unchanged; the solutions package keeps an exercise's "(Solution on page N.)" with it so. Inside a
+  // paragraph or a horizontal box there is no vertical list, and it does nothing. (The page builder leaves a space
+  // that overflows waiting for the next box, so the space is still there to go below the penalty — see PageMode.add.)
+  proc.registerPrimitive(
+    "addpenalty",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        evalArg(proc, pos) match
+          case Value.Num(n) =>
+            t.mode match
+              case v: VerticalMode =>
+                var i = v.length
+                while i > 0 && (v.boxAt(i - 1) match
+                    case _: Glue | _: VSpaceBox => true
+                    case b                      => Breakpoint.bookkeeping(b)
+                  )
+                do i -= 1
+                v.insert(i, Penalty(n.toInt))
+              case _ =>
+          case _ => handler.error("\\addpenalty expects a number", pos)
+    },
+  )
+
   proc.registerPrimitive(
     "eject",
     SimplePrimitive(() => {

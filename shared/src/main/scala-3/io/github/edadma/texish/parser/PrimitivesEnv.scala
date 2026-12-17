@@ -223,6 +223,7 @@ object EndPrimitive extends Primitive:
         if inPar then proc.pushBack(end ++ Vector(Token.ControlSeq(EndParagraphName, pos), Token.EndGroup(pos)))
         else
           proc.handler.endParagraph()
+          proc.handler.closeBlockWatch() // a block ending the body does not outlive the environment
           proc.pushBack(end :+ Token.EndGroup(pos))
       case None => proc.handler.error(s"Unknown environment '$name'", pos)
 
@@ -231,7 +232,9 @@ object EndPrimitive extends Primitive:
 private[parser] val EndParagraphName = "end@par"
 
 object EndParagraphPrimitive extends Primitive:
-  def execute(proc: Processor, pos: CharReader): Unit = proc.handler.endParagraph()
+  def execute(proc: Processor, pos: CharReader): Unit =
+    proc.handler.endParagraph()
+    proc.handler.closeBlockWatch()
 
 // ============ ESCAPE SEQUENCES ============
 

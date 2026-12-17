@@ -363,6 +363,17 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     afterBlock = 1
     afterBlockParagraphs = typesetter.paragraphsStarted
 
+  /** An environment is ending (`\end`): a block that ended its body — a listing, a list — no longer has a
+    * surrounding paragraph to carry on, because the environment's end is itself the end of that paragraph. So the
+    * watch is closed and the indent is put back on, as any finished paragraph leaves it: what follows the
+    * environment opens indented or flush exactly as it would after an environment ending in text. (Without this the
+    * listing's flush start leaked past the `\end`, and a note set after an exercise ending in code opened flush.)
+    * Called before the end-code runs, so an environment that is itself such a block (`\end{itemize}`, whose end-code
+    * is `\endparenv`) still opens a watch of its own. */
+  override def closeBlockWatch(): Unit =
+    if afterBlock > 0 && typesetter.paragraphsStarted == afterBlockParagraphs then typesetter.indentParagraph = true
+    afterBlock = 0
+
   /** The listing face's bold/italic cuts, made on demand from `base`. */
   private def cutsOf(base: Font): CodeStyle => Font =
     val t    = typesetter

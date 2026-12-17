@@ -7,7 +7,8 @@ import scala.collection.mutable.ListBuffer
 /** Builds the main vertical list and breaks it into pages.
   *
   * Pages break only at legal breakpoints, following TeX's rules: at a glue whose predecessor is non-discardable, or
-  * at a penalty below [[Penalty.Inhibit]]. A penalty at or below [[Penalty.Force]] ships the current page
+  * at a penalty below [[Penalty.Inhibit]] — except that marks and anchors are looked through when finding a glue's
+  * predecessor (see [[Breakpoint]]). A penalty at or below [[Penalty.Force]] ships the current page
   * immediately. When a page overflows, the latest legal breakpoint that still fits is chosen (first-fit); the break
   * item and any discardables after it are dropped, so a new page never starts with stray space.
   *
@@ -101,6 +102,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     * the page alongside that box (the footnotes the columns carry), counted as the page would count it.
     */
   def roomBelowNextBaseline(ascent: Double, alongside: Seq[Box] = Nil): Double =
+    settle()
     val above =
       if !topskipDone then math.max(t.getGlue("topskip").naturalSize, ascent)
       else
@@ -121,9 +123,25 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     * rest of the page — a framed box cut with `\vsplit` — is sized against this.
     */
   def roomForBox: Double =
-    val above = if !topskipDone || previousBox == null then 0.0 else t.getGlue("lineskip").naturalSize
+    val lineskip = t.getGlue("lineskip").naturalSize
 
-    t.getNumber("vsize") - shippedSize(boxes) - above
+    // A space that overflowed is waiting for material (see `add`), and the break it implies has not been taken. This
+    // is a query — `\pageroom` is read while a value is being computed, where a page must not ship — so the page is
+    // measured as it will stand once that break is taken: what the break carries starts the next page.
+    pendingBreak match
+      case None =>
+        val above = if !topskipDone || previousBox == null then 0.0 else lineskip
+        t.getNumber("vsize") - shippedSize(boxes) - above
+      case Some(i) =>
+        val carried = boxes.drop(i).dropWhile(_.isSpace)
+        val first   = carried.find(b => !b.isSpace && !b.isInstanceOf[ControlBox])
+        val pad     = first.fold(0.0)(b => (t.getGlue("topskip").naturalSize - b.ascent) max 0)
+        val above   = if first.isEmpty then 0.0 else lineskip
+        t.getNumber("vsize") - shippedSize(carried) - pad - above
+
+  /** Where the page would break now if it overflows — None when it does not, or has no legal break. */
+  private def pendingBreak: Option[Int] =
+    if shippedSize(boxes) > t.getNumber("vsize") then chooseBreak() else None
 
   /** Whether anything that takes room is on the page yet — a box, as opposed to glue, penalties and marks. */
   def hasContent: Boolean = boxes.exists(b => !b.isSpace && !b.isInstanceOf[ControlBox])
@@ -131,6 +149,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
   override infix def add(box: Box): Unit =
     box match
       case p: Penalty if p.penalty <= Penalty.Force =>
+        settle()
         if nonEmpty then newpage()
 
       // a float that prefers "here" placement stays inline at this point when the current page can still hold its
@@ -142,6 +161,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       case f: FloatBox if f.placement.headOption.contains('h') =>
         val sep = t.getGlue("intextsep")
         def gap = Glue(sep.naturalSize, sep.stretch, sep.shrink, sep.stretchOrder, sep.shrinkOrder)
+        settle()
         if shippedSize(boxes) + f.content.height + 2 * sep.naturalSize <= t.getNumber("vsize") then
           if hasContent then add(gap)
           add(f.content)
@@ -170,7 +190,19 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
           else if pad > 0 then insert(length - 1, VSpaceBox(pad))
           topskipDone = true
 
-        if shippedSize(boxes) > t.getNumber("vsize") then breakPage()
+        // Only material fires a break, as in TeX, whose page builder acts when a box arrives rather than on glue or a
+        // penalty. A space that overflows the page waits on the list: the break it implies is still found when the
+        // next box makes the page overflow (or the page is ended — see settle), but until then an \addpenalty can
+        // still put a no-break above it, which is how an item set below something is kept with it.
+        if !box.isSpace && shippedSize(boxes) > t.getNumber("vsize") then breakPage()
+
+  /** Break the page now if what is on it overflows: a space that overflowed has been left waiting for material (see
+    * `add`), and whatever ends the page, or places material by the room left on it, must see the page as that
+    * material would. Called only where a page may ship — never from a query such as `roomForBox`, which `\pageroom`
+    * runs while a value is being computed.
+    */
+  def settle(): Unit =
+    if shippedSize(boxes) > t.getNumber("vsize") then breakPage()
 
   /** The page is overfull: ship everything before the latest legal breakpoint whose page content still fits, and
     * carry the rest onto the next page. If no legal breakpoint fits, the latest legal one is used anyway (the page
@@ -178,12 +210,30 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     * accumulates until one arrives.
     */
   private def breakPage(): Unit =
+    chooseBreak() match
+      case None =>
+      case Some(i) =>
+        val carried = boxes.drop(i).toList
+
+        dropRightInPlace(boxes.length - i)
+        newpage()
+        // the break item and any discardables after it vanish at the page top; re-adding through add lets
+        // material spanning several pages cascade into further breaks. The carried boxes already hold the
+        // interline glue computed when they were first contributed, so re-adding must not synthesize it again
+        // (that doubled the leading of the first carried line pair); preglued suppresses the second insertion.
+        val saved = preglued
+        preglued = true
+        try carried.dropWhile(_.isSpace).foreach(this.add)
+        finally preglued = saved
+
+  /** The item an overfull page breaks at, by cost (see below), or None when it has no legal break. */
+  private def chooseBreak(): Option[Int] =
     val vsize = t.getNumber("vsize")
 
     def legal(i: Int): Boolean =
       boxes(i) match
         case p: Penalty => p.penalty < Penalty.Inhibit
-        case g: Glue    => !g.nobreak && i > 0 && !boxes(i - 1).isSpace
+        case g: Glue    => !g.nobreak && Breakpoint.followsMaterial(boxes, i)
         case _          => false
 
     // sizes(i) is the shipped height of boxes(0 until i), i.e. the page if we break at item i — including the
@@ -243,21 +293,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     // descending, so the first occurrence of the minimum cost is the latest break among ties
     val legalDescending = ((boxes.length - 1) to 1 by -1).filter(legal)
 
-    legalDescending.filter(cost(_) < Infeasible).minByOption(cost).orElse(legalDescending.headOption) match
-      case None =>
-      case Some(i) =>
-        val carried = boxes.drop(i).toList
-
-        dropRightInPlace(boxes.length - i)
-        newpage()
-        // the break item and any discardables after it vanish at the page top; re-adding through add lets
-        // material spanning several pages cascade into further breaks. The carried boxes already hold the
-        // interline glue computed when they were first contributed, so re-adding must not synthesize it again
-        // (that doubled the leading of the first carried line pair); preglued suppresses the second insertion.
-        val saved = preglued
-        preglued = true
-        try carried.dropWhile(_.isSpace).foreach(this.add)
-        finally preglued = saved
+    legalDescending.filter(cost(_) < Infeasible).minByOption(cost).orElse(legalDescending.headOption)
 
   /** The document is ending: ship whatever remains, but only if something does — a document that just ejected
     * its last page must not get a trailing blank one. Shipping goes through newpage (and so getDocument) like
@@ -265,6 +301,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     */
   override def done(): Unit =
     pop
+    settle()
 
     if nonEmpty then
       // end of document, as plain TeX's \bye does with \vfill\eject: the final page is under-full, so cap it

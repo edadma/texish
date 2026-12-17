@@ -15,3 +15,27 @@ object Penalty:
 
   /** Penalties at or below this value force a break. */
   val Force = -10000
+
+/** The one rule every vertical breaker (the page builder, `\columns`, `\vsplit`) uses to decide whether a space is a
+  * legal breakpoint: it is when the material before it is not itself discardable, as in TeX.
+  *
+  * Unlike TeX, the look back passes over bookkeeping points — marks and anchors (`\label`, `\index`, contents
+  * entries, bookmarks, `\hypertarget`). They are invisible points that set nothing, so they must not change where a
+  * page can end. In TeX a `\write` or `\mark` is non-discardable and makes the glue after it a legal break, which is
+  * how a `\label` or `\index` written after a heading could strand the heading at the foot of a page: the heading's
+  * `\nobreak` forbade the space below it, but the paragraph's own space after the label was legal again. Looking
+  * through them, that space follows the heading's (discardable) space and is not a breakpoint; a space after a
+  * label that follows a line of text still is, since the line is what it follows.
+  */
+object Breakpoint:
+
+  /** Whether `b` is a bookkeeping point: zero-size, draws nothing visible, carries no material. */
+  def bookkeeping(b: Box): Boolean = b match
+    case _: MarkBox | _: AnchorBox => true
+    case _                         => false
+
+  /** Whether the item at `i` in `v` follows non-discardable material, looking back through bookkeeping points. */
+  def followsMaterial(v: collection.IndexedSeq[Box], i: Int): Boolean =
+    var j = i - 1
+    while j >= 0 && bookkeeping(v(j)) do j -= 1
+    j >= 0 && !v(j).isSpace

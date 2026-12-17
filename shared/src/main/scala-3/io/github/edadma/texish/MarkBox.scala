@@ -4,8 +4,9 @@ package io.github.edadma.texish
   * which marks landed on it — the topmark/firstmark/botmark variables — so shipout-time material like a running
   * header can show, say, the range of reference points the page covers. A mark issued inside a paragraph migrates
   * out to the vertical list after its line. Unlike glue and penalties, a mark is not discardable: one sitting at the
-  * top of a new page survives the break and becomes that page's first mark — and, as in TeX, it counts as a
-  * non-discardable predecessor, so glue following it is a legal breakpoint.
+  * top of a new page survives the break and becomes that page's first mark. It does not, however, decide whether the
+  * glue after it is a legal breakpoint: the breakers look through it to the material before it (see [[Breakpoint]]),
+  * so a mark between a `\nobreak`'s space and the next can never reopen a break there.
   *
   * There are two independent streams, so a two-sided running head can name a division on one side of the opening
   * and a subdivision on the other — LaTeX's `\leftmark`/`\rightmark` pair, and the reason it has one. `sub` picks

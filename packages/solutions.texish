@@ -49,7 +49,8 @@
 // where a reader already looks, and a note under every exercise is clutter. When on,
 // solutionmarker sets the note where the solution environment is written — so write
 // the solution inside its exercise, at the end of its text, for the note to run on
-// from the last line.
+// from the last line. Written after the exercise, the note is a line of its own, kept
+// on the page of the exercise's last line (see solutionkeep).
 \global\set solutionmarkers {0}
 
 \def solutionexercisenumber {\thmnumber}
@@ -97,9 +98,19 @@
   \global\set solgnames {\append{\solgnames}{\solgname}}
   \global\set solgnums {\append{\solgnums}{\solgnum}}
   \global\set solgtitles {\append{\solgtitles}{\solgtitle}}
+  \if {\solutionmarkers}\solutionkeep\fi
   \label{\cat{solex}{\solid}}
   \if {\solutionmarkers}\solutionmarker{\cat{solans}{\solid}}\fi
 }
+
+// A solution written after its exercise, rather than in it, comes in between paragraphs,
+// below the space the exercise left under itself; its note is then a line of its own,
+// and it belongs with the exercise's last line as much as a note run on from it would.
+// So an inhibiting penalty goes above that space — above all of it, the space under a
+// listing the exercise ends with included — and no page can end between the exercise and
+// the note, while the spacing is what it was. Inside the exercise's text there is no
+// vertical list, and addpenalty does nothing.
+\def solutionkeep {\addpenalty{10000}}
 
 \newrawenvironment solution {\solutionstore}
 

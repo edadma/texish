@@ -1794,7 +1794,9 @@ abstract class Typesetter:
   def newpage(): Unit =
     paragraph()
     mode match
-      case p: PageMode => p.newpage()
+      case p: PageMode =>
+        p.settle()
+        p.newpage()
       case _           =>
 
   def paragraph(): Unit =
