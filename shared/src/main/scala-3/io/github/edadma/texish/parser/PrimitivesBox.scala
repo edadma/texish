@@ -386,7 +386,7 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode =>
-              handler.mathSubFormula(proc, parent.style, proc.readArgument(pos)) match
+              handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos)) match
                 case inner: Box => parent.add(new PhantomBox(inner, keepWidth, keepHeight, visible))
                 case null       =>
             case _ =>

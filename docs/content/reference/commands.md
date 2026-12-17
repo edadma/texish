@@ -443,7 +443,9 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\longrightarrow` `\rightleftharpoons` | long / equilibrium arrows |
 | `\,` `\:` `\;` `\!` `\quad` `\qquad` | thin / medium / thick / negative-thin / 1em / 2em space |
 | `<n>mu` | a math unit, 1/18 em — the unit those spaces are measured in, usable wherever a dimension is (`\hskip 3mu`, `\set g {0mu plus 6mu}`) |
-| `\matrix` `\pmatrix` `\bmatrix` `\vmatrix` `\Vmatrix` `\Bmatrix` `\smallmatrix` `\cases` | matrices |
+| `\matrix` `\pmatrix` `\bmatrix` `\vmatrix` `\Vmatrix` `\Bmatrix` `\smallmatrix` | matrices |
+| `\cases{ a & if $b = 0$ \cr … }` | plain TeX's piecewise definition: first column math, second column **text** (upright, a quad over; `$…$` inside opens math) |
+| `\begin{cases}…\end{cases}` | amsmath's piecewise definition: both columns math, `\\` between rows, words in `\text{…}` |
 | `\begin{aligned}…\end{aligned}` | equations aligned on their `&` relations (`\\` between rows) |
 | `\eqno(…)` `\leqno(…)` | display equation number, flushed to the right margin / the left |
 

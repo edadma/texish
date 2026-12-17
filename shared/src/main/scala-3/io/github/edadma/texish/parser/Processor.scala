@@ -571,9 +571,19 @@ class Processor(val handler: Handler):
     * control sequence is that one token; a run of text contributes only its first character (its first code
     * point, so an astral symbol's surrogate pair stays whole), the rest pushed back to be read normally — so
     * `x^2y` makes `2` the script and `y` a following atom, as in TeX. */
-  def readScriptField(pos: CharReader): Vector[Token] =
+  def readScriptField(pos: CharReader): Vector[Token] = readMathField(pos, "Expected a superscript or subscript")
+
+  /** Read the argument of a math command that sets it as a sub-formula (`\frac`, `\sqrt`, `\overline`, …) by TeX's
+    * rule for a math field — exactly as a script field: a braced group whole, a control sequence alone, and of a
+    * run of text only its first character. So `\frac12` is ½ and `\sqrt2x` is √2·x, as in TeX. (The ordinary
+    * [[readArgument]] would take the whole run `12` as the numerator and then the token AFTER it — the closing `$`
+    * — as the denominator.) */
+  def readMathArgument(pos: CharReader): Vector[Token] =
+    readMathField(pos, "Unexpected end of input while reading argument")
+
+  private def readMathField(pos: CharReader, missing: String): Vector[Token] =
     skipSpaces()
-    if !hasMoreTokens then handler.error("Expected a superscript or subscript", pos)
+    if !hasMoreTokens then handler.error(missing, pos)
 
     peekToken() match
       case Token.BeginGroup(_) => readArgument(pos)

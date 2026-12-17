@@ -198,8 +198,33 @@ $\smash{\frac{p}{q}} + r$   % a fraction that no longer spreads the line's spaci
 $\matrix{ a & b \cr c & d }$       % unbracketed
 $\pmatrix{ a & b \cr c & d }$      % parentheses
 $\bmatrix{ a & b \cr c & d }$      % brackets
-$\cases{ x & if positive \cr -x & otherwise }$
 ```
+
+### Cases
+
+`\cases` is plain TeX's piecewise definition: a left brace over rows of `value & condition`,
+both columns flush left. The first column is math; **the second is text** — set upright in the
+body font, a quad from the first — so the condition is written as words, and `$…$` inside it
+opens inline math as anywhere else in text:
+
+```texish
+$$ \gcd(a, b) = \cases{ a & if $b = 0$, \cr
+                        \gcd(b, a \bmod b) & otherwise. } $$
+```
+
+`\begin{cases}…\end{cases}` is amsmath's environment instead: **both** columns are math, rows
+end with `\\`, and words go in `\text{…}`:
+
+```texish
+$$ |x| = \begin{cases} x & \text{if } x \ge 0, \\ -x & \text{otherwise.} \end{cases} $$
+```
+
+A `$` cannot open or close math inside a math cell (or a script, a fraction part, a `{…}`
+group in a formula); that is an error at the `$`. Use `\cases`'s text column or `\text{…}`.
+
+An unbraced argument to a math command is one character, as in TeX: `\frac12` is ½ and
+`\sqrt2x` is √2 followed by x. Brace anything longer: `\frac{12}{5}`. (`\eqno` and `\leqno`
+are the exception: `\eqno(1)` takes the whole number.)
 
 ## Arrows and relations
 

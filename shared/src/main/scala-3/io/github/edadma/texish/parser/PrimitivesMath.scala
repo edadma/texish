@@ -35,8 +35,8 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
             val left  = opts.get("left").flatMap(v => delimiterNamed(Value.display(v)))
             val right = opts.get("right").flatMap(v => delimiterNamed(Value.display(v)))
 
-            val numBox   = handler.mathSubFormula(proc, style.num, proc.readArgument(pos))
-            val denomBox = handler.mathSubFormula(proc, style.denom, proc.readArgument(pos))
+            val numBox   = handler.mathSubFormula(proc, style.num, proc.readMathArgument(pos))
+            val denomBox = handler.mathSubFormula(proc, style.denom, proc.readMathArgument(pos))
 
             if (numBox ne null) && (denomBox ne null) then
               val frac = parent.makeFractionOf(numBox, denomBox, style, rule)
@@ -65,8 +65,8 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
                 case Some(true)  => MathStyle.Display
                 case Some(false) => MathStyle.Text
                 case None        => parent.style
-              val numTokens   = proc.readArgument(pos)
-              val denomTokens = proc.readArgument(pos)
+              val numTokens   = proc.readMathArgument(pos)
+              val denomTokens = proc.readMathArgument(pos)
               val numBox      = handler.mathSubFormula(proc, style.num, numTokens)
               val denomBox    = handler.mathSubFormula(proc, style.denom, denomTokens)
 
@@ -95,7 +95,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         t.mode match
           case parent: MathMode =>
             val degreeTokens = readOptionalDegree(proc)
-            val radicand     = handler.mathSubFormula(proc, parent.style.cramp, proc.readArgument(pos))
+            val radicand     = handler.mathSubFormula(proc, parent.style.cramp, proc.readMathArgument(pos))
             val degree: Option[Box] = degreeTokens match
               case Some(toks) =>
                 handler.mathSubFormula(proc, parent.style.rootDegree, toks) match
@@ -197,6 +197,8 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode if parent.style.isDisplay =>
+              // a whole run, not a one-character math field: `\eqno(1)` numbers the display "(1)", standing in for
+              // TeX's "the rest of the formula"
               val box = handler.mathSubFormula(proc, MathStyle.Text, proc.readArgument(pos))
 
               if box ne null then
@@ -227,7 +229,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode =>
-              val nucleus = handler.mathSubFormula(proc, parent.style.cramp, proc.readArgument(pos))
+              val nucleus = handler.mathSubFormula(proc, parent.style.cramp, proc.readMathArgument(pos))
 
               if nucleus ne null then
                 parent.addNode(MathAtom(MathClass.Ord, parent.makeAccent(codepoint, nucleus, wide)))
@@ -247,7 +249,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
       def execute(proc: Processor, pos: CharReader): Unit =
         t.mode match
           case parent: MathMode =>
-            val inner = handler.mathSubFormula(proc, parent.style.cramp, proc.readArgument(pos))
+            val inner = handler.mathSubFormula(proc, parent.style.cramp, proc.readMathArgument(pos))
 
             if inner ne null then parent.addNode(MathAtom(MathClass.Ord, parent.makeBar(inner, over = true)))
           case _ =>
@@ -326,7 +328,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode =>
-              val inner = handler.mathSubFormula(proc, parent.style, proc.readArgument(pos))
+              val inner = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
 
               if inner ne null then
                 parent.addNode(MathAtom(MathClass.Op, parent.makeBrace(inner, over), limits = Some(true)))
@@ -425,8 +427,8 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
   // matrix and its bracketed forms - 1 body arg: a grid of math cells, & between columns and \cr (or \\)
   // between rows. Math-mode only; each cell is typeset by a nested math mode in the array's cell style (text
   // style, so a matrix in a display does not enlarge its entries), the cells are aligned into columns and
-  // baseline-spaced rows centred on the math axis, and \pmatrix/\bmatrix/\cases wrap the array in stretchy
-  // fences sized to span it. \cases sets its columns flush left under a single left brace. Enters as an Inner
+  // baseline-spaced rows centred on the math axis, and \pmatrix/\bmatrix wrap the array in stretchy
+  // fences sized to span it. (\cases, whose second column is text, is its own primitive below.) Enters as an Inner
   // atom, so a matrix gets the spacing of a parenthesised subexpression.
   def matrixPrimitive(left: Option[Int], right: Option[Int], leftAlign: Boolean): Primitive =
     new Primitive {
@@ -449,7 +451,31 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
   proc.registerPrimitive("matrix", matrixPrimitive(None, None, leftAlign = false))
   proc.registerPrimitive("pmatrix", matrixPrimitive(Some(0x28), Some(0x29), leftAlign = false))
   proc.registerPrimitive("bmatrix", matrixPrimitive(Some(0x5B), Some(0x5D), leftAlign = false))
-  proc.registerPrimitive("cases", matrixPrimitive(Some(0x7B), None, leftAlign = true))
+  // cases - 1 body arg: plain TeX's \cases, a left brace over rows of `value & condition`. The FIRST column is
+  // math (flush left, in the array's cell style); the SECOND is TEXT — roman, flush left, a quad from the first —
+  // in which `$…$` opens inline math as usual, as plain TeX's template `$#\hfil$&\quad#\hfil` has it:
+  // `\cases{ a & if $b = 0$, \cr \gcd(b, a \bmod b) & otherwise. }`. A third or later column is text as well.
+  // (\begin{cases} is amsmath's form instead: both columns math, words in \text{…}; see mathArrayEnvs.)
+  proc.registerPrimitive(
+    "cases",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        t.mode match
+          case parent: MathMode =>
+            val body = stripOuterBraces(proc.readArgument(pos))
+            val rows = splitMatrixBody(body).map(_.zipWithIndex.map { (cellTokens, col) =>
+              val cell =
+                if col == 0 then handler.mathSubFormula(proc, parent.cellStyle, cellTokens)
+                else textCell(proc, t, handler, cellTokens)
+              cell match
+                case b: Box => b
+                case null   => HBox(Vector.empty)
+            })
+            val array = parent.makeCases(rows, t.currentFont.size) // \quad: one em of the text font
+            parent.addNode(MathAtom(MathClass.Inner, parent.makeDelimited(Some(0x7B), array, None)))
+          case _ => handler.error("\\cases is only allowed in math mode", pos)
+    },
+  )
   proc.registerPrimitive("vmatrix", matrixPrimitive(Some(0x7C), Some(0x7C), leftAlign = false))   // | … |
   proc.registerPrimitive("Vmatrix", matrixPrimitive(Some(0x2016), Some(0x2016), leftAlign = false)) // ‖ … ‖
   proc.registerPrimitive("Bmatrix", matrixPrimitive(Some(0x7B), Some(0x7D), leftAlign = false))   // { … }
@@ -466,8 +492,8 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode =>
-              val annotation = handler.mathSubFormula(proc, parent.style.sup, proc.readArgument(pos))
-              val base       = handler.mathSubFormula(proc, parent.style, proc.readArgument(pos))
+              val annotation = handler.mathSubFormula(proc, parent.style.sup, proc.readMathArgument(pos))
+              val base       = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
 
               if (annotation ne null) && (base ne null) then
                 val stacked =
@@ -511,7 +537,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
       def execute(proc: Processor, pos: CharReader): Unit =
         t.mode match
           case parent: MathMode =>
-            val inner = handler.mathSubFormula(proc, parent.style, proc.readArgument(pos))
+            val inner = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
 
             if inner ne null then
               parent.addNode(MathAtom(MathClass.Ord, new FrameBox(inner, 3.0, 0.4, t.currentColor, null)))
@@ -548,7 +574,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode =>
-              val box = handler.mathSubFormula(proc, parent.style, proc.readArgument(pos))
+              val box = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
 
               if box ne null then parent.addNode(MathAtom(cls, box))
             case _ => handler.error(s"\\$name is only allowed in math mode", pos)
@@ -570,7 +596,7 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
         def execute(proc: Processor, pos: CharReader): Unit =
           t.mode match
             case parent: MathMode =>
-              val box = handler.mathSubFormula(proc, parent.style, proc.readArgument(pos))
+              val box = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
 
               if box ne null then
                 val mf = parent.mathFont
@@ -887,8 +913,9 @@ private[parser] def splitMatrixBody(body: Vector[Token]): Vector[Vector[Vector[T
 // build identical boxes.
 private[parser] case class MathArrayEnv(align: MathArrayAlign, left: Option[Int], right: Option[Int], tight: Boolean)
 
-// The array environments recognised inside math: the matrix family (centred, with their fences), \cases (flush
-// left under a single brace), and the aligned-equation blocks (aligned/split). These are used inside `$…$` or a
+// The array environments recognised inside math: the matrix family (centred, with their fences), cases (flush
+// left under a single brace — amsmath's environment, so BOTH columns are math and words go in \text{…}, unlike
+// plain TeX's \cases primitive, whose second column is text), and the aligned-equation blocks (aligned/split). These are used inside `$…$` or a
 // display, exactly as LaTeX's `aligned` sits inside an equation; they are matched before any user environment of
 // the same name, and outside math mode they report a clear error.
 private[parser] val mathArrayEnvs: Map[String, MathArrayEnv] = Map(
@@ -930,6 +957,22 @@ private[parser] def tryMathArrayEnv(proc: Processor, name: String, pos: CharRead
           true
         case _ => handler.error(s"the $name environment is only allowed in math mode", pos)
     case _ => false
+
+// Set one text cell of an array — plain TeX's \cases second column — as an LR box in the text font: the cell's
+// tokens, with the spaces and newlines at either end trimmed (as TeX skips them at a cell's start and \hfil swallows
+// them at its end), are processed inside a group in a fresh hbox, so a `$` in them opens inline math and a font
+// change stays in the cell. Null for an empty cell.
+private[parser] def textCell(proc: Processor, t: Typesetter, handler: TypesetterHandler, cell: Vector[Token]): Box | Null =
+  def blank(tok: Token) = tok match
+    case Token.Space(_, _) | Token.Newline(_) => true
+    case _                                    => false
+  val trimmed = cell.dropWhile(blank).reverse.dropWhile(blank).reverse
+  if trimmed.isEmpty then null
+  else
+    val at = Token.pos(trimmed.head)
+    t.hbox(null)
+    handler.uncaptured(processBodyBreakingInScope(proc, t, Token.BeginGroup(at) +: trimmed :+ Token.EndGroup(at)))
+    t.mode.exit
 
 // The style named by \frac's [style:] option, or None for a name that is not one of the four.
 private[parser] def fracStyle(name: String): Option[MathStyle] = name.trim.toLowerCase match

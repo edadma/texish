@@ -1731,6 +1731,7 @@ abstract class Typesetter:
     val style = if display then MathStyle.Display else MathStyle.Text
     val m     = new MathMode(this, new MathFont(this, mf, mathTableFor(mf)), style)
 
+    m.shifted = true
     push(m)
     m
 

@@ -111,4 +111,6 @@ class DocumentMode(val t: Typesetter) extends Mode:
     pop
     arrangement.flush(this)
 
-  def result: Box = ???
+  // The document ships its pages; it has no box. As ParagraphMode.result: only an out-of-order mode pop gets here.
+  def result: Box =
+    throw TexishException("the document was closed as if it were a box (a mode was ended out of order)")
