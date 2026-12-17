@@ -72,6 +72,16 @@ pass has not reached yet appears once the document has been set through.
 | `\begin{thebibliography}…\end{thebibliography}` | a numbered reference list, under `\bibname` |
 | `\bibitem{key}` | open one entry, numbered, and label it under `key` |
 | `\cite{key}` `\cite{key other}` | print the entry numbers in one bracketed group — `[1]`, `[1, 2]` |
+| `\use{bibliography}` | entries from a BibTeX database, cited in a numeric or author–year style; replaces `\cite` below (see the [guide](/guide/document-format/#a-bibliography-from-a-database)) |
+| `\bibliographydata{refs.bib}` | *(bibliography)* read a `.bib` file's entries (relative to the file it is written in); may be used for several files |
+| `\bibliographystyle{authoryear}` `\bibliographystyle{numeric}` `\bibliographystyle[citation]{numeric}` | *(bibliography)* the style of citations and list: author–year (default), or numbered in author order or in order of first citation |
+| `\cite[note]{keys}` `\citep[note]{keys}` | *(bibliography)* "(Abelson and Sussman 1985, 1996; Hoare 1969, p. 12)", or "[1, 4, p. 12]"; keys by spaces or commas; 3+ authors cite as "et al."; an unknown key prints `key?` in bold and warns |
+| `\citet[note]{keys}` | *(bibliography)* "Abelson and Sussman (1985)", or "Abelson and Sussman [1]" |
+| `\nocite{keys}` | *(bibliography)* put entries in the list without citing them |
+| `\printbibliography[options][title]` | *(bibliography)* the list of entries cited, under `\bibheading`; options are words — `all` (every entry), `backrefs` ("Cited on pages 4, 17."), `annotations` (each entry's `annotation` beneath it); the title replaces `\bibname` |
+| `\set bibbackrefs {1}` `\set bibannotations {1}` `\set bibcitenames {2}` `\set bibhang {18}` | *(bibliography, `\global`)* back-references / annotations in every list; authors named before "et al."; the author–year hanging indent in points |
+| `\bibformatauthors` `\bibformattitle` `\bibformatbook` `\bibformatarticle` `\bibformatincollection` `\bibformatthesis` `\bibformatpublisher` `\bibformatlinks` `\bibformatbackref` `\bibformatannotation` `\bibitemskip` | *(bibliography)* the pieces an entry is set from, each redefinable; they read the entry as `\bibE` |
+| `\readbibtex{file.bib}` | low-level: a BibTeX database as a map from key to entry — `key`, `kind`, `entrytype`, each field decoded from TeX markup to text (`url`, `doi` as written), and `authors`/`editors` as sequences of `{first, von, last, jr}` maps |
 | `\indexterm{…}` | an entry's source text, expanded: macros expand, variables and computed values (`\nth`, `\seq`, `\calc`, …) become their value, markup commands stay written. What `\index` files |
 | `\index{term}` | mark this point as a place `term` is discussed; draws nothing. The entry is expanded first (see `\indexterm`), so a computed term merges with the same term written plainly. makeindex syntax: `key@display`, `term!sub`, `\|bold`, `\|(` … `\|)`, `\|see{…}`, `\|seealso{…}` |
 | `\printindex` | set the collected terms in `\indexcolumns` flowing columns, alphabetically under letter headings, each with its pages |

@@ -171,6 +171,7 @@ class Processor(val handler: Handler):
   registerPrimitive("filter", FilterPrimitive)
   registerPrimitive("transform", TransformPrimitive)
   registerPrimitive("split", SplitPrimitive)
+  registerPrimitive("readbibtex", ReadBibtexPrimitive)
   registerPrimitive("replace", ReplacePrimitive)
   registerPrimitive("repeat", RepeatPrimitive)
   registerPrimitive("startswith", StartsWithPrimitive)

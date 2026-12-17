@@ -201,6 +201,86 @@ As shown before\cite{knuth}, and in both accounts\cite{knuth lamport}, ...
 `[1]`, `[1, 2]` — rather than as several brackets in a row. The list's heading is `\bibname`,
 "References" in an article and "Bibliography" in a book.
 
+### A bibliography from a database
+
+For more than a handful of references, `\use{bibliography}` keeps the entries out of the text, in a
+BibTeX `.bib` file — the format every reference manager exports — and builds the list from what the
+document cites. The engine only reads the file (`\readbibtex`); citing, sorting, labelling and the look
+of an entry are the package's, written in the document language.
+
+```texish
+\use{book}
+\use{bibliography}
+\bibliographydata{refs.bib}
+\bibliographystyle{authoryear}
+
+Programs are written for people to read, as \citet{sicp} argued
+\citep[p.~xvii]{sicp2}; see also \cite{kr, taocp1 hoare69}.
+
+\backmatter
+\printbibliography[backrefs]
+\printbibliography[all annotations][Further reading]
+```
+
+```bibtex
+@book{sicp,
+  author    = {Harold Abelson and Gerald Jay Sussman},
+  title     = {Structure and Interpretation of Computer Programs},
+  publisher = {MIT Press}, address = {Cambridge, MA}, year = 1985,
+  annotation = {The book that taught a generation to think of programs as ideas.}
+}
+@article{hoare69,
+  author  = {Hoare, C. A. R.},
+  title   = {An Axiomatic Basis for Computer Programming},
+  journal = {Communications of the {ACM}}, volume = 12, number = 10,
+  pages   = {576--580}, year = 1969, doi = {10.1145/363235.363259}
+}
+```
+
+**The database.** Entries are `@type{key, field = value, …}`, values in braces or quotes, numbers
+bare, `@string` abbreviations and `#` concatenation as in BibTeX; the month names `jan`…`dec` are
+predefined. The types are filed under kinds — `book`, `article`, `inproceedings` (also
+`conference`), `incollection`, `inbook`, `thesis` (`phdthesis`, `mastersthesis`), `web` (`online`,
+`www`), `manual`, `report` (`techreport`), `misc` and the rest as written. The fields used are
+`author`, `editor`, `title`, `year`, `month`, `publisher`, `address`, `journal`, `booktitle`,
+`volume`, `number`, `pages`, `edition`, `series`, `school`, `institution`, `organization`,
+`howpublished`, `url`, `doi`, `note` and `annotation` (or `annote`). TeX markup in a value is decoded
+to text — accents (`{\"o}`, `\c{c}`), `\ss` and the other special letters, `--` and `---`, `~`,
+quotes, protective braces — and any other command is dropped with its argument kept. `url` and `doi`
+are kept exactly as written. Names follow BibTeX's rules: "Donald E. Knuth", "Knuth, Donald E.",
+"van Rossum, Guido", "Steele, Jr., Guy L.", a braced `{World Wide Web Consortium}` for an
+organization, and `and others` for "et al.". A key defined twice keeps its first entry, with a
+warning.
+
+**Citing.** `\cite{key}` or `\cite{k1 k2}` (spaces or commas), with an optional note after the last
+key: `\cite[p.~12]{key}`. In the **author-year** style `\cite` and `\citep` give "(Abelson and
+Sussman 1985, 1996; Hoare 1969, p. 12)" and `\citet` "Abelson and Sussman (1985)"; in the
+**numeric** style `\cite` and `\citep` give "[1, 4, p. 12]" (numbers in order) and `\citet`
+"Abelson and Sussman [1]". Three or more authors cite as "Felleisen et al.". `\nocite{keys}` puts
+entries in the list without citing them. A key that is not in the database is never an error: it
+prints in bold with a question mark, `nosuch?`, and a warning naming it goes to standard error.
+
+**Styles.** `\bibliographystyle{authoryear}` (the default) sorts the list by author, then year, then
+title, and tells apart two works that would cite alike as "1985a" and "1985b".
+`\bibliographystyle{numeric}` numbers the entries in the same order, and
+`\bibliographystyle[citation]{numeric}` in the order they are first cited. The style governs both the
+citations and the list.
+
+**The list.** `\printbibliography` prints the entries cited — on this pass, and on the previous one, so
+a list set before its citations is complete — under `\bibheading`. Its first optional argument is a
+list of words: `all` (every entry in the database), `backrefs` ("Cited on pages 4, 17." after each
+entry) and `annotations` (each entry's `annotation` on a paragraph of its own under it — an annotated
+"Further reading"); its second is a title in place of `\bibname`. An entry reads "Abelson, Harold,
+and Gerald Jay Sussman. 1985. *Structure and Interpretation of Computer Programs.* Cambridge, MA:
+MIT Press." — in the numeric style "[1]" hangs in the margin and the year moves to the end, after the
+publisher. A book's title is italic, an article's quoted with the journal italic; a URL, or the DOI as
+a link, is set in `\mono` and may break after a slash. Each part is its own macro
+(`\bibformatauthors`, `\bibformattitle`, `\bibformatarticle`, `\bibformatbook`,
+`\bibformatbackref`, `\bibformatannotation`, …) so one can be redefined without copying the rest.
+
+Citations resolve across passes like every reference: each printed entry is labelled `bib:key`, so a
+citation ahead of the list shows `??` (numeric) or the plain year (author-year) until the next pass.
+
 ## An index
 
 `\index{term}` marks a point as a place the term is discussed, and draws nothing where it is written.

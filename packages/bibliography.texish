@@ -1,0 +1,568 @@
+// bibliography — citations and a reference list drawn from a BibTeX database.
+//
+//     \use{book}
+//     \use{bibliography}
+//     \bibliographydata{refs.bib}
+//     \bibliographystyle{authoryear}
+//
+//     As \citet{sicp} showed, … (\citep[p.~12]{knuth68 hoare69}).
+//
+//     \backmatter
+//     \printbibliography[backrefs]
+//
+// The entries live in a .bib file beside the document, the format every reference
+// manager exports and most programmers have met, rather than in the text. The engine
+// reads it (readbibtex) and hands back plain data: each entry's fields decoded to text
+// and its author and editor lists split into first, von, last and jr parts. Everything
+// else is here, in the document language: the citation forms, the two styles, the
+// sorting, the labels and the look of an entry.
+//
+// Citations resolve across passes like every other reference. printbibliography gives
+// each entry it prints a label under bib:key whose text is the entry's number or its
+// year as cited (1985a); a citation reads that label, so a citation before the list
+// shows ?? on the first pass and its number from the next. In the author-year style a
+// citation whose label is not known yet shows the plain year instead. Each citation
+// also files its key into the bibcite list, which is how the list knows what was cited
+// when it is set before the citations, and where the back-references' pages come from.
+//
+// A key that is not in the database is never an error: it prints in bold with a
+// question mark after it, and a warning naming it goes to standard error.
+
+\use{document}
+
+// ---- Settings ------------------------------------------------------------------
+// bibstylename is authoryear or numeric, and biborder is the numeric style's order:
+// author (sorted, like the author-year list) or citation (the order of first citation).
+// Both are set by bibliographystyle. bibcitenames is how many authors a citation names
+// before it shortens to "et al.": two, so three or more read "Felleisen et al.".
+// bibbackrefs and bibannotations turn on the back-references and the annotations for
+// every list; printbibliography can also ask for either per list. bibhang is the
+// author-year list's hanging indent and the indent of an annotation, in points, and
+// bibitemskip the space put before each entry.
+\global\set bibstylename {authoryear}
+\global\set biborder {author}
+\global\set bibcitenames {2}
+\global\set bibbackrefs {0}
+\global\set bibannotations {0}
+\global\set bibhang {18}
+\def bibitemskip {\vskip 2pt plus 1pt}
+
+\global\set bibdb {\map{}}
+\global\set bibcited {\seq{}}
+\global\set bibwarned {\seq{}}
+\global\set bibpages {\map{}}
+\global\set bibfirst {1}
+\global\set bibopen {0}
+\global\set biblastname {}
+
+\def bibliographydata file {
+  \for\bibE{\readbibtex{\file}}{\global\mapset bibdb {\bibE.key} {\bibE.value}}
+}
+
+\def bibliographystyle [order:author] style {
+  \if {\contains{\words{authoryear numeric}}{\style}}\else
+    \error{bibliographystyle: unknown style '\style' (it is authoryear or numeric)}
+  \fi
+  \if {\contains{\words{author citation}}{\order}}\else
+    \error{bibliographystyle: unknown order '\order' (it is author or citation)}
+  \fi
+  \global\set bibstylename {\style}
+  \global\set biborder {\order}
+}
+
+\def bibauthoryear {\= {\bibstylename} {authoryear}}
+
+// ---- Names ---------------------------------------------------------------------
+// These compute text and are used as values, inside set or as an argument. A name is
+// a map of first, von, last and jr. In a citation an author is "von Last"; in the list
+// the first author is inverted, "Last, First", and the rest are "First Last", as in
+// "Abelson, Harold, and Gerald Jay Sussman".
+
+// bibput sets a computed text. A text value set directly is one unbreakable word,
+// spaces and all, so it is set word by word with a real space between — the way the
+// same words typed in the document would be set, breakable and hyphenated.
+\def bibput v {
+  \set bibW {\words{\v}}
+  \set bibWn {\size{\bibW}}
+  \if {\bibWn}
+    \for\bibWi{\range{1}{\bibWn}}{\if {\> {\bibWi} {1}}\space\fi\nth{\bibW}{\bibWi}}
+  \fi
+}
+
+\def bibvonlast n {
+  \set bibN {\n}
+  \if {\bibN.von}\cat{\bibN.von}{\cat{ }{\bibN.last}}\else\bibN.last\fi
+}
+
+\def bibfullname n {
+  \set bibN {\n}
+  \set bibS {\bibvonlast{\n}}
+  \if {\bibN.first}\set bibS {\cat{\bibN.first}{\cat{ }{\bibS}}}\fi
+  \if {\bibN.jr}\set bibS {\cat{\bibS}{\cat{, }{\bibN.jr}}}\fi
+  \bibS
+}
+
+\def bibinvname n {
+  \set bibN {\n}
+  \set bibS {\bibvonlast{\n}}
+  \if {\bibN.first}\set bibS {\cat{\bibS}{\cat{, }{\bibN.first}}}\fi
+  \if {\bibN.jr}\set bibS {\cat{\bibS}{\cat{, }{\bibN.jr}}}\fi
+  \bibS
+}
+
+\def bibnamelist list others {
+  \set bibL {\list}
+  \set bibNK {\size{\bibL}}
+  \set bibNs {\prepend{\transform\bibP{\slice{\bibL}{2}{\bibNK}}{\bibfullname{\bibP}}}{\bibinvname{\nth{\bibL}{1}}}}
+  \if {\= {\bibNK} {1}}
+    \set bibOut {\nth{\bibNs}{1}}
+  \else
+    \if {\= {\bibNK} {2}}
+      \set bibN {\nth{\bibL}{1}}
+      \set bibOut {\join{\bibNs}{\if {\bibN.first}, and \else and \fi}}
+    \else
+      \set bibOut {\cat{\join{\slice{\bibNs}{1}{\calc{bibNK - 1}}}{, }}{\cat{, and }{\last{\bibNs}}}}
+    \fi
+  \fi
+  \if {\others}\set bibOut {\cat{\bibOut}{, et al.}}\fi
+  \bibOut
+}
+
+// The names a citation shows: one or two authors' von-last names, or the first
+// author's and "et al." — the editors when there are no authors, then the
+// organization, then the title.
+\def bibcitenameof k {
+  \set bibC {\mapget bibdb {\k}}
+  \set bibL {\bibC.authors}
+  \set bibX {\bibC.authorsothers}
+  \if {\size{\bibL}}\else
+    \set bibL {\bibC.editors}
+    \set bibX {\bibC.editorsothers}
+  \fi
+  \set bibNK {\size{\bibL}}
+  \if {\> {\bibNK} {\bibcitenames}}\set bibX {true}\fi
+  \if {\= {\bibNK} {0}}
+    \set bibOut {}
+    \if {\bibC.organization}\set bibOut {\bibC.organization}\else\if {\bibC.title}\set bibOut {\bibC.title}\fi\fi
+  \else
+    \if {\bibX}
+      \set bibOut {\cat{\bibvonlast{\nth{\bibL}{1}}}{ et al.}}
+    \else
+      \set bibOut {\join{\transform\bibP{\bibL}{\bibvonlast{\bibP}}}{ and }}
+    \fi
+  \fi
+  \bibOut
+}
+
+\def bibyear k {
+  \set bibC {\mapget bibdb {\k}}
+  \if {\bibC.year}\bibC.year\else n.d.\fi
+}
+
+// The year as cited — with its a/b from the list — or the plain year until the
+// list has been set.
+\def bibyearlabel k {
+  \set bibR {\ref{\cat{bib:}{\k}}}
+  \if {\= {\bibR} {??}}\bibyear{\k}\else\bibR\fi
+}
+
+// ---- Citing --------------------------------------------------------------------
+// cite takes one key or several, separated by spaces (or commas), and an optional
+// note in brackets that follows the last: \cite[p.~12]{sicp}. In the numeric style
+// cite and citep give [1, 3] and citet "Abelson and Sussman [1]"; in the author-year
+// style cite and citep give (Abelson and Sussman 1985, 1996; Knuth 1968) and citet
+// "Abelson and Sussman (1985)". nocite puts keys in the list without citing them.
+\def bibkeys keys {\words{\replace{\keys}{,}{ }}}
+
+\def bibcitekey k {
+  \if {\contains{\bibcited}{\k}}\else\global\set bibcited {\append{\bibcited}{\k}}\fi
+  \addcontentsline{bibcite}{1}{}{\k}
+}
+
+\def bibmissing k {
+  {\bfseries\bibput{\k}?}
+  \if {\contains{\bibwarned}{\k}}\else
+    \global\set bibwarned {\append{\bibwarned}{\k}}
+    \message{Warning: citation '\k' is not in the bibliography database}
+  \fi
+}
+
+\def bibsep s {\if {\= {\calc{bibfirst}} {1}}\global\set bibfirst {0}\else\s\fi}
+
+\def bibstart {
+  \global\set bibfirst {1}
+  \global\set bibopen {0}
+  \global\set biblastname {}
+}
+
+\def bibclose c {\if {\= {\calc{bibopen}} {1}}\c\global\set bibopen {0}\fi}
+
+\def bibnote note {\if {\note},\space\note\fi}
+
+// numeric: [1, 2, p. 12]
+\def bibnumone k {
+  \bibsep{, }
+  \if {\maphas bibdb {\k}}
+    \bibcitekey{\k}
+    \ref{\cat{bib:}{\k}}
+  \else
+    \bibmissing{\k}
+  \fi
+}
+\def bibnumcite note keys {[\bibstart\for\bibQ{\sortby\bibQ{\bibkeys{\keys}}{\ref{\cat{bib:}{\bibQ}}}}{\bibnumone{\bibQ}}\bibnote{\note}]}
+
+// numeric, textual: Abelson and Sussman [1, p. 12]
+\def bibnumtone k {
+  \bibclose{]}
+  \bibsep{, }
+  \if {\maphas bibdb {\k}}
+    \bibcitekey{\k}
+    \bibput{\bibcitenameof{\k}}\space[\ref{\cat{bib:}{\k}}
+    \global\set bibopen {1}
+  \else
+    \bibmissing{\k}
+  \fi
+}
+\def bibnumtcite note keys {\bibstart\for\bibQ{\bibkeys{\keys}}{\bibnumtone{\bibQ}}\if {\= {\calc{bibopen}} {1}}\bibnote{\note}\fi\bibclose{]}}
+
+// author-year, parenthetical: (Abelson and Sussman 1985, 1996; Knuth 1968, p. 12)
+\def bibaypone k {
+  \if {\maphas bibdb {\k}}
+    \bibcitekey{\k}
+    \set bibNm {\bibcitenameof{\k}}
+    \if {\= {\bibNm} {\biblastname}}
+      , \bibput{\bibyearlabel{\k}}
+    \else
+      \bibsep{; }
+      \bibput{\bibNm}\space\bibput{\bibyearlabel{\k}}
+    \fi
+    \global\set biblastname {\bibNm}
+  \else
+    \bibsep{; }
+    \bibmissing{\k}
+    \global\set biblastname {}
+  \fi
+}
+\def bibaypcite note keys {(\bibstart\for\bibQ{\bibkeys{\keys}}{\bibaypone{\bibQ}}\bibnote{\note})}
+
+// author-year, textual: Abelson and Sussman (1985, 1996) and Knuth (1968, p. 12)
+\def bibaytone k {
+  \if {\maphas bibdb {\k}}
+    \bibcitekey{\k}
+    \set bibNm {\bibcitenameof{\k}}
+    \if {\= {\bibNm} {\biblastname}}
+      , \bibput{\bibyearlabel{\k}}
+    \else
+      \bibclose{)}
+      \bibsep{; }
+      \bibput{\bibNm}\space(\bibput{\bibyearlabel{\k}}
+      \global\set bibopen {1}
+    \fi
+    \global\set biblastname {\bibNm}
+  \else
+    \bibclose{)}
+    \bibsep{; }
+    \bibmissing{\k}
+    \global\set biblastname {}
+  \fi
+}
+\def bibaytcite note keys {\bibstart\for\bibQ{\bibkeys{\keys}}{\bibaytone{\bibQ}}\if {\= {\calc{bibopen}} {1}}\bibnote{\note}\fi\bibclose{)}}
+
+\def cite [note] keys {\if {\bibauthoryear}\bibaypcite{\note}{\keys}\else\bibnumcite{\note}{\keys}\fi}
+\def citep [note] keys {\cite[\note]{\keys}}
+\def citet [note] keys {\if {\bibauthoryear}\bibaytcite{\note}{\keys}\else\bibnumtcite{\note}{\keys}\fi}
+
+\def nocite keys {
+  \for\bibQ{\bibkeys{\keys}}{
+    \if {\maphas bibdb {\bibQ}}
+      \if {\contains{\bibcited}{\bibQ}}\else\global\set bibcited {\append{\bibcited}{\bibQ}}\fi
+    \else
+      \bibmissing{\bibQ}
+    \fi
+  }
+}
+
+// ---- Choosing, ordering and labelling the entries --------------------------------
+// The list holds the entries cited — on this pass so far, and on the last pass, so a
+// list set before its citations is complete — or, with all, every entry in the
+// database. It is sorted by the authors' last and first names, then the year, then
+// the title, except in the numeric style's citation order. In the author-year style
+// two entries that would cite alike ("Knuth 1968") are told apart as 1968a, 1968b in
+// list order.
+\def bibprevcite lvl num ttl pg {
+  \if {\maphas bibdb {\ttl}}
+    \if {\contains{\bibcited}{\ttl}}\else\global\set bibcited {\append{\bibcited}{\ttl}}\fi
+  \fi
+}
+
+\def bibsortkey k {
+  \set bibC {\mapget bibdb {\k}}
+  \set bibL {\bibC.authors}
+  \if {\size{\bibL}}\else\set bibL {\bibC.editors}\fi
+  \set bibSK {\join{\transform\bibP{\bibL}{\set bibPN {\bibP}\cat{\bibvonlast{\bibP}}{\cat{ }{\bibPN.first}}}}{, }}
+  \if {\bibSK}\else\if {\bibC.organization}\set bibSK {\bibC.organization}\fi\fi
+  \if {\bibSK}\else\if {\bibC.title}\set bibSK {\bibC.title}\fi\fi
+  \set bibST {}
+  \if {\bibC.title}\set bibST {\bibC.title}\fi
+  \downcase{\cat{\bibSK}{\cat{ ! }{\cat{\bibyear{\k}}{\cat{ ! }{\bibST}}}}}
+}
+
+\def bibcollect what {
+  \contentslist{bibcite}{bibprevcite}
+  \if {\contains{\words{\what}}{all}}
+    \set bibKs {\concat{\bibcited}{\filter\bibQ{\keys{\bibdb}}{\if {\contains{\bibcited}{\bibQ}}false\else true\fi}}}
+  \else
+    \set bibKs {\bibcited}
+  \fi
+  \if {\bibauthoryear}
+    \global\set bibList {\sortby\bibQ{\bibKs}{\bibsortkey{\bibQ}}}
+  \else
+    \if {\= {\biborder} {citation}}
+      \global\set bibList {\bibKs}
+    \else
+      \global\set bibList {\sortby\bibQ{\bibKs}{\bibsortkey{\bibQ}}}
+    \fi
+  \fi
+}
+
+\def bibaylabel i {
+  \set bibA {\nth{\bibAY}{\i}}
+  \set bibSame {\size{\filter\bibQ{\bibAY}{\= {\bibQ} {\bibA}}}}
+  \set bibBefore {\size{\filter\bibQ{\slice{\bibAY}{1}{\calc{\i - 1}}}{\= {\bibQ} {\bibA}}}}
+  \set bibY {\bibyear{\nth{\bibList}{\i}}}
+  \if {\> {\bibSame} {1}}\cat{\bibY}{\alph{\calc{bibBefore + 1}}}\else\bibY\fi
+}
+
+\def biblabels {
+  \if {\bibauthoryear}
+    \global\set bibAY {\transform\bibQ{\bibList}{\cat{\bibcitenameof{\bibQ}}{\cat{|}{\bibyear{\bibQ}}}}}
+    \global\set bibLabels {\transform\bibI{\range{1}{\size{\bibList}}}{\bibaylabel{\bibI}}}
+  \else
+    \global\set bibLabels {\range{1}{\size{\bibList}}}
+  \fi
+}
+
+// ---- Formatting an entry --------------------------------------------------------
+// An entry reads, in the author-year style,
+//   Abelson, Harold, and Gerald Jay Sussman. 1985. Structure and Interpretation of
+//   Computer Programs. Cambridge, MA: MIT Press.
+// and in the numeric style the year moves to the end, after the publisher:
+//   [1] Abelson, Harold, and Gerald Jay Sussman. Structure and Interpretation of
+//       Computer Programs. Cambridge, MA: MIT Press, 1985.
+// The title of a book-like entry is italic and the title of a part of something — an
+// article, a paper in proceedings, a chapter, a thesis, a web page — is quoted, with
+// the container in italic: "An Axiomatic Basis for Computer Programming."
+// Communications of the ACM 12 (10): 576–580. A URL, or the DOI as a link, is set in
+// the typewriter face, and may break after a slash. Then the note, the
+// back-references, and on a paragraph of its own the annotation.
+//
+// Each piece is a macro of its own, named bibformat-something, so a document can
+// redefine one without copying the rest. They read the entry from bibE.
+\def bibendpunct t {\contains{.?!}{\last{\t}}}
+\def bibdot t {\if {\bibendpunct{\t}}\else.\fi}
+
+\def bibitalickind k {\contains{\words{book manual booklet proceedings collection report misc periodical}}{\k}}
+
+\def bibordinal n {
+  \set bibM {\calc{mod(\n, 100)}}
+  \set bibM {\if {\> {\bibM} {10}}\if {\< {\bibM} {14}}0\else\calc{mod(\n, 10)}\fi\else\calc{mod(\n, 10)}\fi}
+  \cat{\n}{\if {\= {\bibM} {1}}st\else\if {\= {\bibM} {2}}nd\else\if {\= {\bibM} {3}}rd\else th\fi\fi\fi}
+}
+
+\def bibeditiontext e {\cat{\if {\contains{0123456789}{\nth{\e}{1}}}\bibordinal{\e}\else\e\fi}{ ed.}}
+
+\def bibmono u {
+  \mono{
+    \set bibUp {\split{\u}{/}}
+    \set bibUn {\size{\bibUp}}
+    \for\bibUi{\range{1}{\bibUn}}{
+      \bibput{\nth{\bibUp}{\bibUi}}
+      \if {\< {\bibUi} {\bibUn}}
+        /
+        \if {\nth{\bibUp}{\bibUi}}\if {\nth{\bibUp}{\calc{bibUi + 1}}}\discretionary{}{}{}\fi\fi
+      \fi
+    }
+  }
+}
+
+\def bibformatauthors {
+  \if {\size{\bibE.authors}}
+    \set bibAu {\bibnamelist{\bibE.authors}{\bibE.authorsothers}}
+  \else
+    \if {\size{\bibE.editors}}
+      \set bibAu {\cat{\bibnamelist{\bibE.editors}{\bibE.editorsothers}}{\if {\> {\size{\bibE.editors}} {1}}, eds.\else, ed.\fi}}
+    \else
+      \set bibAu {\bibE.organization}
+    \fi
+  \fi
+  \if {\bibAu}\bibput{\bibAu}\bibdot{\bibAu}\space\fi
+}
+
+\def bibformattitle {
+  \set bibT {\bibE.title}
+  \if {\bibT}
+    \if {\bibitalickind{\bibE.kind}}
+      \italic{\bibput{\bibT}}\bibdot{\bibT}
+    \else
+      “\bibput{\bibT}\bibdot{\bibT}”
+    \fi
+  \fi
+}
+
+\def bibformatyear {\bibput{\bibLab}.}
+
+\def bibformatpublisher {
+  \set bibPub {}
+  \if {\bibE.publisher}\set bibPub {\bibE.publisher}\fi
+  \if {\bibPub}\else\if {\bibE.institution}\set bibPub {\bibE.institution}\fi\fi
+  \if {\bibPub}\else\if {\bibE.howpublished}\set bibPub {\bibE.howpublished}\fi\fi
+  \if {\bibPub}\else\if {\size{\bibE.authors}}\if {\bibE.organization}\set bibPub {\bibE.organization}\fi\fi\fi
+  \set bibPP {\if {\bibE.address}\if {\bibPub}\cat{\bibE.address}{\cat{: }{\bibPub}}\else\bibE.address\fi\else\bibPub\fi}
+  \if {\bibauthoryear}\else
+    \if {\bibE.year}
+      \if {\bibPP}\set bibPP {\cat{\bibPP}{\cat{, }{\bibE.year}}}\else\set bibPP {\bibE.year}\fi
+    \fi
+  \fi
+  \if {\bibPP}\space\bibput{\bibPP}.\fi
+}
+
+\def bibformatarticle {
+  \if {\bibE.journal}\space\italic{\bibput{\bibE.journal}}\fi
+  \if {\bibE.volume}\space\bibput{\bibE.volume}\fi
+  \if {\bibauthoryear}
+    \if {\bibE.number}\space(\bibput{\bibE.number})\fi
+  \else
+    \if {\bibE.number},\space no.\space\bibput{\bibE.number}\fi
+    \if {\bibE.year}\space(\if {\bibE.month}\bibput{\bibE.month}\space\fi\bibput{\bibE.year})\fi
+  \fi
+  \if {\bibE.pages}:\space\bibput{\bibE.pages}\fi
+  .
+}
+
+\def bibformatincollection {
+  \if {\bibE.booktitle}
+    \space In\space\italic{\bibput{\bibE.booktitle}}
+    \if {\size{\bibE.editors}},\space edited by\space\bibput{\join{\transform\bibP{\bibE.editors}{\bibfullname{\bibP}}}{ and }}\fi
+    \if {\bibE.pages},\space\bibput{\bibE.pages}\fi
+    .
+  \fi
+  \bibformatpublisher
+}
+
+\def bibformatthesis {
+  \space\bibput{\bibE.thesistype}
+  \if {\bibE.school},\space\bibput{\bibE.school}\fi
+  \if {\bibauthoryear}\else\if {\bibE.year},\space\bibput{\bibE.year}\fi\fi
+  .
+}
+
+\def bibformatbook {
+  \if {\bibE.edition}\space\bibput{\bibeditiontext{\bibE.edition}}\fi
+  \if {\bibE.volume}
+    \space Vol.\space\bibput{\bibE.volume}
+    \if {\bibE.series}\space of\space\italic{\bibput{\bibE.series}}\fi
+    .
+  \else
+    \if {\bibE.series}\space\bibput{\bibE.series}.\fi
+  \fi
+  \bibformatpublisher
+}
+
+\def bibformatlinks {
+  \if {\bibE.doi}
+    \space\bibmono{\cat{https:/}{\cat{/doi.org/}{\bibE.doi}}}.
+  \else
+    \if {\bibE.url}\space\bibmono{\bibE.url}.\fi
+  \fi
+  \if {\bibE.note}\space\bibput{\bibE.note}\bibdot{\bibE.note}\fi
+}
+
+\def bibformatbackref pages {\space Cited on page\if {\contains{\pages}{,}}s\else\if {\contains{\pages}{–}}s\fi\fi\space\bibput{\pages}.}
+
+\def bibformatannotation a {\bibput{\a}}
+
+\def bibformatbody {
+  \set bibKind {\bibE.kind}
+  \if {\= {\bibKind} {article}}
+    \bibformatarticle
+  \else
+    \if {\contains{\words{inproceedings incollection inbook}}{\bibKind}}
+      \bibformatincollection
+    \else
+      \if {\= {\bibKind} {thesis}}\bibformatthesis\else\bibformatbook\fi
+    \fi
+  \fi
+}
+
+// One entry: its label under bib:key, then — author-year — a paragraph hanging by
+// bibhang, or — numeric — a paragraph at the list's indent with its number to the left.
+\def bibentry i {
+  \set bibK {\nth{\bibList}{\i}}
+  \set bibE {\mapget bibdb {\bibK}}
+  \set bibLab {\nth{\bibLabels}{\i}}
+  \par
+  \bibitemskip
+  \global\set currentlabel {\bibLab}
+  \global\set currentlabeltype {}
+  \global\set currentlabelname {}
+  \label{\cat{bib:}{\bibK}}
+  \noindent
+  \if {\bibauthoryear}
+    \set hangindent {\calc{bibhang}}
+    \set bibAu {}
+    \bibformatauthors
+    \if {\bibAu}
+      \bibformatyear\space\bibformattitle
+    \else
+      \bibformattitle\space\bibformatyear
+    \fi
+  \else
+    \llap{[\bibput{\bibLab}]\hskip\labelsep}
+    \bibformatauthors
+    \bibformattitle
+  \fi
+  \bibformatbody
+  \bibformatlinks
+  \if {\bibshowbackrefs}
+    \if {\maphas bibpages {\bibK}}\bibformatbackref{\mapget bibpages {\bibK}}\fi
+  \fi
+  \par
+  \if {\bibshowannotations}
+    \if {\bibE.annotation}
+      {
+        \if {\bibauthoryear}\set leftskip {\calc{bibhang}}\fi
+        \vskip 1pt
+        \noindent\bibformatannotation{\bibE.annotation}
+        \par
+      }
+    \fi
+  \fi
+}
+
+// ---- Printing the list ----------------------------------------------------------
+// printbibliography[options][title] sets the list under bibheading — a starred
+// section, or a starred chapter in a book — titled bibname, or the title given.
+// The options are words: all (every entry in the database, cited or not), backrefs
+// ("Cited on pages 4, 17."), annotations (each entry's annotation field under it, for
+// an annotated "Further reading"). So
+//     \printbibliography[all annotations][Further reading]
+// It may be used more than once; the labels are the last list's.
+\def bibbackformat lvl num ttl pg {\global\mapset bibpages {\ttl} {\pg}}
+
+\def printbibliography [what] [title] {{
+  \set bibshowbackrefs {\if {\contains{\words{\what}}{backrefs}}1\else\calc{bibbackrefs}\fi}
+  \set bibshowannotations {\if {\contains{\words{\what}}{annotations}}1\else\calc{bibannotations}\fi}
+  \if {\= {\calc{bibshowbackrefs}} {0}}\set bibshowbackrefs {}\fi
+  \if {\= {\calc{bibshowannotations}} {0}}\set bibshowannotations {}\fi
+  \bibcollect{\what}
+  \biblabels
+  \if {\bibshowbackrefs}\indexlist{bibcite}{bibbackformat}\fi
+  \if {\title}\def bibname {\title}\fi
+  \bibheading
+  \if {\bibauthoryear}\else
+    \set bibWide {\if {\> {\size{\bibList}} {9}}6\else 0\fi}
+    \set leftskip {\calc{listindent + bibWide}}
+  \fi
+  \if {\size{\bibList}}\for\bibI{\range{1}{\size{\bibList}}}{\bibentry{\bibI}}\fi
+  \par
+}}
