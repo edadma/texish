@@ -3,7 +3,7 @@ package io.github.edadma.texish.parser
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
 
-import io.github.edadma.texish.{Box, Builder, CharBox, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, Typesetter, VSpaceBox, VerticalMode}
+import io.github.edadma.texish.{Box, Builder, CharBox, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, Typesetter, VSpaceBox, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -518,6 +518,33 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       pendingSpace()
       typesetter add box
       newlineCount = 0
+
+  /** Set what `emit` produces as a hyperlink: in a box of its own, wrapped in a [[LinkBox]] to `target` — a URI, or
+    * with `internal` the name of a destination in this document — and drawn in `color` when there is one (the
+    * surrounding colour otherwise). Where a box cannot go — output suppressed while an expression is evaluated, text
+    * being captured, math — `emit` simply runs, so the text is what a non-link would have produced.
+    */
+  def link(target: String, internal: Boolean, color: Option[Color])(emit: => Unit): Unit =
+    if suppressed || capturing || typesetter.mode.isInstanceOf[MathMode] then emit
+    else
+      if typesetter.mode.isInstanceOf[VerticalMode] then typesetter.leaveVmode
+      flushPendingSpace()
+      typesetter.hbox(null)
+      typesetter.enter()
+      color.foreach(typesetter.currentColor = _)
+      emit
+      typesetter.exit()
+      val box = typesetter.mode.exit
+      if box ne null then addBox(new LinkBox(box, target, internal))
+
+  /** The colour a link is drawn in, from the variable `name` (`linkcolor` for internal links, `urlcolor` for
+    * `\href` and `\url`): unset gives `default`, an empty value the surrounding colour, anything else that colour.
+    */
+  def linkColor(name: String, default: Option[Color]): Option[Color] =
+    typesetter.get(name) match
+      case None                                             => default
+      case Some(v) if Value.display(v).trim.isEmpty         => None
+      case Some(v)                                          => Some(Color(Value.display(v).trim))
 
   /** Emit a pending interword space (from a source newline before this point) into the current paragraph now.
     * A primitive that builds a sub-box — \href, \url, \underline — pushes a fresh hbox mode and typesets its

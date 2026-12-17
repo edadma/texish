@@ -190,6 +190,130 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     },
   )
 
+  // Every cross-reference prints through this: in PDF output its text links to the label's destination (the
+  // LabelBox), drawn in `linkcolor` when that is set and in the surrounding colour otherwise, since a printed book's
+  // references look like its text. A label known only from \newlabel lives in another document, so its reference
+  // is plain text — there is nothing here to jump to.
+  def refOut(name: String, text: String): Unit =
+    if t.references.isLocal(name) then
+      handler.link(AnchorBox.labelDest(name), internal = true, handler.linkColor("linkcolor", None))(handler.text(text))
+    else handler.text(text)
+
+  // How deep the PDF outline goes: a contents line or bookmark at a level up to `outlinedepth` (default 1 — parts,
+  // chapters and sections; 2 adds subsections) becomes an outline item.
+  def inOutline(level: Int): Boolean =
+    level <= t.get("outlinedepth").flatMap(Value.number).map(_.toInt).getOrElse(1)
+
+  // \newlabel - 5 args (key, number, kind, title, page): declare a label this document does not contain, so a
+  // reference to it still prints — a fascicle names chapters printed in another. The number is what \ref prints, the
+  // kind the word \autoref puts before it ("Chapter"), the title what \nameref prints and the page what \pageref
+  // prints; any may be empty. Every argument is read verbatim. A label the document's own text declares wins over
+  // one declared here, and a reference to a declared label is not a link. `texish --write-labels` writes a file of
+  // these lines from a full render, for the parts to \include.
+  proc.registerPrimitive(
+    "newlabel",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val name   = Value.display(evalArg(proc, pos))
+        val number = proc.readRawArgument(pos).trim
+        val kind   = proc.readRawArgument(pos).trim
+        val title  = proc.readRawArgument(pos).trim
+        val page   = proc.readRawArgument(pos).trim
+
+        t.references.declareExternal(name, number, kind, title, page)
+    },
+  )
+
+  // \hyperlink - 2 args (destination, text): set the text as a link to a named destination in this document — one
+  // placed with \hypertarget, or one the engine names (a label's is `ref:<label>`, a contents line's `<list>:<index>`,
+  // which is how the contents and index link their page numbers). Drawn in `linkcolor`, or the surrounding colour.
+  // In an expression it is just its text.
+  proc.registerPrimitive(
+    "hyperlink",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val dest = Value.display(evalArg(proc, pos))
+        val body = proc.readArgument(pos)
+
+        // in an expression a body of plain text is that text exactly — a folio such as 6-2 is not a subtraction
+        val inner = body.filter { case Token.BeginGroup(_) | Token.EndGroup(_) => false; case _ => true }
+        val plain = inner.forall { case Token.Text(_, _) | Token.Space(_, _) => true; case _ => false }
+
+        if handler.outputSuppressed then
+          if plain then
+            val text = inner.map { case Token.Text(s, _) => s; case _ => " " }.mkString
+            proc.setResult(Value.Text(text))
+            handler.text(text) // still captured where text is being collected
+          else proc.processTokenList(body)
+        else handler.link(dest, internal = true, handler.linkColor("linkcolor", None))(proc.processTokenList(body))
+    },
+  )
+
+  // \hypertarget - 2 args (name, text): place a named destination here for \hyperlink to jump to, then set the text.
+  proc.registerPrimitive(
+    "hypertarget",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val name = Value.display(evalArg(proc, pos))
+        val body = proc.readArgument(pos)
+
+        t.add(new TargetBox(name))
+        proc.processTokenList(body)
+    },
+  )
+
+  // \pdfbookmark [level:<n>] title: add an item to the PDF outline (the viewer's bookmark sidebar) here, with no
+  // contents line — for a heading the contents leaves out, such as \chapter*. Level as for contents lines (part -1,
+  // chapter 0, section 1; default 0), and only up to `outlinedepth`. Numbered headings need none: their contents
+  // lines are outline items already.
+  proc.registerPrimitive(
+    "pdfbookmark",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val opts  = proc.readOptionalParams(pos)
+        val level = opts.get("level").flatMap(Value.number).map(_.toInt).getOrElse(0)
+        val title = Value.display(evalArg(proc, pos))
+
+        if inOutline(level) then t.add(new BookmarkBox(level, title))
+    },
+  )
+
+  // The text a box sets: its characters in order, a space for each space.
+  def boxText(b: Box): String = b match
+    case c: CharBox     => c.text
+    case l: LinkBox     => boxText(l.box)
+    case h: HBox        => h.boxes.map(x => if x.isSpace then " " else boxText(x)).mkString
+    case v: VerticalBox => v.boxes.map(boxText).mkString(" ")
+    case _              => ""
+
+  // \pdfinfo - 2 args (field, text): set a PDF document-information field — title, author, subject, keywords or
+  // creator. The document package's \title and \author set the first two.
+  proc.registerPrimitive(
+    "pdfinfo",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val key  = Value.display(evalArg(proc, pos)).trim.toLowerCase
+        val body = proc.readArgument(pos)
+
+        // The text may be markup — a title holding a logo — so it is typeset, but at the end of the document and
+        // into a box that is thrown away: set where \title is written, in the preamble, the box would start the
+        // content (fixing the paper size before a \geometry) and the logo's boxes could reach the page. What the
+        // box holds, its characters and its spaces, is the field's text.
+        t.endHooks += { () =>
+          val saved = handler.outputSuppressed
+          handler.suppressOutput(false)
+          t.hbox(null)
+          t.enter()
+          try proc.processTokenList(body)
+          finally
+            t.exit()
+            handler.suppressOutput(saved)
+          val box = t.mode.exit
+          t.setInfo(key, if box eq null then "" else boxText(box).replaceAll("\\s+", " ").trim)
+        }
+    },
+  )
+
   // \ref - 1 arg: print the reference text bound to a label (a section/figure number). Forward references resolve
   // on a later pass; until then, and for a name that was never labelled, it prints "??" — LaTeX's placeholder and
   // the cue to rerun.
@@ -201,7 +325,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val text = t.references.refText(name).getOrElse("??")
 
         proc.setResult(Value.Text(text))
-        proc.handler.text(text)
+        refOut(name, text)
     },
   )
 
@@ -216,7 +340,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val text = t.references.refFolio(name).getOrElse("??")
 
         proc.setResult(Value.Text(text))
-        proc.handler.text(text)
+        refOut(name, text)
     },
   )
 
@@ -230,7 +354,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val text = s"(${t.references.refText(name).getOrElse("??")})"
 
         proc.setResult(Value.Text(text))
-        proc.handler.text(text)
+        refOut(name, text)
     },
   )
 
@@ -249,7 +373,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
           case None       => text
 
         proc.setResult(Value.Text(out))
-        proc.handler.text(out)
+        refOut(name, out)
     },
   )
 
@@ -263,7 +387,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val text = t.references.refName(name).getOrElse("??")
 
         proc.setResult(Value.Text(text))
-        proc.handler.text(text)
+        refOut(name, text)
     },
   )
 
@@ -279,7 +403,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val number = Value.display(evalArg(proc, pos))
         val title  = Value.display(evalArg(proc, pos))
 
-        t.add(new TocMarkBox(list, level, number, title))
+        t.add(new TocMarkBox(list, level, number, title, list == "toc" && inOutline(level)))
     },
   )
 
@@ -293,7 +417,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val number = Value.display(evalArg(proc, pos))
         val title  = Value.display(evalArg(proc, pos))
 
-        t.add(new TocMarkBox("toc", level, number, title))
+        t.add(new TocMarkBox("toc", level, number, title, inOutline(level)))
     },
   )
 
@@ -303,14 +427,20 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // macro{level}{number}{title}{page}, where page is the folio as printed (the \thepage expansion when the entry's
   // page shipped). On the first pass a list is empty, so this emits nothing and the contents simply appear once the
   // document has been set through.
+  //
+  // The page each line is handed is a \hyperlink to the line's TocMarkBox, so in PDF output a contents page number
+  // jumps to its heading; it sets exactly as the bare folio would.
+  def pageLink(list: String, index: Int, folio: String): String =
+    s"\\hyperlink{${t.references.entryDest(list, index)}}{$folio}"
+
   def contentsListPrimitive(list: String, formatMacro: String): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val entries = t.references.list(list)
 
         if entries.nonEmpty then
-          val src = entries
-            .map(e => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${e.folio}}")
+          val src = entries.zipWithIndex
+            .map((e, i) => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${pageLink(list, i, e.folio)}}")
             .mkString
 
           proc.processContent(src)
@@ -335,8 +465,8 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val entries     = t.references.list(list)
 
         if entries.nonEmpty then
-          val src = entries
-            .map(e => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${e.folio}}")
+          val src = entries.zipWithIndex
+            .map((e, i) => s"\\$formatMacro{${e.level}}{${e.number}}{${e.title}}{${pageLink(list, i, e.folio)}}")
             .mkString
 
           proc.processContent(src)
@@ -377,7 +507,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
           val src  = new StringBuilder
           var last = Option.empty[String]
 
-          for line <- IndexBuilder.lines(refs) do
+          for line <- IndexBuilder.lines(refs, Some(i => t.references.entryDest(list, i))) do
             for gm <- groupMacro; g <- line.group if !last.contains(g) do
               src ++= s"\\$gm{$g}"
               last = Some(g)

@@ -14,6 +14,7 @@ texish [options] [input-file]
   -t, --type <pdf | png>        output type (default: pdf)
   -p, --paper <name | WxH>      paper size (default: letter)
   -r, --resolution <sd|hd|fhd|dpi>  PNG device resolution (default: hd)
+      --write-labels <file>     also write every label as \newlabel lines, for a part of the work to \include
 ```
 
 `--paper` takes every size `\geometry paper:` does: the named sheets (`letter`, `legal`, `a3`–`a6`,

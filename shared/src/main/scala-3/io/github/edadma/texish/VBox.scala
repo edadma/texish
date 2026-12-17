@@ -24,11 +24,17 @@ abstract class VerticalBox(rawBoxes: Seq[Box]) extends ContentBox:
 
     var currentY = if boxes.isEmpty then y else y - ascent + boxes.head.ascent
     var list     = boxes
+    // the top of the last box drawn that has height, where an anchor after it puts its destination
+    var lastTop = y - ascent
 
     while list.nonEmpty do
       val box = list.head
 
-      box.draw(t, x, currentY)
+      box match
+        case a: AnchorBox => a.drawAnchor(t, x, lastTop)
+        case _ =>
+          box.draw(t, x, currentY)
+          if !box.isSpace && box.height > 0 then lastTop = currentY - box.ascent
       currentY += box.descent
 
       val tail = list.tail

@@ -231,9 +231,26 @@
   \def thechapter {\Alph{\value{chapter}}}
 }
 
+// A chapter with no number has no contents line, but it is still listed in the PDF
+// outline (the viewer's bookmark sidebar) — the introduction, the solutions, the
+// bibliography and the index all are. In the back matter of a book with parts it is
+// listed beside the parts rather than inside the last of them.
+\def chapterbookmark t {
+  \if {\= {\calc{chapnumbered}} {1}}
+    \pdfbookmark{\t}
+  \else
+    \if {\> {\value{part}} {0}}
+      \pdfbookmark level:-1 {\t}
+    \else
+      \pdfbookmark{\t}
+    \fi
+  \fi
+}
+
 \def chapter * t {
   \openpage
   \vskip 36pt
+  \global\set chapnumber {0}
   \if {\= {\calc{chapnumbered}} {1}}
     \if {\star}
     \else
@@ -241,10 +258,14 @@
       \leftline{\font lmroman 14 bold \chaptername \thechapter}
       \vskip 8pt
       \headingmeta{0}{\thechapter}{\chaptername}{\t}
+      \global\set chapnumber {1}
     \fi
   \fi
   \leftline{\font lmroman 24 bold \t}
   \global\set chaptertitle {\detokenize{\t}}
+  \if {\= {\calc{chapnumber}} {0}}
+    \chapterbookmark{\t}
+  \fi
   \mark{\t}
   \submark{}
   \vskip 20pt plus 4pt minus 2pt
@@ -330,5 +351,10 @@
   \listoftables
 }
 \def bibname {Bibliography}
+
+// A printed book's web addresses look like its text: \href and \url draw in the
+// surrounding colour (set urlcolor, or linkcolor for internal links, to colour them
+// for a screen edition).
+\set urlcolor {}
 \def bibheading {\chapter*{\bibname}}
 \def indexheading {\chapter*{\indextitle}}

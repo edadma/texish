@@ -24,6 +24,7 @@ private case class Config(
     typ: String = "pdf",
     paper: String = "letter",
     resolution: String = "hd",
+    writeLabels: Option[String] = None,
 )
 
 private def fail(msg: String): Nothing =
@@ -72,6 +73,13 @@ private def fail(msg: String): Nothing =
           case _ => failure("resolution must be 'sd', 'hd', 'fhd', or a positive DPI number")
         }
         .text("PNG device resolution: a named size or a DPI number (72 = one pixel per point; default: hd)"),
+      opt[String]("write-labels")
+        .valueName("<file>")
+        .action((x, c) => c.copy(writeLabels = Some(x)))
+        .text(
+          "also write every label the document declares, as \\newlabel lines, to <file> — for a document holding part " +
+            "of the work (a fascicle) to \\include, so its references to the rest still print",
+        ),
       help("help").text("prints this usage text"),
       version("version").text("prints the current version"),
     )
@@ -114,8 +122,18 @@ private def render(config: Config): Unit =
     config.input.flatMap(p => Option(new java.io.File(p).getAbsoluteFile.getParent)).getOrElse(".")
 
   config.typ match
-    case "pdf" => renderPdf(source, ensureExtension(base, "pdf"), config.paper, baseDir, config.input.orNull)
-    case "png" => renderPng(source, base, config.paper, config.resolution, baseDir, config.input.orNull)
+    case "pdf" =>
+      renderPdf(source, ensureExtension(base, "pdf"), config.paper, baseDir, config.input.orNull, config.writeLabels)
+    case "png" =>
+      renderPng(source, base, config.paper, config.resolution, baseDir, config.input.orNull, config.writeLabels)
+
+/** Write the final pass's labels as a labels file (`--write-labels`). */
+private def writeLabelsFile(t: Typesetter, file: Option[String]): Unit =
+  for f <- file do
+    val w = new java.io.PrintWriter(f, "UTF-8")
+    try w.print(t.references.labelsFile)
+    finally w.close()
+    println(s"wrote $f")
 
 /** Build a typesetter, feed it the document, and flush it. The engine ships only primitives; higher-level
   * macros (logos, sectioning, lists, …) come from a format the document includes itself. */
@@ -135,6 +153,7 @@ private[texish] def renderPdf(
     paper: String,
     baseDir: String = ".",
     sourceName: String | Null = null,
+    writeLabels: Option[String] = None,
 ): Unit =
   val t =
     try
@@ -157,6 +176,7 @@ private[texish] def renderPdf(
         new java.io.File(output).delete()
         throw e
 
+  writeLabelsFile(t, writeLabels)
   t.destroy()
   println(s"wrote $output")
 
@@ -167,6 +187,7 @@ private[texish] def renderPng(
     resolution: String,
     baseDir: String = ".",
     sourceName: String | Null = null,
+    writeLabels: Option[String] = None,
 ): Unit =
   val dpi =
     resolution match
@@ -184,6 +205,8 @@ private[texish] def renderPng(
     t.resizePaper(w, h)
     t
   }(typeset(_, source, baseDir, sourceName))
+
+  writeLabelsFile(t, writeLabels)
 
   // each shipped page is its own ARGB32 surface; write one PNG per page
   val pages = t.getDocument.printedPages

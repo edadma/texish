@@ -113,6 +113,41 @@ into the matching list — and `\listoffigs` / `\listoftabs` add an unnumbered h
 \listoffigs
 ```
 
+### Links and the PDF outline
+
+In PDF output every cross-reference is a link: `\ref`, `\autoref`, `\pageref`, `\nameref`,
+`\eqref` and `\cite` jump to their label, a contents line's page number to its heading, and an index
+page number to the place the term was marked. A printed book wants its links to look like its text,
+so they carry no box and no colour; `\set linkcolor {blue}` colours them for a screen edition (and
+`\set urlcolor {…}` does the same for `\href` and `\url`, which the article format draws blue and the
+book format in the text colour). `\hypertarget{name}{text}` and `\hyperlink{name}{text}` make links of
+your own.
+
+The PDF viewer's sidebar lists the outline: every part, chapter and section that has a contents
+line, nested, plus the headings the contents leaves out — the book's unnumbered chapters (an
+introduction, the bibliography, the index) and the article's `\section*` — which file a
+`\pdfbookmark` instead. `\set outlinedepth {2}` adds subsections. `\title` and `\author` also set
+the PDF's Title and Author.
+
+### Labels from another document
+
+A book published in parts (fascicles) refers to chapters a given part does not print. Declare those
+labels up front with `\newlabel{name}{number}{kind}{title}{page}` and the references print as if the
+chapter were there; a label the document itself declares always wins, and a reference to a declared
+label is plain text rather than a link. Rather than writing the lines by hand, render the whole book
+once with `--write-labels`, which writes every label as a `\newlabel` line, and `\include` that
+file in each part:
+
+```texish
+\newlabel{ch:functions}{3}{Chapter}{Functions and Their Design}{57}
+
+see \autoref{ch:functions}, \nameref{ch:functions}   // see Chapter 3, Functions and Their Design
+```
+
+```sh
+texish --write-labels labels.texish main.texish
+```
+
 ## Lists
 
 Lists nest, and the markers hang to the left of the text so wrapped lines align under the

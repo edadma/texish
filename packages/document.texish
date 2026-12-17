@@ -113,8 +113,8 @@
 \def doctitle {}
 \def docauthor {}
 \def docdate {}
-\def title t {\def doctitle {\t}}
-\def author a {\def docauthor {\a}}
+\def title t {\def doctitle {\t}\pdfinfo{title}{\t}}
+\def author a {\def docauthor {\a}\pdfinfo{author}{\a}}
 \def date d {\def docdate {\d}}
 
 \def maketitle {
@@ -200,6 +200,7 @@
   \vskip 14pt plus 3pt minus 1pt
   \submark{\t}
   \if {\star}
+    \pdfbookmark level:1 {\t}
     \leftline{\font lmroman 14 bold \t}
   \else
     \stepcounter{section}
