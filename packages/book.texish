@@ -211,7 +211,9 @@
 // large title and steps the chapter counter (which resets the section, figure and
 // table counters under it); in front and back matter the number line is dropped and
 // the counter left alone. Either way the title is recorded as a page mark, so the
-// running head names whichever chapter a page belongs to.
+// running head names whichever chapter a page belongs to. The title's source is also
+// kept in the variable chaptertitle, for a package that names the current chapter
+// later on (the solutions package heads each chapter's solutions with it).
 \def thechapter {\arabic{\value{chapter}}}
 
 // The word a numbered chapter is announced by, and the form of its number. Both are
@@ -242,6 +244,7 @@
     \fi
   \fi
   \leftline{\font lmroman 24 bold \t}
+  \global\set chaptertitle {\detokenize{\t}}
   \mark{\t}
   \submark{}
   \vskip 20pt plus 4pt minus 2pt

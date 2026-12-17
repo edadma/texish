@@ -1,0 +1,134 @@
+// solutions — exercises whose solutions are printed together at the back of the book,
+// in the manner of LaTeX's answers, exsheets and xsim packages.
+//
+//     \use{book}
+//     \use{theorem}
+//     \use{solutions}
+//     \newtheorem{exercise}{Exercise}[section]
+//
+//     \begin{exercise}
+//     Write a function that reverses a list.
+//     \end{exercise}
+//     \begin{solution}
+//     Fold from the left, consing each element:
+//     \code[avin]{def reverse(xs) = xs.foldLeft(Nil)((acc, x) => x :: acc)}
+//     \end{solution}
+//
+//     \backmatter
+//     \chapter{Solutions}
+//     \printsolutions
+//
+// The solution environment is written beside its exercise — after it, or inside it at
+// the end of its text — and its body is not set there. It is read raw, exactly as
+// written, and kept with the number of the exercise it follows; \printsolutions sets
+// every kept solution in order, under a heading for each chapter
+// ("Chapter 8 · Lists"), each run in after its exercise's number and the page the
+// exercise is on. Because a body is kept as text and read again as input when it is
+// printed, a solution may hold anything a chapter can: paragraphs, lists, math, and
+// code listings written with the code command or the code environment, whose bodies
+// are themselves read raw. An exercise with no solution simply has none printed.
+//
+// The engine pieces it is built from are general: newrawenvironment declares an
+// environment whose body arrives as text in the variable rawbody, and scantokens reads
+// a text as fresh input in place.
+//
+// Each solution carries two labels, solex<n> at the exercise and solans<n> at the
+// printed solution, so the references run both ways and resolve across passes like
+// any other pageref.
+
+// ---- Settings ------------------------------------------------------------------
+// The number a solution is filed under is solutionexercisenumber: the number the
+// theorem package gave the latest theorem-style environment (its thmnumber, "8.2.3"),
+// which is the exercise the solution follows or sits in. So whatever numbering the
+// newtheorem declaration chose is what the solution shows. Redefine it for another
+// scheme.
+//
+// solutionmarkers turns on a reference at the exercise to its solution's page. It is
+// off by default: in a book whose every exercise has a solution, the back matter is
+// where a reader already looks, and a note under every exercise is clutter. When on,
+// solutionmarker sets the note where the solution environment is written — so write
+// the solution inside its exercise, at the end of its text, for the note to run on
+// from the last line.
+\global\set solutionmarkers {0}
+
+\def solutionexercisenumber {\thmnumber}
+
+\def solutionmarker lbl {\space{\itshape (Solution on page \pageref{\lbl}.)}}
+
+// ---- Storing -------------------------------------------------------------------
+// Five parallel sequences, one item per solution: the body as written, the exercise's
+// number, and the chapter it belongs to — its name word, number and title source, and
+// a key joining the three so \printsolutions can tell where one chapter's solutions
+// end. Only the book package records a chapter title; without one the key is empty
+// and the solutions are printed under no headings.
+\newcounter{solutionno}
+\global\set solbodies {\seq{}}
+\global\set solnumbers {\seq{}}
+\global\set solgroups {\seq{}}
+\global\set solgnames {\seq{}}
+\global\set solgnums {\seq{}}
+\global\set solgtitles {\seq{}}
+
+\def solutionrecordgroup {
+  \set solgname {}
+  \set solgnum {}
+  \set solgtitle {}
+  \set solgkey {}
+  \if {\chaptertitle}
+    \set solgtitle {\chaptertitle}
+    \if {\= {\calc{chapnumbered}} {1}}\set solgname {\chaptername}\set solgnum {\thechapter}\fi
+    \set solgkey {\cat{\solgname}{\cat{/}{\cat{\solgnum}{\cat{/}{\solgtitle}}}}}
+  \fi
+}
+
+\def solutionstore {
+  \stepcounter{solutionno}
+  \set solid {\arabic{\value{solutionno}}}
+  \solutionrecordgroup
+  \global\set solbodies {\append{\solbodies}{\rawbody}}
+  \global\set solnumbers {\append{\solnumbers}{\solutionexercisenumber}}
+  \global\set solgroups {\append{\solgroups}{\solgkey}}
+  \global\set solgnames {\append{\solgnames}{\solgname}}
+  \global\set solgnums {\append{\solgnums}{\solgnum}}
+  \global\set solgtitles {\append{\solgtitles}{\solgtitle}}
+  \label{\cat{solex}{\solid}}
+  \if {\solutionmarkers}\solutionmarker{\cat{solans}{\solid}}\fi
+}
+
+\newrawenvironment solution {\solutionstore}
+
+// ---- Printing ------------------------------------------------------------------
+// solutionsgroupformat heads each chapter's solutions — name, number and title, the
+// title read again as source since it may hold markup — and solutionformat begins
+// each solution: a run-in bold "Exercise 8.2.3" with the exercise's page after it,
+// the solution's text following on the same line. Redefine either for another look;
+// solutionformat takes the number and the label of the exercise, whose page is
+// \pageref of that label.
+\def solutionsgroupformat name num title {
+  \par
+  \vskip 14pt plus 4pt
+  \noindent{\bfseries \if {\num}\name\space\num\space·\space\fi\scantokens{\title}}\par
+  \nobreak
+  \vskip 4pt
+}
+
+\def solutionformat num lbl {
+  \par
+  \vskip 6pt plus 2pt
+  \noindent{\bfseries Exercise\space\num}\space(page\space\pageref{\lbl})\quad
+}
+
+\def solutionprint i {
+  \set solG {\nth{\solgroups}{\i}}
+  \if {\= {\solG} {\solutionlastgroup}}\else\solutionsgroupformat{\nth{\solgnames}{\i}}{\nth{\solgnums}{\i}}{\nth{\solgtitles}{\i}}\global\set solutionlastgroup {\solG}\fi
+  \solutionformat{\nth{\solnumbers}{\i}}{\cat{solex}{\i}}
+  \label{\cat{solans}{\i}}
+  \scantokens{\trim{\nth{\solbodies}{\i}}}
+  \par
+}
+
+\def printsolutions {
+  \global\set solutionlastgroup {}
+  \if {\size{\solbodies}}\for\solI{\range{1}{\size{\solbodies}}}{\solutionprint{\solI}}\fi
+  \par
+}
