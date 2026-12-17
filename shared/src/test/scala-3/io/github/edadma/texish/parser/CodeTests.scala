@@ -152,6 +152,29 @@ class CodeTests extends AnyFreeSpec with Matchers:
     }
   }
 
+  "avin" - {
+    "is bundled" in {
+      CodeHighlight.availableLanguages should contain("avin")
+    }
+
+    "distinguishes keywords, strings, interpolations and comments" in {
+      val (t, proc) = fixture()
+      proc.process("\\code[avin]{val s = s\"a${x}b\" // note\nwhile x do match}")
+      val theme = io.github.edadma.highlighter.Theme.OneLight
+      val first = lineBoxes(t).head.boxes.map(_.asInstanceOf[CharBox])
+      val kw    = first.find(_.text == "val").getOrElse(fail("no 'val' run")).color
+      val str   = first.find(_.text.contains("b")).getOrElse(fail("no string run")).color
+      val com   = first.find(_.text.contains("note")).getOrElse(fail("no comment run")).color
+      com shouldBe Color(theme.comment)
+      kw should not be com
+      str should not be kw
+      first.find(_.text.contains("$")).getOrElse(fail("no interpolation run")).color should not be str
+      val second = lineBoxes(t)(1).boxes.map(_.asInstanceOf[CharBox])
+      second.find(_.text == "while").getOrElse(fail("no 'while'")).color shouldBe kw
+      second.find(_.text == "match").getOrElse(fail("no 'match'")).color shouldBe kw
+    }
+  }
+
   "the print theme" - {
     val source = "val s = \"hi\" // note"
 
