@@ -109,6 +109,52 @@ The file \mono{document.texish} defines \mono{\\maketitle}.
 Because the mono face is cut to sit with the roman body, the code matches the text around
 it rather than looming over it.
 
+## Code listings
+
+`\code[language]{…}` and the `code` environment set a listing one source line per output line,
+syntax-highlighted; the `verbatim` environment sets text literally, which suits a program's output.
+Out of the box a listing is set at the running size with no space or decoration around it. A book
+styles its listings once, near the top, with `\set` — the `code…` variables for code and the
+`verbatim…` ones for output (the full table is under *Listing style* in the command reference):
+
+```texish
+\set codesize 8.5            // code at 8.5pt under a 10pt body
+\set codeleading 10.5
+\set codeabove 6
+\set codebelow 6
+\set codebackground {#f2f2f2} // a light tint, with a hairline frame
+\set codeframe {#b0b0b0}
+\set codeminlines 2          // never strand one line at a page break
+
+\set verbatimsize 8.5        // program output: same size, a bar down the left instead
+\set verbatimleading 10.5
+\set verbatimbar {#606060}
+\set verbatimpadding 6
+```
+
+A decorated listing spans the measure and may break across pages between any two lines; each piece
+keeps its tint and side rules, and is left open at the break, the usual sign that a block continues
+overleaf. `codeminlines 2` forbids the breaks that would leave a single line of a listing alone at
+the foot or head of a page.
+
+A listing is part of the paragraph around it, as with LaTeX's `listings`: text written straight
+after it — no blank line — is the rest of the paragraph that introduced it and starts flush; after a
+blank line it is a new paragraph and is indented. (As everywhere in texish, a line holding only `}`
+counts as blank.) The text after a listing is spaced and led exactly as the text before it. So:
+
+```texish
+The loop doubles each number:
+\begin{code}
+for x in xs do println(2 * x)
+\end{code}
+and stops at the end of the list.   // flush: the sentence goes on
+
+That is all a loop is.               // indented: a new paragraph
+```
+
+A line too wide for the measure is set as written, running into the margin, and texish warns
+`overfull listing line N` with the line's start, as it does for an overfull `\hbox`.
+
 ## Subscripts and superscripts
 
 `\textsub` and `\textsup` set a subscript or superscript in running text, sized from the

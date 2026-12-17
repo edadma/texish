@@ -3,7 +3,7 @@ package io.github.edadma.texish.parser
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
 
-import io.github.edadma.texish.{Box, Builder, CharBox, CodeHighlight, CodeRun, CodeStyle, Font, HBox, HSpaceBox, HorizontalMode, MathMode, MathStyle, Mode, ParagraphMode, PictureMode, Typesetter, VerticalMode}
+import io.github.edadma.texish.{Box, Builder, CharBox, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, Typesetter, VSpaceBox, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -167,9 +167,17 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     if capturing then captureSink.nn.append("\n")
     else if !suppressed then
       typesetter.mode match
+        case _: VerticalMode if afterListing > 0 =>
+          // After a listing: the first break ends the listing's own line; if the next line is blank, the text
+          // after it is a new paragraph and indented. Any other line in between ends the watch.
+          if afterListing == 1 then afterListing = 2
+          else
+            if !lineHasContent then typesetter.indentParagraph = true
+            afterListing = 0
         case _: HorizontalMode if newlineCount == 0 || !(typesetter.mode eq pendingNewlineMode) =>
           // the first line break in this paragraph: one pending from a paragraph that has since closed (a box
           // body's last line, say) is stale and says nothing about whether this line is blank
+          afterListing = 0
           newlineCount = 1
           pendingNewlineMode = typesetter.mode
         case _: HorizontalMode if newlineCount == 1 && lineHasContent =>
@@ -226,7 +234,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
         case "code" => placeCode(varString("codelang"), body, null, from)
         case _ =>
           // verbatim: the typewriter role of the current family, one uncoloured run per source line
-          placeLines(() => typesetter.mono(), verbatimLines(body).map(line => Seq(plainRun(line))))
+          placeLines(() => typesetter.mono(), verbatimLines(body).map(line => Seq(plainRun(line))), "verbatim")
 
   /** Typeset a code listing: each source line on its own output line, set in the JetBrains Mono code face with
     * leading and interior spaces preserved and no line breaking. With a `lang` the body is syntax-highlighted
@@ -253,22 +261,75 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
   /** A run of unhighlighted text: the running ink, the regular cut. */
   private def plainRun(text: String): CodeRun = CodeRun(text, CodeStyle(typesetter.currentColor))
 
-  /** Stack a block of pre-styled lines onto the vertical list as fixed-line boxes: close any open paragraph,
-    * select the listing font, then add one HBox per line of runs (an empty line gets a single space so it still
-    * occupies a line), and restore the running font. A run styled bold or italic is set in that cut of the listing
-    * font's family, at its size; where the family has no such cut the font substitution falls back to the nearest
-    * one it has. No line breaking — one input line is one output line; leading spaces survive because each run is
-    * set as a literal fixed-width string. */
-  private def placeLines(selectFont: () => Unit, lines: Seq[Seq[CodeRun]]): Unit =
-    val t = typesetter
-    t.paragraph() // close any open paragraph: the block rides the vertical list
-    resetNewlineCount()
-    val saved = t.currentFont
-    selectFont()
-    val base = t.currentFont
-    val cuts = mutable.Map[(Boolean, Boolean), Font]()
+  /** A listing's look, read from document variables when it is set, under a prefix naming the family: `code…`
+    * for `\code` and the `code` environment, `verbatim…` for the `verbatim` environment (so program output can be
+    * styled apart from the code that prints it). The families are independent — nothing falls back from one to
+    * the other. Every setting is unset by default, and with all of them unset a listing is set as it always was: at
+    * the running size, nothing around it. A per-listing look is a group: `{\set codebackground … \code{…}}`.
+    *
+    * `size` the listing face's size in points (default: the running size); `leading` its baseline-to-baseline
+    * distance (default 1.2 × the listing size); `above`/`below` extra space before and after; `background`,
+    * `frame`, `bar` decoration colours (`none` or unset: off); `framewidth` (0.4pt), `barwidth` (2pt), `padding`
+    * (4pt when decorated) their geometry; `minlines` the fewest lines a page break may leave of a listing at either
+    * end (default 1: no control). */
+  private case class ListingStyle(
+      size: Option[Double],
+      leading: Option[Double],
+      above: Double,
+      below: Double,
+      background: Color | Null,
+      frame: Color | Null,
+      frameWidth: Double,
+      bar: Color | Null,
+      barWidth: Double,
+      padding: Double,
+      minLines: Int,
+  ):
+    def decorated: Boolean = background != null || frame != null || bar != null
 
-    def fontFor(style: CodeStyle): Font =
+    /** The text's distance from the strip's left and right edges. */
+    def leftInset: Double =
+      if !decorated then 0
+      else (if bar != null then barWidth else if frame != null then frameWidth else 0.0) + padding
+    def rightInset: Double = if !decorated then 0 else (if frame != null then frameWidth else 0.0) + padding
+
+  private def listingStyle(family: String): ListingStyle =
+    def opt(name: String): Option[Double] = typesetter.get(family + name).flatMap(Value.number)
+    def colour(name: String): Color | Null =
+      varString(family + name) match
+        case "" | "none" => null
+        case c           => Color(c)
+    val background = colour("background")
+    val frame      = colour("frame")
+    val bar        = colour("bar")
+    val decorated  = background != null || frame != null || bar != null
+    ListingStyle(
+      size = opt("size"),
+      leading = opt("leading"),
+      above = opt("above").getOrElse(0),
+      below = opt("below").getOrElse(0),
+      background = background,
+      frame = frame,
+      frameWidth = opt("framewidth").getOrElse(0.4),
+      bar = bar,
+      barWidth = opt("barwidth").getOrElse(2.0),
+      padding = opt("padding").getOrElse(if decorated then 4.0 else 0.0),
+      minLines = opt("minlines").fold(1)(_.round.toInt),
+    )
+
+  /** What selecting the listing face (and its `leading`) sets, and so what a listing restores when it ends:
+    * `selectFont` re-derives the leading and the interword glue from the face it selects. */
+  private val ListingFaceVars = Seq("baselineskip", "spaceskip", "xspaceskip")
+
+  /** The watch for a blank line after a listing, which leaves the paragraph indent off: 0 none, 1 the listing's
+    * own source line has not ended yet, 2 it has — a blank line now turns the following paragraph's indent back on. */
+  private var afterListing = 0
+
+  /** The listing face's bold/italic cuts, made on demand from `base`. */
+  private def cutsOf(base: Font): CodeStyle => Font =
+    val t    = typesetter
+    val cuts = mutable.Map[(Boolean, Boolean), Font]()
+    style =>
       if !style.bold && !style.italic then base
       else
         cuts.getOrElseUpdate(
@@ -280,13 +341,90 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
           ),
         )
 
-    for runs <- lines do
-      val nonEmpty = runs.filter(_.text.nonEmpty)
-      val boxes: Seq[Box] =
-        if nonEmpty.isEmpty then Seq(new CharBox(t, " ", base, t.currentColor))
-        else nonEmpty.map(run => new CharBox(t, run.text, fontFor(run.style), run.color))
-      t add new HBox(boxes)
-    t.currentFont = saved
+  /** One line's runs as boxes in the listing face; an empty line is a single space so it still occupies a line. */
+  private def lineContent(runs: Seq[CodeRun], base: Font, fontFor: CodeStyle => Font): Seq[Box] =
+    val nonEmpty = runs.filter(_.text.nonEmpty)
+    if nonEmpty.isEmpty then Seq(new CharBox(typesetter, " ", base, typesetter.currentColor))
+    else nonEmpty.map(run => new CharBox(typesetter, run.text, fontFor(run.style), run.color))
+
+  /** Warn, as an overfull \hbox does, when a listing line is wider than the room it has. Warning only. */
+  private def checkOverfull(index: Int, runs: Seq[CodeRun], content: Seq[Box], room: Double): Unit =
+    val by = content.map(_.width).sum - room
+    if by > 0.01 then
+      val text = runs.map(_.text).mkString
+      val shown = if text.length > 40 then text.take(40) + "…" else text
+      typesetter.warnAt(f"""overfull listing line ${index + 1} ($by%.2fpt too wide): "$shown"""", null)
+
+  /** Stack a block of pre-styled lines onto the vertical list, in the look its `family` settings ask for (see
+    * [[ListingStyle]]). With no setting in force: one natural-height HBox per line, spaced by the listing face's own
+    * leading, no space or decoration around it.
+    *
+    * Everything the face switch sets — the leading, the rigid monospace interword glue — is put back when the
+    * listing ends; before, they leaked into every later paragraph of the enclosing group, which then set its spaces
+    * at the code face's rigid width. The face is sized and led as asked;
+    * `above` space goes before; decorated lines become [[ListingStrip]]s spanning the measure, strutted to exactly
+    * one leading so their slices touch; breaks inside the first and last `minlines - 1` lines are forbidden by
+    * penalties; then `below` space. A run styled bold or italic is set in that cut of the listing face. No line
+    * breaking — one input line is one output line, set as literal fixed-width runs so leading spaces survive; a line
+    * wider than the measure (less the decoration's insets) is reported as an overfull listing line.
+    *
+    * A listing is part of the paragraph around it, as in LaTeX's listings: text written straight after it carries
+    * on, flush; after a blank line it is a new paragraph, indented (see `afterListing`).
+    *
+    * Line numbers and a caption, when they come, belong here: a number is one more box at the head of each line's
+    * content (inside the inset), a caption a box before or after the stack, kept to it by a penalty like the ones
+    * `minlines` adds. */
+  private def placeLines(selectFont: () => Unit, lines: Seq[Seq[CodeRun]], family: String = "code"): Unit =
+    val style = listingStyle(family)
+    val t     = typesetter
+    t.paragraph() // close any open paragraph: the block rides the vertical list
+    resetNewlineCount()
+    if style.above != 0 then t add VSpaceBox(style.above)
+    // Not a group (t.enter/exit): a page can ship out while the lines are added, and what its head and foot set
+    // would be lost when the group closed. Only what the face switch sets is put back.
+    val savedFont = t.currentFont
+    val savedVars = ListingFaceVars.map(n => n -> t.get(n))
+    selectFont()
+    for size <- style.size do t.selectFont(t.currentFont.typeface, size, t.currentFont.style)
+    for lead <- style.leading do t.set("baselineskip", Glue(lead))
+    val base    = t.currentFont
+    val fontFor = cutsOf(base)
+    val hsize   = t.getNumber("hsize")
+    val room    = hsize - style.leftInset - style.rightInset
+    val n       = lines.length
+    val keep    = style.minLines max 1
+    val edge    = if style.decorated then style.padding + (if style.frame != null then style.frameWidth else 0.0) else 0.0
+    val strut   = t.strut
+
+    for (runs, i) <- lines.zipWithIndex do
+      val content = lineContent(runs, base, fontFor)
+      checkOverfull(i, runs, content, room)
+      if i > 0 && (i < keep || n - i < keep) then t add new Penalty(Penalty.Inhibit)
+      if style.decorated then
+        val inner = new HBox(content)
+        t add new ListingStrip(
+          inner,
+          hsize,
+          style.leftInset,
+          strut.ascent,
+          strut.descent,
+          if i == 0 then edge else 0.0,
+          if i == n - 1 then edge else 0.0,
+          style.background,
+          style.frame,
+          style.frameWidth,
+          style.bar,
+          style.barWidth,
+          first = i == 0,
+          last = i == n - 1,
+        )
+      else t add new HBox(content)
+
+    t.currentFont = savedFont // the running font, leading and interword glue again
+    for case (name, Some(v)) <- savedVars do t.set(name, v)
+    if style.below != 0 then t add VSpaceBox(style.below)
+    t.indentParagraph = false
+    afterListing = 1
 
   /** A variable's value as a trimmed string, or "" if it is unset — for reading the `codelang` / `codetheme`
     * selections that a `\code` block consults. */
