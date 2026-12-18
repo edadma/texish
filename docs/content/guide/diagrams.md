@@ -18,7 +18,7 @@ Everything is declared inside a [`\picture`](/guide/graphics/): open one, declar
 edges into it, and the whole diagram is a single box that flows in the text.
 
 ```texish
-\picture width:3.4in height:2.6in {
+\picture {
   \node{start}{at 1.2in 2.2in}{Begin}
   \node[diamond]{check}{below start}{ok?}
   \node{done}{below check 40}{Finish}
@@ -105,7 +105,7 @@ of a back-and-forth pair the **same** bend and they separate into two arcs inste
 one arrow over another.
 
 ```texish
-\picture width:4.6in height:1in {
+\picture {
   \node[circle]{sum}{at 0.5in 0.5in}{$\Sigma$}
   \node{ctrl}{right sum 40}{Controller}
   \node{plant}{right ctrl 40}{Plant}
@@ -160,7 +160,7 @@ It draws nothing of its own — each command maps to a `diagram` node or edge.
 Each role takes the same arguments as `\node` — a name, a placement and a label.
 
 ```texish
-\picture width:3in height:4in {
+\picture {
   \start{begin}{at 1.2in 3.6in}{Start}
   \io{read}{below begin}{Read $n$}
   \decision{check}{below read}{$n > 0$?}
@@ -192,7 +192,7 @@ The `automaton` package gives the circle and the edges their finite-state-machin
 | `\loopabove {name} {symbol}` | a self-transition (a loop above the state) |
 
 ```texish
-\picture width:5in height:1.7in {
+\picture {
   \state{q0}{at 0.7in 0.7in}{$q_0$}
   \state{q1}{right q0 78}{$q_1$}
   \accepting{q2}{right q1 78}{$q_2$}
@@ -231,7 +231,7 @@ rectangle, a relationship a diamond, an attribute an ellipse, joined by undirect
 | `\connecttotal [cardinality] {a} {b}` | a double line (total participation) |
 
 ```texish
-\picture width:4.4in height:2in {
+\picture {
   \keyattribute{ssn}{at 0.5in 1.7in}{ssn}
   \entity{emp}{at 1.1in 1in}{Employee}
   \relationship{wf}{right emp 60}{Works For}
@@ -257,9 +257,11 @@ document format does for you) to keep natural spacing:
 \set raggedbottom {1}
 ```
 
-To centre a figure, an `\hbox` with `\hfil` on each side does it:
+To centre a figure, an `\hbox` with `\hfil` on each side does it. Leave out the picture's
+`width:` and `height:` so its box is exactly the drawing, nodes, labels and arrowheads
+included; a hand-measured size centres the box, not what is drawn in it:
 
 ```texish
 \def centerline c {\hbox to:\hsize {\hfil\c\hfil}}
-\centerline{\picture width:3in height:2in { … }}
+\centerline{\picture { … }}
 ```

@@ -773,7 +773,7 @@ the back, `duplexshift:<len>` pulls every front side that far left to bring the 
 | `\image{path}` | place an image at its natural size; like `\includegraphics` and `\usebitmap`, between paragraphs it begins one |
 | `\defbitmap{name}{w}{h}{depth}{base64}` | define an inline bitmap from embedded data (so a package can carry a glyph) |
 | `\usebitmap width:… height:… {name}` | place a bitmap defined by `\defbitmap` |
-| `\picture width:… height:… {…}` | open a vector-graphics drawing |
+| `\picture {…}` | open a vector-graphics drawing, its box the size of its ink; `width:` / `height:` fix a size and keep the document's coordinates on that axis (ink spilling past a fixed size is reported), `padding:` adds space round the ink |
 
 The drawing commands available inside `\picture` (paths, shapes, strokes, fills, transforms, text,
 arrows) are listed in the [drawing reference](../drawing/).

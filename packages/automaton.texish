@@ -8,7 +8,7 @@
 // self-transition is a loop, and a pair of opposite transitions are drawn as two curved
 // arcs that separate instead of overlapping. Everything is declared inside a \picture:
 //
-//     \picture width:3.4in height:1.4in {
+//     \picture {
 //       \state{q0}{at 0.5in 0.7in}{$q_0$}
 //       \accepting{q1}{right q0 60}{$q_1$}
 //       \initial{q0}

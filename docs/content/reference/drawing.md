@@ -3,11 +3,21 @@ title: "Drawing Primitives"
 weight: 4
 ---
 
-`\picture width:<dim> height:<dim> {…}` opens a vector-graphics drawing of the given size and
-adds it to the current list. Inside it the primitives below draw shapes, paths, and text in a
-coordinate system whose origin is the bottom-left corner, in points unless a unit is given. State
-(colour, line style, transform) is scoped — `\group` and the drawing's own braces save and restore
-it. See the [graphics guide](/guide/graphics/) for a tutorial.
+`\picture {…}` opens a vector-graphics drawing and adds it to the current list as a box exactly
+the size of its ink — the bounding box of every stroke (with half its line width, caps, joins),
+fill, arrowhead and placed text, after transforms and clipping; named coordinates and unpainted
+paths do not count. The drawing is shifted so its ink's left and bottom edges sit on the box's,
+so `\centerline{\picture {…}}` centres what is drawn. **This is the recommended form.** Inside it
+the primitives below draw shapes, paths, and text in y-up coordinates, in points unless a unit is
+given. State (colour, line style, transform) is scoped — `\group` and the drawing's own braces
+save and restore it. The pen starts 1pt wide with butt caps and miter joins. See the [graphics
+guide](/guide/graphics/) for a tutorial.
+
+| Option | Effect |
+|--------|--------|
+| `width:<dim>` `height:<dim>` | fix the box's size; on that axis the coordinates are the document's, origin at the box's bottom-left corner. Ink more than 0.5pt outside a fixed size is reported once per picture, naming the sides and the distance. Each axis is independent: give one, and the other is sized to the ink |
+| `width:auto` `height:auto` | size that axis to the ink — the same as leaving the option out |
+| `padding:<dim>` | space added on each side of the ink, on the axes sized to it (default 0) |
 
 Options are written bare, as `name:value` before the arguments (`\at anchor:center {x y}{…}`), never
 in square brackets; a bracketed option after a drawing command is an error.
@@ -95,7 +105,7 @@ self-intersecting star is empty. The rule governs `\clip` as well as fills, on e
 images, SVG).
 
 ```
-\picture width:220 height:100 {
+\picture {
   \nostroke \fill{black}
   \path{\moveto{0 0} \lineto{100 0} \lineto{100 100} \lineto{0 100} \close
         \moveto{25 25} \lineto{25 75} \lineto{75 75} \lineto{75 25} \close}

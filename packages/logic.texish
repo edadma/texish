@@ -9,7 +9,7 @@
 // (name.out). A gate with one input — NOT and the buffer — calls its input (name.in) as
 // well as (name.in1).
 //
-//     \picture width:2in height:1in {
+//     \picture {
 //       \andgate{G1}{(60,40)}
 //       \notgate{G2}{(120,40)}
 //       \wire{(G1.out)}{(G2.in)}

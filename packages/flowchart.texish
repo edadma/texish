@@ -7,7 +7,7 @@
 // flowchart meanings and reads in plain English. A node is declared by its role, an edge
 // by how it routes, all inside a \picture:
 //
-//     \picture width:3in height:4in {
+//     \picture {
 //       \start{begin}{at 1.2in 3.6in}{Start}
 //       \io{read}{below begin}{Read n}
 //       \decision{check}{below read}{n > 0?}

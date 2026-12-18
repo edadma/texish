@@ -60,7 +60,7 @@ named coordinates: `\atom{name}{x y}{label}` places and labels an atom, and `\bo
 at each end so the labels stay clear.
 
 ```texish
-\picture width:2in height:1in {
+\picture {
   \atom{c}{0.4in 0.5in}{C}
   \atom{o}{1.4in 0.5in}{O}
   \dbond{c}{o}

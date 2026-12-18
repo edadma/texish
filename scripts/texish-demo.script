@@ -184,8 +184,9 @@ gives the author over the rhythm of the pages.
 
 \section {Pictures --- vector graphics}
 
-\label{sec:picture}A \verb|\picture| is a fixed-size box drawn into with shapes,
-paths, and placed type. It flows in the text like any other box and prints through
+\label{sec:picture}A \verb|\picture| is a box drawn into with shapes, paths, and
+placed type, exactly the size of what it draws unless it is given a \mono{width:} and
+\mono{height:}. It flows in the text like any other box and prints through
 the same backend as the page itself. Coordinates are y-up from the lower-left; a
 bare number is a point and a unit suffix (\mono{in}, \mono{mm}, \mono{pt})
 is honoured. The pen is set with \verb|\stroke|, the fill with \verb|\fill|.

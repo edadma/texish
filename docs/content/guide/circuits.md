@@ -16,7 +16,7 @@ A schematic is drawn inside a [`\picture`](/guide/graphics/), and the whole of i
 box that flows in the text.
 
 ```texish
-\picture width:2.6in height:1.7in {
+\picture {
   \battery{(30,25)}{(30,105)}{9 V}
   \resistor{(30,105)}{(160,105)}{$R_1$ 470 Ω}
   \led{(160,105)}{(160,25)}{$D_1$}
@@ -104,7 +104,7 @@ A part with more than two terminals is placed at a point under a **name**, and p
 pins as named coordinates — `(Q1.B)`, `(U1.out)` — which wires and other parts then connect to.
 
 ```texish
-\picture width:2.2in height:1.6in {
+\picture {
   \supply{(120,100)}{+12 V}
   \lamp{(120,100)}{(120,70)}{}
   \npn{Q1}{(114,50)}{$Q_1$}
@@ -181,7 +181,7 @@ placed at a point under a name, facing right, and publishes its inputs `(name.in
 input `(name.in)`.
 
 ```texish
-\picture width:3.4in height:1.4in {
+\picture {
   \xorgate{X}{(140,75)}
   \andgate{N}{(140,25)}
   \terminal{(30,80)}{$A$}

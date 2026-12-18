@@ -9,7 +9,7 @@
 // label, and total participation doubles the connecting line. All of it is declared inside a
 // \picture:
 //
-//     \picture width:4in height:2in {
+//     \picture {
 //       \entity{emp}{at 0.6in 1in}{Employee}
 //       \relationship{wf}{right emp 60}{works for}
 //       \entity{dept}{right wf 60}{Department}

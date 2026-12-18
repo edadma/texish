@@ -8,7 +8,7 @@
 // from the first to the second, and lead wires stretch from each end of the symbol to the
 // points. So a part is also a piece of wire, and a loop of parts closes on itself:
 //
-//     \picture width:2.4in height:1.6in {
+//     \picture {
 //       \battery{(20,20)}{(20,100)}{9 V}
 //       \resistor{(20,100)}{(150,100)}{$R_1$ 470 Ω}
 //       \led{(150,100)}{(150,20)}{$D_1$}

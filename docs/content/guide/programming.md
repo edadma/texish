@@ -283,7 +283,7 @@ passes.
   being read.
 
 The bare named form is the one to write, for macros and primitives alike — `\hbox to:100`,
-`\geometry paper:a6`, `\picture width:3in`. A macro also accepts the bracketed positional form, but
+`\geometry paper:a6`, `\picture padding:4pt`. A macro also accepts the bracketed positional form, but
 an **engine primitive** does not: writing a primitive's option in brackets compiles, runs, and
 silently takes the default.
 
