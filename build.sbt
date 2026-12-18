@@ -37,6 +37,14 @@ ThisBuild / description := "A TeX-style document layout and PDF rendering engine
 
 ThisBuild / publishTo := sonatypePublishToBundle.value
 
+// highlighter is built from source, from the checkout beside this one (../highlighter, branch dev), not taken
+// from Maven Central: its fixes reach texish without a Central release (user, 2026-12-18). CI clones it there
+// too (ci.yml, release-binaries.yml). Its build must keep the same sbt and plugin versions as this one, since
+// one sbt session loads both.
+lazy val highlighterDir = file("..") / "highlighter"
+lazy val highlighterJVM    = ProjectRef(highlighterDir, "highlighterJVM")
+lazy val highlighterNative = ProjectRef(highlighterDir, "highlighterNative")
+
 // Scala.js is not in the cross-build. The browser backends (`js/`) are kept on disk and in git — in-browser
 // rendering is still wanted for documentation someday — but they are not compiled, published or tested, and the
 // effort of keeping a third platform green is not currently paying for itself. Images cover the documentation
@@ -63,7 +71,6 @@ lazy val texish = crossProject(JVMPlatform, NativePlatform)
       "io.github.edadma" %%% "char_reader"    % "0.1.30",
       "io.github.edadma" %%% "cross_platform" % "0.1.10",
       "io.github.edadma" %%% "path"           % "0.0.9",
-      "io.github.edadma" %%% "highlighter"    % "0.0.15",
     ),
     libraryDependencies ++= Seq(
       "com.lihaoyi" %%% "pprint" % "0.9.6" % "test",
@@ -237,6 +244,8 @@ lazy val texish = crossProject(JVMPlatform, NativePlatform)
       Seq(out)
     }.taskValue,
   )
+  .jvmConfigure(_.dependsOn(highlighterJVM))
+  .nativeConfigure(_.dependsOn(highlighterNative))
   .jvmSettings(
     libraryDependencies += "org.scala-lang.modules" %% "scala-swing" % "3.0.0" % "test",
   )

@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # build.sbt builds highlighter from source, from a checkout beside this one.
+      - name: Clone highlighter
+        run: git clone --depth 1 --branch dev https://github.com/edadma/highlighter.git ../highlighter
+
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
@@ -44,6 +48,10 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
+
+      # build.sbt builds highlighter from source, from a checkout beside this one.
+      - name: Clone highlighter
+        run: git clone --depth 1 --branch dev https://github.com/edadma/highlighter.git ../highlighter
 
       # These four steps mirror the build job in release-binaries.yml, deliberately duplicated
       # rather than factored into a composite action: that workflow is load-bearing at release time

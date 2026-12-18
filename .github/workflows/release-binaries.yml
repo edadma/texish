@@ -39,6 +39,10 @@ jobs:
       - name: Checkout texish
         uses: actions/checkout@v7
 
+      # build.sbt builds highlighter from source, from a checkout beside this one.
+      - name: Clone highlighter
+        run: git clone --depth 1 --branch dev https://github.com/edadma/highlighter.git ../highlighter
+
       # Scala Native links through the host's C/C++ toolchain, and the CLI binds
       # cairo, freetype and turbojpeg, so those system libraries must be present
       # at link time. macOS runners already have clang + these libs; Linux needs
