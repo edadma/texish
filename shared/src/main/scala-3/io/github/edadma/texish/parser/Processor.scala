@@ -620,6 +620,30 @@ class Processor(val handler: Handler):
     if depth > 0 then handler.error("\\left without matching \\right", pos)
     tokens.result()
 
+  /** Collect the tokens of a formula whose opening `$` (or `$$`, when `display`) has just been read: everything up to
+    * the matching closing delimiter, which is consumed. A `$` inside a braced group belongs to that group (the
+    * `\text{… $x$ …}` of a formula) and is passed through. An end of input before the close is an error. */
+  def collectMathBody(display: Boolean, pos: CharReader): Vector[Token] =
+    val tokens = Vector.newBuilder[Token]
+    var depth  = 0
+    var done   = false
+
+    while !done && hasMoreTokens do
+      nextToken() match
+        case t @ Token.BeginGroup(_) => depth += 1; tokens += t
+        case t @ Token.EndGroup(_)   => depth -= 1; tokens += t
+        case Token.Active('$', p) if depth == 0 =>
+          if display then
+            peekToken() match
+              case Token.Active('$', _) => nextToken()
+              case _                    => handler.error("display math should end with $$", p)
+          done = true
+        case Token.EOF(p) => handler.error(s"${if display then "$$" else "$"} without a matching close", p)
+        case t            => tokens += t
+
+    if !done then handler.error(s"${if display then "$$" else "$"} without a matching close", pos)
+    tokens.result()
+
   /** Collect the body of an environment up to its matching `\end{name}`, working at the token level — so it
     * reads from whatever source is current, a live tokenizer or an already-tokenized macro body or argument,
     * unlike the raw character scan a verbatim environment needs. Nested `\begin{name}`/`\end{name}` of the same
@@ -1441,16 +1465,23 @@ class Processor(val handler: Handler):
     * reading would drop the command and leave its arguments behind as text (`{p\repeat{ab}{2}}` was `pab2`), so the
     * value is run as content instead and is the text it sets, as a macro body's is. */
   private def evalMixedTokens(tokens: Vector[Token], pos: CharReader): Value =
-    val inlined = inlineLiterals(tokens)
-    val runs = inlined.exists {
-      case Token.ControlSeq(name, _) =>
-        handler.get(name) match
-          case Value.Macro(_, _, _) => true
-          case Value.Undefined      => primitives.get(name).exists(!_.isInstanceOf[FixedText])
-          case _                    => false
-      case _ => false
-    }
-    if runs then evalBodyExpr(tokens, pos) else evalTokens(inlined, handler)
+    // A formula is content too: run, it is captured as its source (TypesetterHandler.captureMath). Read as a value
+    // instead, a symbol in it that is no primitive — `\pi` — was looked up as a command, outside math, and was an
+    // error, so `\section{Area $\pi r^2$}` failed outright. Only a closed formula counts: a lone `$` in a value is a
+    // literal character (qrcode's alphanumeric table holds one).
+    val dollars = tokens.count { case Token.Active('$', _) => true; case _ => false }
+    if dollars > 0 && dollars % 2 == 0 then evalBodyExpr(tokens, pos)
+    else
+      val inlined = inlineLiterals(tokens)
+      val runs = inlined.exists {
+        case Token.ControlSeq(name, _) =>
+          handler.get(name) match
+            case Value.Macro(_, _, _) => true
+            case Value.Undefined      => primitives.get(name).exists(!_.isInstanceOf[FixedText])
+            case _                    => false
+        case _ => false
+      }
+      if runs then evalBodyExpr(tokens, pos) else evalTokens(inlined, handler)
 
   /** Expand a macro in expression position: push the remaining tokens so the macro can read its arguments, read
     * them, substitute into the body, then evaluate the expanded body as an expression. The pushed source is

@@ -198,6 +198,18 @@ object AnchorBox:
   /** An outline item's text: the number, when there is one, before the title. */
   def outlineTitle(number: String, title: String): String = if number.isEmpty then title else s"$number $title"
 
+  /** A formula in a captured title: a heading's or caption's text keeps each formula as its `$…$` source. */
+  val formula: scala.util.matching.Regex = """\$\$.*?\$\$|\$.*?\$""".r
+
+  /** A title as plain text, for a PDF outline item, which cannot set math: each formula is reduced to the characters
+    * written in it — commands, braces and script markers dropped — so `Roots of $\sqrt{2}$` reads "Roots of 2", as
+    * the outline read before formulas were kept. */
+  def plainTitle(title: String): String =
+    formula.replaceAllIn(
+      title,
+      m => scala.util.matching.Regex.quoteReplacement(m.matched.replaceAll("""\\[a-zA-Z]+|[${}^_\\]""", "").trim),
+    )
+
 /** An invisible point in the vertical list that binds a label name to the page it lands on. Like a [[MarkBox]] it
   * migrates out of a paragraph to the enclosing vertical list and draws nothing; when its page ships, the page
   * builder records the label's folio in the [[ReferenceTable]]. In PDF output it is the destination a `\ref` to the
@@ -223,7 +235,8 @@ class TocMarkBox(val list: String, val level: Int, val number: String, val title
   override def drawAnchor(t: Typesetter, x: Double, top: Double): Unit =
     super.drawAnchor(t, x, top)
     val n = anchorName
-    if outlined && (n ne null) then t.outlineEntry(seq, level, AnchorBox.outlineTitle(number, title), n)
+    if outlined && (n ne null) then
+      t.outlineEntry(seq, level, AnchorBox.outlineTitle(number, AnchorBox.plainTitle(title)), n)
 
   override def toString: String = s"TocMarkBox($list, $level, $number, $title)"
 
@@ -237,7 +250,7 @@ class BookmarkBox(val level: Int, val title: String) extends AnchorBox:
   override def drawAnchor(t: Typesetter, x: Double, top: Double): Unit =
     super.drawAnchor(t, x, top)
     val n = anchorName
-    if n ne null then t.outlineEntry(seq, level, title, n)
+    if n ne null then t.outlineEntry(seq, level, AnchorBox.plainTitle(title), n)
 
   override def toString: String = s"BookmarkBox($level, $title)"
 

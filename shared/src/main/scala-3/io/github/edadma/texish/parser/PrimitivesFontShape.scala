@@ -73,19 +73,30 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   // current super-family, at the current size and keeping the weight and slope. The switch is scoped, so the text
   // resumes in the previous font afterwards; the interword space is reset to the chosen cut's own space (the mono
   // face is fixed-width, the others proportional). \mono is the common case — inline code, file names, URLs.
-  def roleText(switch: Typesetter => Font): Primitive =
+  //
+  // In a formula they set text, exactly as \text{\mono{…}} does: the argument is set in a text box in that face and
+  // enters the math list as an Ord atom, so $100 \times \mono{people}$ puts code-face "people" in the formula. (Before
+  // 0.34.8 the switch changed the text font a formula ignores, and the letters came out as math italic.)
+  def roleText(name: String, switch: Typesetter => Font): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val body = proc.readArgument(pos)
-        t.enter()
-        val font = switch(t)
-        t.setInterwordSpacing(font)
-        proc.processTokenList(body)
-        t.exit()
+        t.mode match
+          case parent: MathMode =>
+            proc.pushBack((Token.BeginGroup(pos) +: Token.ControlSeq(name, pos) +: body) :+ Token.EndGroup(pos))
+            buildBox(proc, t, vertical = false, top = false, pos) match
+              case b: Box => parent.add(b)
+              case null   =>
+          case _ =>
+            t.enter()
+            val font = switch(t)
+            t.setInterwordSpacing(font)
+            proc.processTokenList(body)
+            t.exit()
     }
-  proc.registerPrimitive("mono", roleText(_.mono()))
-  proc.registerPrimitive("sans", roleText(_.sans()))
-  proc.registerPrimitive("serif", roleText(_.serif()))
+  proc.registerPrimitive("mono", roleText("mono", _.mono()))
+  proc.registerPrimitive("sans", roleText("sans", _.sans()))
+  proc.registerPrimitive("serif", roleText("serif", _.serif()))
 
   // \ttdefault{family} / \sfdefault{family} - name the typewriter and sans-serif families that \mono / \ttfamily
   // and \sans / \sffamily fall back to when the current typeface carries no such member of its own, the way

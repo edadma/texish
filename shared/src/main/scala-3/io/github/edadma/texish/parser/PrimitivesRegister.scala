@@ -49,6 +49,8 @@ private[parser] def registerRegisterPrimitives(proc: Processor, handler: Typeset
   // way a page breaks: the top piece is produced (added to the current list when used on its own, or captured by
   // a surrounding \setbox), and the remainder is left in the register for the next split. This is how a long
   // vertical list — overflowing footnotes, a column to balance — is divided into page- or column-sized pieces.
+  // `minlines:<n>` forbids a cut that leaves fewer than n lines on either side (see splitVList); with no cut that
+  // honours it the whole box is the top piece, as with no legal break at all.
   proc.registerPrimitive(
     "vsplit",
     new Primitive {

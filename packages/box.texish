@@ -33,6 +33,11 @@
 //   boxtitlecolor   the title's text colour (black)
 //   boxabove        space above the box (8pt) — and boxbelow, space below it (8pt)
 //   boxminpiece     the least body height a piece may have when the box breaks (36pt, three lines)
+//   boxminlines     the fewest lines a break may leave of the body at either end (1: no control); a line is a line
+//                   of a paragraph, a display or a picture, so 2 never strands one line, or a one-line list item,
+//                   at the head or foot of a page
+//   boxkeep         1 keeps a box whole that fits on a page: rather than break, it moves to the next page (0, the
+//                   default, breaks it to fill the page); a box taller than a page breaks either way
 //   boxparindent    the body's paragraph indent (0pt; the first paragraph is always flush) — and boxparskip, the
 //                   space between its paragraphs (4pt)
 //   boxtitleformat  a macro of one argument that styles the title (bold by default); \def it to restyle
@@ -59,6 +64,8 @@
 \set boxabove {8pt}
 \set boxbelow {8pt}
 \set boxminpiece {36pt}
+\set boxminlines {1}
+\set boxkeep {0}
 \set boxparindent {0pt}
 \set boxparskip {4pt}
 \def boxtitleformat t {\bfseries\ignorespaces\t}
@@ -155,11 +162,14 @@
     \setbox boxpiece \box boxbody
     \boxemit{\boxfirst}{1}
   \else
+    \set boxwhole {\calc{boxrest + boxdecor}}
     \boxmeasure{\boxfirst}{0}
     \set boxtake {\calc{boxroom - boxdecor}}
     \set boxcap {\calc{boxrest - boxminpiece}}
     \if {\< {\boxcap} {\boxtake}}\set boxtake {\boxcap}\fi
     \set boxfresh {\if {\< {\boxroom} {\vsize}}0\else 1\fi}
+    // boxkeep: a box that would fit on a fresh page is not cut on this one — no room to take sends it there whole
+    \if {\boxkeep}\if {\boxfresh}\else\if {\<= {\boxwhole} {\vsize}}\set boxtake {0pt}\fi\fi\fi
     \if {\< {\boxtake} {\boxminpiece}}\if {\boxfresh}\set boxtake {\calc{boxroom - boxdecor}}\fi\fi
     \if {\< {\boxtake} {\boxminpiece}}
       \eject
@@ -169,7 +179,7 @@
       // be cut — a picture, a listing kept whole) it takes a later one, and the piece would run past the page. Then,
       // unless the page is already fresh, the body is put back and the box starts on the next page instead.
       \setbox boxsaved \copy boxbody
-      \setbox boxpiece \vsplit boxbody to:\boxtake
+      \setbox boxpiece \vsplit boxbody to:\boxtake minlines:\boxminlines
       \set boxpieceh {\ht boxpiece}
       \set boxpieced {\dp boxpiece}
       \set boxover {0}

@@ -237,7 +237,14 @@ object ThePrimitive extends Primitive:
           case _                  => proc.handler.error(s"\\the: '$name' is not a variable", pos)
       case value =>
         proc.setResult(value)
-        proc.handler.text(Value.display(value))
+        (name, proc.handler) match
+          // a mark is a heading's captured title, any formula in it kept as source: set it as the heading did
+          case (MarkNames(), h: TypesetterHandler) => h.titleText(proc, Value.display(value))
+          case _                                   => proc.handler.text(Value.display(value))
+
+  private object MarkNames:
+    private val names = Set("topmark", "firstmark", "botmark", "topsubmark", "firstsubmark", "botsubmark")
+    def unapply(name: String): Boolean = names(name)
 
 /** Strip the outer brace pair that readArgument preserves for scoping. Value
   * evaluation wants the inner content only.

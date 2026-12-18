@@ -129,7 +129,7 @@ The document is typeset twice over a shared label table, so forward references r
 | `\thepage` | the page as printed: `pageno` in arabic by default. Redefine it to number pages otherwise — `\def thepage {\roman{\the\pageno}}` for front matter, `\def thepage {\secno-\the\pageno}` for a manual numbered by section — and every `\pageref`, contents line and index entry records it, expanded when its page ships, as LaTeX's `\thepage` |
 | `\eqref{name}` | print the number in parentheses, as for an equation |
 | `\autoref{name}` | print the number with its kind in front (e.g. `Section 3`, `Figure 1`) |
-| `\nameref{name}` | print the title of the labelled section or caption |
+| `\nameref{name}` | print the title of the labelled section or caption. A formula in the title (`\caption{Heron's method for $\sqrt{2}$}`) is kept as its source when the title is filed, and set as math here and in the contents lists |
 | `\tableofcontents` `\contents` | a contents list built from the section headings |
 | `\listoffigures` `\listoftables` | lists of captioned figures / tables (`\listoffigs` `\listoftabs` add the heading) |
 | `\addcontentsline{list}{level}{number}{title}` `\tocentry{level}{number}{title}` | low-level: file an entry into a named list (`toc`/`lof`/`lot`) — sectioning and `\caption` call these |
@@ -443,6 +443,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\boxed{…}` | a framed formula |
 | `\overline{…}` `\underline{…}` | a rule over / under the content; both also work in text, where `\overline` is the bar of an active-low signal name (`R/\overline{W}`) |
 | `\text{…}` `\mathcal{…}` | upright / calligraphic |
+| `\mono{…}` `\sans{…}` `\serif{…}` | in a formula, text in that face, as `\text{\mono{…}}`: `$100 \times \mono{people}$` sets "people" in code type |
 | `\mathbf` `\mathit` `\mathrm` `\mathsf` `\mathtt` `\mathbb` `\mathfrak` | math alphabets (bold, italic, roman, sans, mono, blackboard, fraktur) |
 | `\phantom` `\hphantom` `\vphantom` | reserve a box's size without drawing it |
 | `\smash{…}` | draw a box but report zero height and depth |
@@ -487,7 +488,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\vfil` `\vfill` `\vss` `\hfil` `\hfill` `\hss` | stretchable fill |
 | `\lower` `\raise` | shift a box vertically; the box may come from a macro or a register (`\box`, `\copy`), and the amount may be signed (`\lower-\d`), as may `\kern`, `\hskip`, `\vskip` and a `to:` size |
 | `\setbox` `\box` `\copy` `\unhbox` `\unvbox` `\wd`/`\ht`/`\dp` `\isvoid` | box registers, their dimensions, splicing, and the empty test. As in TeX, `\unhbox` between paragraphs begins one, and `\unvbox` inside a paragraph ends it first |
-| `\vsplit name to:<dim>` | cut a saved vbox at a page-style breakpoint |
+| `\vsplit name to:<dim> [minlines:<n>]` | cut a saved vbox at a page-style breakpoint. `minlines:` forbids a cut that leaves fewer than `n` lines on either side — a line being any item with height that is not space (a line of a paragraph, a display, a picture, a nested box); with no cut that honours it the whole box is the top piece |
 | `\beginvbox name` … `\endvbox` | the environment form of `\setbox name \vbox{…}`: the material between them is set at the current `\hsize` into a vbox saved in register `name`. The body is read straight from the input, so an environment can wrap it and `\code`/`\verb` in it still read raw; the pairs nest |
 | `\pageroom` | how tall a box contributed now may be and still fit on the current page, as a dimension (TeX's `\pagegoal` less `\pagetotal`): the text height less everything on the page, footnotes and floats included, and less the `lineskip` above a tall box; `\vsize` on an empty page. Inside a box there is no page, and it is `16383.99998pt` |
 | `\columns {n} {…}` | set the body as *n* columns that flow across pages, the last page balanced (`gap:<dim>` before `{n}` sets the gutter) |
@@ -869,6 +870,11 @@ biographies — that break across pages, and numbered kinds of them with labels 
 | `boxabove` `boxbelow` | `8pt` `8pt` | space above and below the box |
 | `boxparindent` `boxparskip` | `0pt` `4pt` | paragraph indent and paragraph space in the body; the body's first paragraph, after the title or at the top of an untitled box, always starts flush, as after a heading |
 | `boxminpiece` | `36pt` | the least body height a piece may have when a box breaks |
+| `boxminlines` | `1` (no control) | the fewest lines of the body a break may leave at either end, as `codeminlines` is for a listing. A line is a line of a paragraph (each list item's line counts), a display or a picture; `2` never strands one line — the last one-line item of a list, say — at the head or foot of a page. With no cut that honours it, the box moves on to the next page |
+| `boxkeep` | `0` (off) | `1` keeps a box that fits on a page whole: rather than break it moves to the next page, as `codekeeplines` keeps a short listing. A box taller than a page breaks either way. Per box in its settings (`\begin{framed}[\set boxkeep {1}]`), per kind in `\newboxkind`'s settings (`\newboxkind{rule}{Rule}{rules}[chapter]{\set boxkeep {1}}`), or for every box with a `\set` before them |
+
+Boxes shorter than a page are **not** kept whole by default: a box that does not fit in the room left is cut to fill
+the page, as long as each piece keeps `boxminpiece` of body; only a box too short to cut that way moves whole.
 
 ## Theorems and proofs *(`\use{theorem}`)*
 

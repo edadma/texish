@@ -59,6 +59,26 @@ class VsplitTests extends AnyFreeSpec with Matchers:
     rest.collect { case b: Block => b }.length shouldBe 2
   }
 
+  // four lines, each break leaving 1|3, 2|2 or 3|1 of them
+  private def fourLines: Seq[Box] =
+    Seq(new Block(10), Glue(5), new Block(10), Glue(5), new Block(10), Glue(5), new Block(10))
+
+  "minLines forbids a cut that leaves fewer lines than that on either side" in {
+    // 50pt fits three lines (prefix 40) — but that leaves one below, so minLines 2 takes two
+    splitVList(fourLines, 50)._1.collect { case b: Block => b }.length shouldBe 3
+    val (top, rest) = splitVList(fourLines, 50, minLines = 2)
+    top.collect { case b: Block => b }.length shouldBe 2
+    rest.collect { case b: Block => b }.length shouldBe 2
+    // nor one above: a 15pt target, which only one line fits, takes the first break that keeps two
+    splitVList(fourLines, 15, minLines = 2)._1.collect { case b: Block => b }.length shouldBe 2
+  }
+
+  "with no cut honouring minLines the whole list is the top" in {
+    val (top, rest) = splitVList(fourLines, 15, minLines = 3)
+    top.length shouldBe fourLines.length
+    rest shouldBe empty
+  }
+
   // ---- the primitive end-to-end ----------------------------------------------
 
   private def fixture(): (HeadlessTypesetter, Processor) =
@@ -81,6 +101,16 @@ class VsplitTests extends AnyFreeSpec with Matchers:
 
     register(t, "top").map(_.boxes.length) shouldBe Some(3)
     register(t, "col").map(_.boxes.collect { case b: Block => b }.length) shouldBe Some(1)
+  }
+
+  "\\vsplit takes minlines:" in {
+    val (t, proc) = fixture()
+    t.set("col", Value.Native(new VBox(fourLines)))
+
+    proc.process("\\setbox top \\vsplit col to:50 minlines:2")
+
+    register(t, "top").map(_.boxes.collect { case b: Block => b }.length) shouldBe Some(2)
+    register(t, "col").map(_.boxes.collect { case b: Block => b }.length) shouldBe Some(2)
   }
 
   "splitting a register down to nothing empties it" in {

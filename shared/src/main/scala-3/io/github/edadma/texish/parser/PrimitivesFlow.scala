@@ -267,10 +267,12 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // LabelBox), drawn in `linkcolor` when that is set and in the surrounding colour otherwise, since a printed book's
   // references look like its text. A label known only from \newlabel lives in another document, so its reference
   // is plain text — there is nothing here to jump to.
-  def refOut(name: String, text: String): Unit =
+  def refOut(name: String, text: String, emit: String => Unit = handler.text): Unit =
     if t.references.isLocal(name) then
-      handler.link(AnchorBox.labelDest(name), internal = true, handler.linkColor("linkcolor", None))(handler.text(text))
-    else handler.text(text)
+      handler.link(AnchorBox.labelDest(name), internal = true, handler.linkColor("linkcolor", None))(emit(text))
+    else emit(text)
+
+  def titleOut(title: String): Unit = handler.titleText(proc, title)
 
   // How deep the PDF outline goes: a contents line or bookmark at a level up to `outlinedepth` (default 1 — parts,
   // chapters and sections; 2 adds subsections) becomes an outline item.
@@ -460,7 +462,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val text = t.references.refName(name).getOrElse("??")
 
         proc.setResult(Value.Text(text))
-        refOut(name, text)
+        refOut(name, text, titleOut)
     },
   )
 

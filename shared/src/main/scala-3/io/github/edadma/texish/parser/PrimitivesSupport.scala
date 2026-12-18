@@ -447,19 +447,30 @@ private[parser] def typesetGroupBoxes(proc: Processor, t: Typesetter, pos: CharR
 // penalty below the inhibit threshold, or at breakable glue whose predecessor is not itself discardable. The
 // break item and any discardables that follow it vanish at the top of the remainder, so the lower piece never
 // begins with stray space. With no legal breakpoint at all the whole list is the top and the remainder is empty.
-private[parser] def splitVList(boxes: Seq[Box], target: Double): (Seq[Box], Seq[Box]) =
+//
+// `minLines` above 1 also forbids a break that would leave fewer than that many lines on either side of it, where a
+// line is any item of the list with height that is not space or a penalty — a line of a paragraph, a display, a
+// picture, a nested box each count as one. It is the widow-and-orphan control of a whole list, which a box that
+// breaks across pages needs so that it never strands one line, or one short list item, at the head of a page.
+private[parser] def splitVList(boxes: Seq[Box], target: Double, minLines: Int = 1): (Seq[Box], Seq[Box]) =
   val v = boxes.toVector
+
+  def isLine(b: Box): Boolean = !b.isSpace && !b.isInstanceOf[Penalty] && b.height > 0
+
+  val linesBefore = v.scanLeft(0)((n, b) => if isLine(b) then n + 1 else n)
+  val totalLines  = linesBefore(v.length)
 
   // A break is legal at a penalty below the inhibit threshold or at discardable vertical space whose predecessor
   // is not itself discardable. The space appears as live Glue while a list is still being built (the page builder
   // breaks such a list) and as a resolved VSpaceBox once a vbox has been finalized into a register (what \vsplit
   // is handed), so both forms count.
   def legal(i: Int): Boolean =
-    v(i) match
-      case p: Penalty   => p.penalty < Penalty.Inhibit
-      case g: Glue      => !g.nobreak && Breakpoint.followsMaterial(v, i)
-      case _: VSpaceBox => Breakpoint.followsMaterial(v, i)
-      case _            => false
+    (minLines <= 1 || (linesBefore(i) >= minLines && totalLines - linesBefore(i) >= minLines)) &&
+      (v(i) match
+        case p: Penalty   => p.penalty < Penalty.Inhibit
+        case g: Glue      => !g.nobreak && Breakpoint.followsMaterial(v, i)
+        case _: VSpaceBox => Breakpoint.followsMaterial(v, i)
+        case _            => false)
 
   val heights = v.scanLeft(0.0)(_ + _.height) // measure in vertical mode is the box height
 
@@ -475,13 +486,15 @@ private[parser] def splitVList(boxes: Seq[Box], target: Double): (Seq[Box], Seq[
 // (emptied when nothing is left), and return the top piece as a \vbox. Shared by the \vsplit primitive and by
 // readBoxArg, so \setbox top \vsplit src to:144pt captures the top while src keeps the rest.
 private[parser] def vsplitBox(proc: Processor, handler: TypesetterHandler, t: Typesetter, pos: CharReader): Box | Null =
-  val name = proc.readIdentifier(pos)
-  proc.readOptionalParams(pos).get("to").flatMap(points) match
+  val name     = proc.readIdentifier(pos)
+  val opts     = proc.readOptionalParams(pos)
+  val minLines = opts.get("minlines").flatMap(points).fold(1)(_.round.toInt)
+  opts.get("to").flatMap(points) match
     case None => handler.error("\\vsplit expects a target height, as in \\vsplit name to:144pt", pos)
     case Some(target) =>
       boxRegister(proc, handler, name, "vsplit", pos) match
         case vb: VerticalBox =>
-          val (topBoxes, rest) = splitVList(vb.boxes, target)
+          val (topBoxes, rest) = splitVList(vb.boxes, target, minLines)
           proc.handler.set(name, if rest.isEmpty then Value.Undefined else Value.Native(new VBox(rest)))
           new VBox(topBoxes)
         case _ => handler.error(s"\\vsplit: '$name' is not a \\vbox or \\vtop", pos)

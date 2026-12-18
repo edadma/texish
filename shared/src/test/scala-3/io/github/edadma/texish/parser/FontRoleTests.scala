@@ -58,6 +58,15 @@ class FontRoleTests extends AnyFreeSpec with Matchers:
     fontOf(render("\\sans{a\\serif{X}}"), "X").style should not contain "sans"
   }
 
+  "\\mono in a formula sets code type, as \\text{\\mono{…}} does, not math italic" in {
+    // before 0.34.8 the letters went into the math list as variables: no CharBox carried "people" at all
+    val inMath = render("$100 \\times \\mono{people}$")
+    fontOf(inMath, "people").style should contain("mono")
+    fontOf(render("$\\text{\\mono{people}}$"), "people").style shouldBe fontOf(inMath, "people").style
+    // \sans and \serif follow it
+    fontOf(render("$x + \\sans{label}$"), "label").style should contain("sans")
+  }
+
   "the dash representations stay off inside \\mono" in {
     allText(render("\\mono{a--b}")) should not include `EN DASH`
   }

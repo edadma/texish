@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import io.github.edadma.char_reader.CharReader
 import scala.collection.mutable
-import io.github.edadma.texish.{Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, TexishException, Typesetter, VerticalMode}
+import io.github.edadma.texish.{AnchorBox, Box, Builder, CharBox, CodeFile, CodeHighlight, CodeRun, CodeStyle, Color, Font, Glue, HBox, HSpaceBox, HorizontalMode, LinkBox, ListingStrip, MathMode, MathStyle, Mode, ParagraphMode, Penalty, PictureMode, TexishException, Typesetter, VerticalMode}
 
 /** Handler that connects the parser language layer to a Typesetter.
   *
@@ -561,6 +561,10 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
             "a script, a fraction part or a {…} group in a formula); to set words with math in a formula, use \\text{…}",
           pos,
         )
+      case _: MathMode if suppressed =>
+        // a formula met while output is suppressed (an expression being evaluated) sets nothing: drop it
+        typesetter.mode.exit
+        newlineCount = 0
       case _: MathMode =>
         typesetter.exitMath()
         newlineCount = 0
@@ -568,6 +572,36 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
         if !display then pendingSpace()
         newlineCount = 0
         typesetter.enterMath(display)
+
+  /** Capture a formula as its source, `$…$` (or `$$…$$`), when a `$` opens one while text is being captured — a
+    * caption's or heading's text filed for `\nameref` and the contents lists. Answers whether it did.
+    *
+    * Before 0.34.8 the formula was entered as math as usual. Its characters went to the capture buffer, since text
+    * is captured in math as anywhere else, but every box a math command builds itself — a radical's surd, a
+    * fraction's rule — went to the typesetter, and the formula's box was set on the page wherever the capture
+    * happened. A float's caption is captured twice (for `currentlabelname` and the contents entry), so a
+    * `$\sqrt{2}$` in one drew two root signs at the top of the float, and the captured text read "2". Captured as
+    * source, nothing reaches the page and the entry sets the formula when the list replays it. */
+  def captureMath(proc: Processor, display: Boolean, pos: CharReader): Boolean =
+    if !capturing || typesetter.mode.isInstanceOf[MathMode] then false
+    else
+      val delim = if display then "$$" else "$"
+      val body  = proc.collectMathBody(display, pos)
+
+      captureSink.nn.append(delim).append(proc.expandToSource(body, pos)).append(delim)
+      true
+
+  /** Set a captured title — what `\nameref` prints, and a running head's `\the\firstmark` — as the heading set it:
+    * the words as text, and each formula in it, kept as its `$…$` source by [[captureMath]], set as math (the
+    * contents lists, which replay their entries as source, need nothing of this). */
+  def titleText(proc: Processor, title: String): Unit =
+    var at = 0
+
+    for m <- AnchorBox.formula.findAllMatchIn(title) do
+      if m.start > at then text(title.substring(at, m.start))
+      proc.processContent(m.matched)
+      at = m.end
+    if at < title.length then text(title.substring(at))
 
   /** Typeset a math sub-formula — a script field, a fraction numerator, a radicand — by running its tokens
     * through a nested [[MathMode]] at the given style (so it is set at the right smaller size), and return

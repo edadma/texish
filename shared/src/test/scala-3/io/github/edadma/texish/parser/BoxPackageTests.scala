@@ -126,6 +126,55 @@ class BoxPackageTests extends AnyFreeSpec with Matchers:
     all.tail.foreach(p => texts(p).mkString should not include "Long")
   }
 
+  "boxminlines and boxkeep" - {
+    // A box of n one-line list items after a line of text on a 200pt page; how many items each piece holds.
+    def itemsPerPiece(n: Int, settings: String): List[Int] =
+      val items  = (1 to n).map(i => s"\\item Item$i.").mkString("\n")
+      val (_, d) = run(
+        "\\use{document}\\use{box}\\vsize 200pt\\set boxminpiece {0pt}\n\nBefore.\n\n" +
+          s"\\begin{framed}[$settings]\nIntro.\n\\begin{enumerate}\n$items\n\\end{enumerate}\n\\end{framed}\n\nAfter.\n\n",
+      )
+      d.shipped.toList.flatMap(pieces).map(p => "Item\\d".r.findAllIn(texts(p).mkString).length)
+
+    // the smallest box that breaks with its last item alone at the head of the next page — the course book's case
+    lazy val stranding = (2 to 40).find(n => itemsPerPiece(n, "").lastOption.contains(1)).get
+
+    "by default a break may strand one item" in {
+      val ps = itemsPerPiece(stranding, "")
+      ps.length shouldBe 2
+      ps.last shouldBe 1
+    }
+
+    "boxminlines 2 leaves at least two lines of the body on each side of the break" in {
+      val ps = itemsPerPiece(stranding, "\\set boxminlines {2}")
+      ps.length shouldBe 2
+      ps.sum shouldBe stranding
+      ps.last should be >= 2
+    }
+
+    "boxkeep keeps a box that fits on a page whole, moving it to the next page" in {
+      val ps = itemsPerPiece(stranding, "\\set boxkeep {1}")
+      ps shouldBe List(stranding)
+    }
+
+    "a kind takes them in its settings, for every box of the kind" in {
+      val (_, d) = run(
+        "\\use{document}\\use{box}\\vsize 200pt\\set boxminpiece {0pt}\n" +
+          "\\newboxkind{rule}{Rule}{rules}{\\set boxkeep {1}}\n\nBefore.\n\n\\begin{rule}[One]\n\\begin{enumerate}\n" +
+          (1 to stranding).map(i => s"\\item Item$i.").mkString("\n") + "\n\\end{enumerate}\n\\end{rule}\n\n",
+      )
+      val perPage = d.shipped.toList.map(pieces(_).length)
+      perPage.sum shouldBe 1
+      perPage.head shouldBe 0
+    }
+
+    "boxkeep does not hold back a box taller than a page: it still breaks" in {
+      val ps = itemsPerPiece(40, "\\set boxkeep {1}")
+      ps.length should be > 1
+      ps.sum shouldBe 40
+    }
+  }
+
   "a box inside another box does not break (there is no page there)" in {
     val (_, doc) = run(
       "\\use{document}\\use{box}\\vsize 200pt\n\n\\setbox x \\vbox{\\begin{framed}\n" + paras(6) + "\n\\end{framed}}\\box x\n\n",

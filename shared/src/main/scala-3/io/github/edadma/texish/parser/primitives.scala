@@ -92,7 +92,9 @@ def registerTypesettingPrimitives(proc: Processor, handler: TypesetterHandler): 
 
   // $ toggles math mode, as in TeX. A single $ delimits inline math; a doubled $$ delimits a display, set on
   // its own centred line. A second $ immediately following is recognised here and consumed, so the doubled
-  // delimiter reads as one token to the rest of the machinery — opening or closing a display either way.
+  // delimiter reads as one token to the rest of the machinery — opening or closing a display either way. While text
+  // is being captured (a caption's text filed for \nameref and the list of tables) the formula is captured as its
+  // source rather than set; see TypesetterHandler.captureMath.
   proc.registerActive(
     '$',
     new Active {
@@ -101,7 +103,7 @@ def registerTypesettingPrimitives(proc: Processor, handler: TypesetterHandler): 
           case Token.Active('$', _) => proc.nextToken(); true
           case _                    => false
 
-        handler.toggleMath(display, pos)
+        if !handler.captureMath(proc, display, pos) then handler.toggleMath(display, pos)
     },
   )
 
