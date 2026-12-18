@@ -41,7 +41,7 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
     f.toString
 
   /** Run a document to a fixed point; each sheet's drawn text with the spaces removed. */
-  private def run(body: String, style: String = "authoryear"): Seq[String] =
+  private def run(body: String, style: String = "authoryear", format: String = "document"): Seq[String] =
     var out = Seq.empty[String]
 
     Console.withOut(new java.io.ByteArrayOutputStream) {
@@ -50,8 +50,9 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
           val handler = new TypesetterHandler(t)
           val proc    = new Processor(handler)
           registerTypesettingPrimitives(proc, handler)
+          if format != "document" then t.document = new io.github.edadma.texish.DocumentMode(t)
           proc.process(
-            s"\\use{document}\n\\use{bibliography}\n\\bibliographydata{$bibFile}\n\\bibliographystyle$style\n$body\n",
+            s"\\use{$format}\n\\use{bibliography}\n\\bibliographydata{$bibFile}\n\\bibliographystyle$style\n$body\n",
           )
           t.end()
           out = t.sheets.map(_.mkString.replace(" ", "")).toSeq.filter(_.nonEmpty)
@@ -134,6 +135,24 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
     t should include("NeverCited")
     t should include("SICPNOTE")
     t should include("Citedonpages1–2.")
+  }
+
+  "a bibliography with nothing cited prints nothing, not even its heading" in {
+    val t = text("Some text.\n\n\\printbibliography\n\nMore text.")
+    t should include("Sometext.")
+    t should include("Moretext.")
+    t should not include "References"
+  }
+
+  "in a book, an empty bibliography opens no page of its own" in {
+    val sheets = run("\\mainmatter\n\\chapter{One}\nSome text.\n\n\\printbibliography", "{authoryear}", "book")
+    sheets.mkString should not include "Bibliography"
+    sheets.mkString should not include "References"
+    sheets.size shouldBe 1
+  }
+
+  "[all] lists the database even when nothing is cited" in {
+    text("Text.\n\n\\printbibliography[all]") should include("References")
   }
 
   "an unknown key is shown, not fatal" in {

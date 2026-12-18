@@ -83,11 +83,10 @@
 // the first author is inverted, "Last, First", and the rest are "First Last", as in
 // "Abelson, Harold, and Gerald Jay Sussman".
 
-// bibput sets a computed text. A text value set directly is one unbreakable word,
-// spaces and all, so it is set word by word with a real space between — the way the
-// same words typed in the document would be set, breakable and hyphenated. A ~ in the
-// text is a tie, as in the document: "Felleisen~et~al." sets its words a space apart
-// but never breaks a line between them.
+// bibput sets a computed text word by word with a real space between — as a value set
+// directly is too — and, unlike a value, reads a ~ in the text as a tie, as in the
+// document: "Felleisen~et~al." sets its words a space apart but never breaks a line
+// between them.
 \def bibput v {
   \set bibW {\words{\v}}
   \set bibWn {\size{\bibW}}
@@ -564,7 +563,8 @@
 // ("Cited on pages 4, 17."), annotations (each entry's annotation field under it, for
 // an annotated "Further reading"). So
 //     \printbibliography[all annotations][Further reading]
-// It may be used more than once; the labels are the last list's.
+// It may be used more than once; the labels are the last list's. A list with no
+// entries — nothing cited, and not [all] — prints nothing at all, not even its heading.
 \def bibbackformat lvl num ttl pg {\global\mapset bibpages {\ttl} {\pg}}
 
 \def printbibliography [what] [title] {{
@@ -575,12 +575,14 @@
   \bibcollect{\what}
   \biblabels
   \if {\bibshowbackrefs}\indexlist{bibcite}{bibbackformat}\fi
-  \if {\title}\def bibname {\title}\fi
-  \bibheading
-  \if {\bibauthoryear}\else
-    \set bibWide {\if {\> {\size{\bibList}} {9}}6\else 0\fi}
-    \set leftskip {\calc{listindent + bibWide}}
+  \if {\size{\bibList}}
+    \if {\title}\def bibname {\title}\fi
+    \bibheading
+    \if {\bibauthoryear}\else
+      \set bibWide {\if {\> {\size{\bibList}} {9}}6\else 0\fi}
+      \set leftskip {\calc{listindent + bibWide}}
+    \fi
+    \for\bibI{\range{1}{\size{\bibList}}}{\bibentry{\bibI}}
+    \par
   \fi
-  \if {\size{\bibList}}\for\bibI{\range{1}{\size{\bibList}}}{\bibentry{\bibI}}\fi
-  \par
 }}

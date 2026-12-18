@@ -135,6 +135,9 @@ write `\@` before the period — `written in C\@. Then` — and where a lowercas
 | `linepenalty` | `10` | penalty charged per line, to prefer fewer lines |
 | `adjdemerits` | `10000` | demerits for visually adjacent tight and loose lines |
 | `emergencystretch` | `0pt` | extra per-line stretch in a final pass for paragraphs that will not justify |
+| `uchyph` | unset (`1`) | as TeX's `\uchyph`: `0` never hyphenates a word that begins with a capital (names, "Chapter"); lower-case words still hyphenate. A hyphen is only ever offered between two letters |
+| `pagename` | unset (`page`) | the word `\autopageref` ties to a folio |
+| `monofont` | unset | the family `\mono` and `\ttfamily` are set in whatever the text family (`jetbrains` to match the listings) |
 
 ## Page breaking
 

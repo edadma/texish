@@ -119,7 +119,10 @@ class PendingNewlineTests extends AnyFreeSpec with Matchers:
       val handler = new TypesetterHandler(t)
       val proc    = new Processor(handler)
       registerTypesettingPrimitives(proc, handler)
-      Console.withOut(new ByteArrayOutputStream)(proc.process(src))
+      // the source stops inside its group on purpose, to look at the open paragraph; the end of input reports that
+      // group as never closed, after everything before it has been processed
+      try Console.withOut(new ByteArrayOutputStream)(proc.process(src))
+      catch case e: io.github.edadma.texish.TexishException if e.getMessage.contains("never closed") => ()
       val list = t.mode.asInstanceOf[ParagraphMode].list
       val head = list.takeWhile(!_.isInstanceOf[CharBox]).map(b => (b.getClass.getSimpleName, b.width: Double | String))
       head ++ list.collectFirst { case c: CharBox => ("CharBox", c.text: Double | String) }

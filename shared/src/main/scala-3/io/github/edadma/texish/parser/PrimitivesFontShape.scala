@@ -22,6 +22,8 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
       new Primitive {
         def execute(proc: Processor, pos: CharReader): Unit =
           val body = proc.readArgument(pos)
+          // a line break before the command is a space in the font around it, not in the span's (see \mono below)
+          if !t.mode.isInstanceOf[MathMode] then handler.flushPendingSpace()
           t.enter()
           switch(t)
           handler.withShortSpanTied(body, "shapebreaklimit", 0)(proc.processTokenList(body))
@@ -92,6 +94,10 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
               case b: Box => parent.add(b)
               case null   =>
           case _ =>
+            // A line break before the span is an interword space of the text around it. Left pending, it was set
+            // by the span's first character, after the switch — so `and⏎\mono{2>}` put a monospace space (half an
+            // em, rigid) before the code instead of the text face's, a visibly wider gap than its neighbours.
+            handler.flushPendingSpace()
             t.enter()
             val font = switch(t)
             t.setInterwordSpacing(font)

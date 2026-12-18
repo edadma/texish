@@ -96,7 +96,7 @@ class TextAccentPrimitive(mark: String, combining: Char, spacing: String) extend
 private def stringOp(proc: Processor, pos: CharReader, f: String => String): Unit =
   val out = f(Value.display(proc.evalStringArgument(pos)))
   proc.setResult(Value.Text(out))
-  proc.handler.text(out)
+  proc.handler.valueText(out)
 
 /** `\detokenize{…}` — the argument's source text, unexpanded: every command stays written as its name, braces stay
   * braces, an active character stays the character. As in TeX, the result is a string — set where it is written,

@@ -48,7 +48,7 @@ class TimingTests extends AnyFreeSpec with Matchers:
   private def text(b: Box): String = b match
     case c: CharBox     => c.text
     case o: OverlineBox => "‾" + text(o.inner)
-    case h: HBox        => h.boxes.map(text).mkString
+    case h: HBox        => h.boxes.map(x => if x.isSpace then " " else text(x)).mkString // a value's spaces are glue
     case v: VBox        => v.boxes.map(text).mkString
     case _              => ""
 

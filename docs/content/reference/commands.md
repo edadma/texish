@@ -84,7 +84,7 @@ pass has not reached yet appears once the document has been set through.
 | `\cite[note]{keys}` `\citep[note]{keys}` | *(bibliography)* "(Abelson and Sussman 1985, 1996; Hoare 1969, p. 12)", or "[1, 4, p. 12]"; keys by spaces or commas; 3+ authors cite as "et al."; an unknown key prints `key?` in bold and warns |
 | `\citet[note]{keys}` | *(bibliography)* "Abelson and Sussman (1985)", or "Abelson and Sussman [1]" |
 | `\nocite{keys}` | *(bibliography)* put entries in the list without citing them |
-| `\printbibliography[options][title]` | *(bibliography)* the list of entries cited, under `\bibheading`; options are words — `all` (every entry), `backrefs` ("Cited on pages 4, 17."), `annotations` (each entry's `annotation` beneath it); the title replaces `\bibname` |
+| `\printbibliography[options][title]` | *(bibliography)* the list of entries cited, under `\bibheading`; options are words — `all` (every entry), `backrefs` ("Cited on pages 4, 17."), `annotations` (each entry's `annotation` beneath it); the title replaces `\bibname`. A list with no entries (nothing cited, and not `all`) prints nothing at all, not even its heading |
 | `\set bibbackrefs {1}` `\set bibannotations {1}` `\set bibcitenames {2}` `\set bibhang {18}` | *(bibliography, `\global`)* back-references / annotations in every list; authors named before "et al."; the author–year hanging indent in points. "et al." is tied to the name and within itself, and an author–year citation's year to the name, so neither breaks |
 | `\set bibannotationindent {12}` `\bibannotationskip` `\bibannotationstyle` | *(bibliography)* an annotation is set apart from its entry: indented this many points further than the entry's run-over lines, after `\bibannotationskip` (`\vskip 2pt plus 1pt`), in `\bibannotationstyle` (`\small`); `\global\set` / `\def` to change |
 | `\bibformatauthors` `\bibformattitle` `\bibformatbook` `\bibformatarticle` `\bibformatincollection` `\bibformatthesis` `\bibformatpublisher` `\bibformatlinks` `\bibformatbackref` `\bibformatannotation` `\bibitemskip` | *(bibliography)* the pieces an entry is set from, each redefinable; they read the entry as `\bibE` |
@@ -128,8 +128,9 @@ The document is typeset twice over a shared label table, so forward references r
 | `\pageref{name}` | print the page the label landed on, as that page's folio prints it — the `\thepage` it shipped with |
 | `\thepage` | the page as printed: `pageno` in arabic by default. Redefine it to number pages otherwise — `\def thepage {\roman{\the\pageno}}` for front matter, `\def thepage {\secno-\the\pageno}` for a manual numbered by section — and every `\pageref`, contents line and index entry records it, expanded when its page ships, as LaTeX's `\thepage` |
 | `\eqref{name}` | print the number in parentheses, as for an equation |
-| `\autoref{name}` | print the number with its kind in front (e.g. `Section 3`, `Figure 1`) |
-| `\nameref{name}` | print the title of the labelled section or caption. A formula in the title (`\caption{Heron's method for $\sqrt{2}$}`) is kept as its source when the title is filed, and set as math here and in the contents lists |
+| `\autoref{name}` | print the number with its kind in front (e.g. `Section 3`, `Figure 1`), tied as LaTeX's `Section~3`: the two never part at a line end, and the kind word is never hyphenated |
+| `\autopageref{name}` | `page 84`: the word `pagename` (default `page`) tied to the label's folio, so the two never part at a line end. Plain `\pageref` after a typed word needs a tie of its own: `page~\pageref{name}` |
+| `\nameref{name}` | print the title of the labelled section, chapter or caption — an unnumbered chapter's (front or back matter, or `\chapter*`) too, forward or backward. A formula in the title (`\caption{Heron's method for $\sqrt{2}$}`) is kept as its source when the title is filed, and set as math here and in the contents lists |
 | `\tableofcontents` `\contents` | a contents list built from the section headings |
 | `\listoffigures` `\listoftables` | lists of captioned figures / tables (`\listoffigs` `\listoftabs` add the heading) |
 | `\addcontentsline{list}{level}{number}{title}` `\tocentry{level}{number}{title}` | low-level: file an entry into a named list (`toc`/`lof`/`lot`) — sectioning and `\caption` call these |
@@ -211,6 +212,16 @@ family when the current family has no such member (Garamond, Cinzel, Amiri …),
 Modern by default); the target may be a super-family with a typewriter/sans member or a standalone
 family whose plain cut is the typewriter (`\ttdefault{jetbrains}`).
 
+`\set monofont {jetbrains}` goes further: `\mono` and `\ttfamily` are set in the family it names
+**whatever the text family**, even one with a typewriter member of its own (Latin Modern's), so
+inline code matches listings set in `codefont`. Bold and italic map to that family's cuts (JetBrains
+Mono's bold is core; its italics come with the bundled catalogue, and without them the upright cut
+stands in). The text around the span is untouched. Unset, empty, or naming a family that is not
+loaded, it does nothing.
+
+A line break before `\mono{…}`, `\bold{…}` and the other wrapping commands is a space in the text
+face around them, the same width as a space typed there.
+
 | Command | Effect |
 |---------|--------|
 | `\font{face}{size}{style}` | select typeface, size and style together |
@@ -224,6 +235,7 @@ family whose plain cut is the typewriter (`\ttdefault{jetbrains}`).
 | `\upshape` `\mdseries` `\normalfont` | clear the shape axis / clear bold / return to the plain face |
 | `\rmfamily` `\sffamily` `\ttfamily` | declare roman / sans / typewriter for the group |
 | `\ttdefault{name}` `\sfdefault{name}` | name the fallback typewriter / sans family for `\mono` / `\sans` |
+| `\set monofont {name}` | set `\mono` / `\ttfamily` in this family always, even under a text family with its own typewriter member (`\set monofont {jetbrains}`) |
 | `\accent{mark}{char}` | combine an accent mark with a base character |
 
 ### Bundled text faces
@@ -453,7 +465,9 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\matrix` `\pmatrix` `\bmatrix` `\vmatrix` `\Vmatrix` `\Bmatrix` `\smallmatrix` | matrices |
 | `\cases{ a & if $b = 0$ \cr … }` | plain TeX's piecewise definition: first column math, second column **text** (upright, a quad over; `$…$` inside opens math) |
 | `\begin{cases}…\end{cases}` | amsmath's piecewise definition: both columns math, `\\` between rows, words in `\text{…}` |
-| `\begin{aligned}…\end{aligned}` | equations aligned on their `&` relations (`\\` between rows) |
+| `\begin{aligned}…\end{aligned}` | equations aligned on their `&` relations (`\\` between rows); also `gathered` (centred rows) and `split` |
+| `\begin{array}{spec}…\end{array}` | LaTeX's array: one column per `l`, `c` or `r` in the spec (flush left, centred, flush right), `|` for a vertical rule between columns (`||` doubles it); `&` between cells, `\\` between rows, `\hline` at the start of a row (or after the last `\\`) for a rule across. Cells are set in text style, each column padded by half an em on both sides. A row with more cells than the spec has columns is an error |
+| `\begin{align*}…\end{align*}` `\begin{gather*}…` `\begin{equation*}…` | amsmath's unnumbered displays, used between or within paragraphs (not inside math): `align*` is `$$\begin{aligned}…\end{aligned}$$`, `gather*` the same with `gathered`, `equation*` a plain `$$…$$` |
 | `\eqno(…)` `\leqno(…)` | display equation number, flushed to the right margin / the left |
 
 ## Boxes, spacing, and pages
@@ -530,7 +544,7 @@ penalties, and so on).
 | `\halign{template \cr rows}` | a column-aligned table; `#` marks the cell slot in the template, `&` separates cells, `\cr` ends a row. Each cell — its template around the entry — is set in a group of its own, so a declaration in a cell ends with it and `{\ttfamily#}` sets the entry in mono; a `\vrule` with no height runs the full height and depth of its row. Met inside a paragraph, `\halign` ends the paragraph first, as in TeX |
 | `\noalign{…}` | between rows of an `\halign`, insert material (often an `\hrule`) outside the column alignment |
 | `\omit` | at the start of a cell, skip its template and set the cell plain |
-| `\tabular{cols}{body}` | the LaTeX form: `cols` is `l`/`c`/`r` columns and `\|` rules; the body uses `&`, `\\` and the rules below. As in LaTeX it sets **one box in horizontal mode**: between paragraphs it opens one (so `\centering` centres it, `\noindent` sets it flush), and in a line it is centred on the math axis — `pos:t` hangs it from its first row, `pos:b` stands it on its last (`\tabular pos:t {ll}{…}`). Each column is padded by `tabcolsep` on both sides with any `\|` rule outside the padding, and every row carries a strut of the surrounding `baselineskip`, the rows meeting with no interline glue, so vertical rules run unbroken |
+| `\tabular{cols}{body}` | the LaTeX form: `cols` is `l`/`c`/`r` columns and `\|` rules; the body uses `&`, `\\` and the rules below. As in LaTeX it sets **one box in horizontal mode**: between paragraphs it opens one (so `\centering` centres it, `\noindent` sets it flush), and in a line it is centred on the math axis — `pos:t` hangs it from its first row, `pos:b` stands it on its last (`\tabular pos:t {ll}{…}`). Each column is padded by `tabcolsep` on both sides with any `\|` rule outside the padding, and every row carries a strut of the surrounding `baselineskip`, the rows meeting with no interline glue, so vertical rules run unbroken. Only a `\\` outside every brace ends a row: inside a group of a cell it is a literal backslash (`\mono{C:\\dir}`). `\textbackslash` (or `\backslash`) is a backslash by name that works anywhere, a cell included. `\verb` does not work in a cell (the body is read as tokens first); use `\mono{…}` |
 | `\hline` | in a `\tabular`, a 0.4pt rule across the whole table, touching the rows |
 | `\toprule` `\midrule` `\bottomrule` | in a `\tabular`, the booktabs rules: top and bottom 0.08em heavy, mid 0.05em, with 0.4ex of space above a rule and 0.65ex below it (none above the top rule, none below the bottom one) — the look a textbook table wants, with no vertical rules |
 | `\set tabcolsep {6pt}` | the padding on each side of a `\tabular` column (default 6pt, LaTeX's `\tabcolsep`); `\set tabcolsep {0}` makes columns abut |

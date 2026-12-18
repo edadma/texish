@@ -89,3 +89,36 @@ class ErrorReportingTests extends AnyFreeSpec with Matchers:
     val (t, proc) = fixture()
     noException should be thrownBy proc.process("\\if {0}\\error{never}\\fi fine")
   }
+
+  "a group never closed is an error at the brace that opened it" in {
+    val (_, proc) = fixture()
+    val e = intercept[TexishException](proc.process("first\nsecond {\\bfseries third\nfourth\nfifth"))
+    e.getMessage should include("never closed")
+    e.pos.line shouldBe 2
+    e.pos.col shouldBe 8
+  }
+
+  "of several groups left open, the outermost is named" in {
+    val (_, proc) = fixture()
+    val e = intercept[TexishException](proc.process("a {b\n{c} {d\ne"))
+    e.pos.line shouldBe 1
+  }
+
+  "an environment never ended is named" in {
+    val (_, proc) = fixture()
+    proc.process("\\newenvironment framed {[}{]}")
+    val e = intercept[TexishException](proc.process("one\n\\begin{framed} two\nthree"))
+    e.getMessage should include("\\begin{framed}")
+    e.pos.line shouldBe 2
+  }
+
+  "balanced groups, and a group opened and closed inside a macro, are no error" in {
+    val (_, proc) = fixture()
+    noException should be thrownBy proc.process("\\def g x {{\\x}}a {b {c}} \\g{d} e")
+  }
+
+  "after an unclosed-group error the processor starts clean" in {
+    val (_, proc) = fixture()
+    an[TexishException] should be thrownBy proc.process("{ open")
+    noException should be thrownBy proc.process("closed {x}")
+  }

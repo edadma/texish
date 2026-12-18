@@ -240,7 +240,7 @@ object ThePrimitive extends Primitive:
         (name, proc.handler) match
           // a mark is a heading's captured title, any formula in it kept as source: set it as the heading did
           case (MarkNames(), h: TypesetterHandler) => h.titleText(proc, Value.display(value))
-          case _                                   => proc.handler.text(Value.display(value))
+          case _                                   => proc.handler.valueText(Value.display(value))
 
   private object MarkNames:
     private val names = Set("topmark", "firstmark", "botmark", "topsubmark", "firstsubmark", "botsubmark")

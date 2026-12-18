@@ -218,6 +218,10 @@ class Processor(val handler: Handler):
   registerPrimitive("}", LiteralPrimitive("}"))
   registerPrimitive("%", LiteralPrimitive("%"))
   registerPrimitive("\\", LiteralPrimitive("\\"))
+  // a backslash by name, as LaTeX's \textbackslash (and \backslash, its math name, here in text as well): unlike \\
+  // it is never read as a row end, so it is the one that works anywhere in a table
+  registerPrimitive("textbackslash", LiteralPrimitive("\\"))
+  registerPrimitive("backslash", LiteralPrimitive("\\"))
   registerPrimitive("~", LiteralPrimitive("~"))
   // & and # are alignment-active only inside \halign; \& and \# are their literals everywhere
   registerPrimitive("&", LiteralPrimitive("&"))
@@ -286,9 +290,13 @@ class Processor(val handler: Handler):
 
   /** Process input from a tokenizer */
   def process(tokenizer: Tokenizer): Unit =
+    // only the outermost input is checked for groups left open: a file it reads in mid-group is inside that group
+    val outermost = tokenSources.isEmpty
+    val base      = openGroups.size
     tokenSources.push(TokenizerSource(tokenizer))
     processTokens()
     tokenSources.pop()
+    if outermost then checkGroupsClosed(base)
 
   /** Main processing loop */
   private def processTokens(): Unit =
@@ -336,18 +344,32 @@ class Processor(val handler: Handler):
                       Token.pos(token),
                       e)
 
-  // Open groups seen at dispatch, so a stray `}` is reported at its own position instead of unbalancing the
-  // handler's scope stack (whose eventual underflow would surface much later as a cryptic empty-stack crash).
-  private var groupDepth = 0
+  // Open groups seen at dispatch, each with where it opened, so a stray `}` is reported at its own position instead
+  // of unbalancing the handler's scope stack (whose eventual underflow would surface much later as a cryptic
+  // empty-stack crash), and a `{` never closed is reported where it opened rather than silently swallowing the
+  // rest of the input.
+  private val openGroups = mutable.Stack[CharReader]()
 
   private def handleBeginGroup(pos: CharReader): Unit =
-    groupDepth += 1
+    openGroups.push(pos)
     handler.enterScope()
 
   private def handleEndGroup(pos: CharReader): Unit =
-    if groupDepth == 0 then handler.error("Unmatched '}'", pos)
-    groupDepth -= 1
+    if openGroups.isEmpty then handler.error("Unmatched '}'", pos)
+    openGroups.pop()
     handler.exitScope()
+
+  /** Fail if a group opened in this run of the input is still open at its end, naming where it opened. An open
+    * environment is named as such, since its group is the one `\begin` opened. */
+  private def checkGroupsClosed(base: Int): Unit =
+    if openGroups.size > base then
+      val at = openGroups.drop(openGroups.size - base - 1).head // the outermost group left open
+      openGroups.clear()
+      if envStack.nonEmpty then
+        val name = envStack.last
+        envStack.clear()
+        handler.error(s"\\begin{$name} is never ended: the input ends with its environment still open", at)
+      else handler.error("a group opened here with '{' is never closed: the input ends inside it", at)
 
   private def handleControlSeq(name: String, pos: CharReader): Unit =
     // A user-defined macro (\def) overrides a built-in primitive of the same name, as in TeX — so e.g. a
@@ -724,7 +746,7 @@ class Processor(val handler: Handler):
   private def outputValue(v: Value): Unit =
     setResult(v)
     val s = Value.display(v)
-    if s.nonEmpty then handler.text(s)
+    if s.nonEmpty then handler.valueText(s)
 
   // Token source management
   def hasMoreTokens: Boolean =

@@ -819,12 +819,15 @@ private def tabularBody(proc: Processor, body: Vector[Token], size: Double): Vec
     "midrule"    -> s"\\vskip $above \\hrule height:$light \\vskip $below",
     "bottomrule" -> s"\\vskip $above \\hrule height:$heavy",
   )
-  val out = Vector.newBuilder[Token]
-  var i   = 0
+  val out   = Vector.newBuilder[Token]
+  var i     = 0
+  var depth = 0 // only a \\ or rule outside every brace is the table's: `\mono{C:\\dir}` keeps its backslash
   while i < body.length do
     body(i) match
-      case Token.ControlSeq("\\", p) => out += Token.ControlSeq("cr", p)
-      case Token.ControlSeq(rule, p) if rules.contains(rule) =>
+      case t @ Token.BeginGroup(_)                 => depth += 1; out += t
+      case t @ Token.EndGroup(_)                   => depth -= 1; out += t
+      case Token.ControlSeq("\\", p) if depth == 0 => out += Token.ControlSeq("cr", p)
+      case Token.ControlSeq(rule, p) if depth == 0 && rules.contains(rule) =>
         out += Token.ControlSeq("noalign", p)
         out ++= sourceTokens(proc, s"{${rules(rule)}}")
         while i + 1 < body.length && (body(i + 1) match
@@ -942,6 +945,10 @@ private[parser] val mathArrayEnvs: Map[String, MathArrayEnv] = Map(
   * primitives take. The finished array, fenced when the environment carries delimiters, enters the current math
   * list as an Inner atom. An array environment outside math is an error. */
 private[parser] def tryMathArrayEnv(proc: Processor, name: String, pos: CharReader): Boolean =
+  if name == "array" then return mathColumnArray(proc, pos)
+  if displayAlignEnvs.contains(name) then
+    displayAlignEnv(proc, name, pos)
+    return true
   (proc.handler, mathArrayEnvs.get(name)) match
     case (_, None) => false
     case (handler: TypesetterHandler, Some(cfg)) =>
@@ -960,6 +967,97 @@ private[parser] def tryMathArrayEnv(proc: Processor, name: String, pos: CharRead
           true
         case _ => handler.error(s"the $name environment is only allowed in math mode", pos)
     case _ => false
+
+// The display environments of amsmath that need no equation number: each is a display (`$$…$$`) holding the inner
+// block named here, so `\begin{align*}…\end{align*}` is exactly `$$\begin{aligned}…\end{aligned}$$`.
+private[parser] val displayAlignEnvs: Map[String, Option[String]] = Map(
+  "align*"    -> Some("aligned"),
+  "gather*"   -> Some("gathered"),
+  "equation*" -> None,
+)
+
+// Rewrite a display environment into the display it stands for. Used between paragraphs or in one, never in math.
+private def displayAlignEnv(proc: Processor, name: String, pos: CharReader): Unit =
+  proc.handler match
+    case handler: TypesetterHandler if handler.typesetter.mode.isInstanceOf[MathMode] =>
+      handler.error(s"the $name environment makes its own display, so it is not allowed in math mode", pos)
+    case _ =>
+  val body = proc.collectEnvBody(name, pos)
+  val (open, close) = displayAlignEnvs(name) match
+    case Some(inner) => (s"$$$$\\begin{$inner}", s"\\end{$inner}$$$$")
+    case None        => ("$$", "$$")
+  proc.pushBack(sourceTokens(proc, open) ++ body ++ sourceTokens(proc, close))
+
+// LaTeX's `\begin{array}{spec}…\end{array}`: the column spec (l, c, r, and | for a vertical rule) is read first,
+// then the body is split into rows and cells as any math array's, `\hline` at the start of a row (or after the
+// last \\) drawing a rule across the array. Each cell is set as a sub-formula at the array's cell style.
+private def mathColumnArray(proc: Processor, pos: CharReader): Boolean =
+  proc.handler match
+    case handler: TypesetterHandler =>
+      handler.typesetter.mode match
+        case parent: MathMode =>
+          val spec             = stripOuterBraces(proc.readArgument(pos)).collect { case Token.Text(s, _) => s }.mkString
+          val (aligns, vrules) = parseArraySpec(spec, msg => handler.error(msg, pos))
+          val body             = proc.collectEnvBody("array", pos)
+          val (bare, hrules)   = takeHlines(body, msg => handler.error(msg, pos))
+          val rows = splitMatrixBody(bare).map(_.map { cellTokens =>
+            handler.mathSubFormula(proc, parent.cellStyle, cellTokens) match
+              case b: Box => b
+              case null   => HBox(Vector.empty)
+          })
+          if rows.exists(_.size > aligns.size) then
+            handler.error(s"a row of the array has more cells than its column spec '$spec' has columns", pos)
+          parent.addNode(MathAtom(MathClass.Inner, parent.makeColumnArray(rows, aligns, vrules, hrules)))
+          true
+        case _ => handler.error("the array environment is only allowed in math mode", pos)
+    case _ => false
+
+/** Parse an array column spec: the alignment of each column, and the number of `|` rules at each column boundary
+  * (index 0 the left edge, the last the right edge). Spaces are ignored; any other character is an error. */
+private[parser] def parseArraySpec(spec: String, error: String => Nothing): (Vector[ColumnAlign], Vector[Int]) =
+  val aligns  = Vector.newBuilder[ColumnAlign]
+  val rules   = Vector.newBuilder[Int]
+  var pending = 0
+  for c <- spec do
+    c match
+      case '|' => pending += 1
+      case 'l' | 'c' | 'r' =>
+        rules += pending
+        pending = 0
+        aligns += (if c == 'l' then ColumnAlign.Left else if c == 'r' then ColumnAlign.Right else ColumnAlign.Center)
+      case w if w.isWhitespace =>
+      case other => error(s"Unknown column specifier '$other' in an array (l, c, r and | are allowed)")
+  rules += pending
+  val a = aligns.result()
+  if a.isEmpty then error("an array needs at least one column (l, c or r) in its column spec")
+  (a, rules.result())
+
+/** Take the `\hline`s out of an array body, counting them by the row boundary they stand at: index 0 above the
+  * first row, index n below row n-1. An `\hline` is only allowed where a row begins — at the start of the body or
+  * right after a `\\` — as in LaTeX, where one anywhere else is a misplaced \noalign. */
+private[parser] def takeHlines(body: Vector[Token], error: String => Nothing): (Vector[Token], Vector[Int]) =
+  val out     = Vector.newBuilder[Token]
+  val counts  = scala.collection.mutable.ArrayBuffer[Int](0)
+  var depth   = 0
+  var started = false // the current row holds something besides blanks
+  for tok <- body do
+    tok match
+      case Token.ControlSeq("hline", _) if depth == 0 =>
+        if started then error("\\hline in an array must begin a row: put it right after a \\\\")
+        counts(counts.length - 1) += 1
+      case Token.ControlSeq("\\", _) | Token.ControlSeq("cr", _) if depth == 0 =>
+        out += tok
+        counts += 0
+        started = false
+      case _: Token.Space | _: Token.Newline => out += tok
+      case _ =>
+        tok match
+          case Token.BeginGroup(_) | Token.ControlSeq("begin", _) => depth += 1
+          case Token.EndGroup(_) | Token.ControlSeq("end", _)     => depth -= 1
+          case _                                                  =>
+        started = true
+        out += tok
+  (out.result(), counts.toVector)
 
 // Set one text cell of an array — plain TeX's \cases second column — as an LR box in the text font: the cell's
 // tokens, with the spaces and newlines at either end trimmed (as TeX skips them at a cell's start and \hfil swallows

@@ -238,6 +238,33 @@ class MathMode(
 
     new MatrixBox(rows, mathFont.axisHeight, rSep, aligns, seps)
 
+  /** Build LaTeX's `array`: each column aligned as its column-spec letter says, padded on both sides by
+    * `\arraycolsep` (half an em, LaTeX's 5pt at ten points), every row at least as tall and deep as the array
+    * strut (0.7 and 0.3 of a 1.2em baseline, `\arraystretch` 1) with no further gap, so a `\hline` (counted per
+    * row boundary in `hrules`) or a `|` (counted per column boundary in `vrules`) touches the rows as it does in
+    * LaTeX. Centred on the math axis like every math array. */
+  def makeColumnArray(
+      rows: Vector[Vector[Box]],
+      aligns: Vector[ColumnAlign],
+      vrules: Vector[Int],
+      hrules: Vector[Int],
+  ): Box =
+    val em       = mathFont.size
+    val baseline = 1.2 * em
+    new MatrixBox(
+      rows,
+      mathFont.axisHeight,
+      rowSep = 0,
+      aligns,
+      colSeps = Vector.empty,
+      pad = 0.5 * em,
+      vrules = vrules,
+      hrules = hrules,
+      minAscent = 0.7 * baseline,
+      minDescent = 0.3 * baseline,
+      ruleColor = t.currentColor,
+    )
+
   /** Build a `\left…\right` delimited sub-formula: the already-laid-out inner formula flanked by stretchy
     * fences tall enough to span it about the math axis. Either delimiter may be absent (a null delimiter,
     * `\left.` or `\right.`). The fences are sized to cover the inner box's reach above and below the axis,

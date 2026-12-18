@@ -55,6 +55,20 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
           newlineCount = 0
           pendingNewlineMode = null
 
+  /** A value's text set word by word: each run of spaces (or line breaks) between its words is one interword space,
+    * at which the line may break, exactly as if the words had been typed. Without this a value was one word with
+    * spaces inside it — never broken there, and hyphenated across its space ("standard-" / " input") when the line
+    * breaker needed a break inside it. Captured, suppressed and math text are passed through whole, as typed text
+    * is. */
+  override def valueText(s: String): Unit =
+    if capturing || suppressed || typesetter.mode.isInstanceOf[MathMode] || !s.exists(c => c == ' ' || c == '\n') then
+      text(s)
+    else
+      val words = s.split("[ \n]+", -1)
+      for (w, i) <- words.zipWithIndex do
+        if i > 0 then space()
+        if w.nonEmpty then text(w)
+
   def space(): Unit =
     if capturing then captureSink.nn.append(" ")
     else if !suppressed then
@@ -734,6 +748,31 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
 
   /** Reset newline count (useful after certain operations) */
   def resetNewlineCount(): Unit = newlineCount = 0
+
+  /** A kind word tied to what follows it — "Chapter~4", "page~84": the word as an unhyphenated box of its own, then a
+    * tie (stretching like any interword space, but no break), then the rest, as LaTeX's `Chapter~\ref{…}`. Captured
+    * as a value, or in math, it is the two words with a plain space, as it always was. */
+  def tiedText(kind: String, rest: String): Unit =
+    if capturing || suppressed || typesetter.mode.isInstanceOf[MathMode] then text(s"$kind $rest")
+    else
+      unhyphenatedText(kind)
+      tie()
+      text(rest)
+
+  /** Set a word that must never be hyphenated — the kind word `\autoref` puts before a number — as an LR box of
+    * its own, as `\mbox{…}` would set it. Captured, suppressed or math text is passed on as plain text. */
+  def unhyphenatedText(s: String): Unit =
+    if capturing || suppressed || typesetter.mode.isInstanceOf[MathMode] || s.isEmpty then text(s)
+    else
+      typesetter.leaveVmode
+      flushPendingSpace()
+      typesetter.hbox(null)
+      uncaptured(text(s))
+      typesetter.mode.exit match
+        case b: Box => typesetter add b
+        case null   =>
+      newlineCount = 0
+      pendingNewlineMode = null
 
   /** Run out-of-band material (running headers, footers) with a clean inline state: a newline pending in the
     * document at shipout time must not leak a space into the header, and building the header must not disturb

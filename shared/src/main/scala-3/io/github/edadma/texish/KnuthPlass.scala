@@ -453,9 +453,11 @@ object KnuthPlass:
               // break beside it: the line would end with the hyphen it already has and the one added for the
               // break, setting `Croyez--`. The explicit hyphen is a break opportunity in its own right, taken
               // without adding anything, so nothing is lost by dropping these points.
+              // A hyphen goes only between two letters, as TeX hyphenates only the letters of a word: never beside
+              // a space a run happens to hold ("standard-" / " input"), a digit or punctuation.
               val hyphenPoints = hyphenation.toList.filter { (before, _) =>
                 val at = before.length - 1
-                at > 0 && at < cb.text.length && cb.text.charAt(at - 1) != '-' && cb.text.charAt(at) != '-'
+                at > 0 && at < cb.text.length && cb.text.charAt(at - 1).isLetter && cb.text.charAt(at).isLetter
               }
               if hyphenPoints.nonEmpty then
                 // Build segments with penalties between them

@@ -433,22 +433,40 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     },
   )
 
+  def tiedOut(kind: String, rest: String): Unit = handler.tiedText(kind, rest)
+
   // \autoref - 1 arg: print a label's reference text with its kind word in front — "Section 3.2", "Figure 1". The
-  // kind and number print as one box, so they never split across a line (LaTeX ties them with a non-breaking space).
-  // The kind is the `currentlabeltype` captured at \label; when none was set (a bare \label) it falls back to a
-  // plain \ref. The number resolves across passes like \ref.
+  // kind and number are tied, as LaTeX's hyperref ties them, so they never split across a line, and the kind word is
+  // never hyphenated. The kind is the `currentlabeltype` captured at \label; when none was set (a bare \label) it
+  // falls back to a plain \ref. The number resolves across passes like \ref.
   proc.registerPrimitive(
     "autoref",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
         val name = Value.display(evalArg(proc, pos))
         val text = t.references.refText(name).getOrElse("??")
-        val out = t.references.refKind(name) match
-          case Some(kind) => s"$kind $text"
-          case None       => text
+        t.references.refKind(name).filter(_.nonEmpty) match
+          case Some(kind) =>
+            proc.setResult(Value.Text(s"$kind $text"))
+            refOut(name, s"$kind $text", _ => tiedOut(kind, text))
+          case None =>
+            proc.setResult(Value.Text(text))
+            refOut(name, text)
+    },
+  )
 
-        proc.setResult(Value.Text(out))
-        refOut(name, out)
+  // \autopageref - 1 arg: hyperref's "page 84": the word `pagename` (default "page") tied to the folio of the page a
+  // label sits on, so the two never split across a line. Resolves across passes like \pageref.
+  proc.registerPrimitive(
+    "autopageref",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val name  = Value.display(evalArg(proc, pos))
+        val folio = t.references.refFolio(name).getOrElse("??")
+        val word  = t.get("pagename").map(Value.display).map(_.trim).filter(_.nonEmpty).getOrElse("page")
+
+        proc.setResult(Value.Text(s"$word $folio"))
+        refOut(name, s"$word $folio", _ => tiedOut(word, folio))
     },
   )
 

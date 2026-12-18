@@ -166,7 +166,12 @@ class ListingStyleTests extends AnyFreeSpec with Matchers:
     val space        = t.getGlue("spaceskip")
     val xspace       = t.getGlue("xspaceskip")
     val lead         = t.getGlue("baselineskip")
-    proc.process("{Intro:\n\\code{x}\n\\begin{code}\ny\n\\end{code}\n\\begin{verbatim}\nz\n\\end{verbatim}\nafter")
+    // the group is left open on purpose, to read the settings still inside it; the end of input reports it as never
+    // closed once everything before has run
+    val e = intercept[io.github.edadma.texish.TexishException](
+      proc.process("{Intro:\n\\code{x}\n\\begin{code}\ny\n\\end{code}\n\\begin{verbatim}\nz\n\\end{verbatim}\nafter"),
+    )
+    e.getMessage should include("never closed")
     t.getGlue("spaceskip") shouldBe space
     t.getGlue("xspaceskip") shouldBe xspace
     t.getGlue("baselineskip") shouldBe lead

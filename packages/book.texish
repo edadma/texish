@@ -330,7 +330,9 @@
 // kept in the variable chaptertitle, for a package that names the current chapter
 // later on (the solutions package heads each chapter's solutions with it). A \nobreak
 // under the number line and under the title keeps the heading in one piece and with
-// the text it opens, as a section's does.
+// the text it opens, as a section's does. A chapter without a number (front or back
+// matter, or starred) still records its title for a following \label, so \nameref names
+// it and \ref prints nothing rather than the number of whatever came before.
 \def thechapter {\arabic{\value{chapter}}}
 
 // The word a numbered chapter is announced by, and the form of its number. Both are
@@ -390,6 +392,11 @@
     \else
       \tocentry{0}{}{\t}
     \fi
+  \fi
+  \if {\= {\calc{chapnumber}} {0}}
+    \global\set currentlabel {}
+    \global\set currentlabeltype {}
+    \global\set currentlabelname {\t}
   \fi
   \leftpar{\font lmroman 24 bold \t}
   \global\set chaptertitle {\detokenize{\t}}

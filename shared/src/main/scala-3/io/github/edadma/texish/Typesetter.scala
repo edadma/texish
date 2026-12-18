@@ -1391,7 +1391,22 @@ abstract class Typesetter:
 
     currentFont
 
+  /** The family `monofont` names, when it is set to a loaded family: the face `\mono` and `\ttfamily` set in
+    * whatever the text family, even one with a typewriter member of its own (Latin Modern's). */
+  private def monoFontOverride: Option[String] =
+    get("monofont").map(v => Value.display(v).trim).filter(f => f.nonEmpty && typefaces.contains(f))
+
   def makeFont(typeface: String, size: Double, styleSet: Set[String]): Font =
+    (if styleSet.exists(_.equalsIgnoreCase("mono")) then monoFontOverride else None) match
+      case Some(fam) => // also when already in it: \ttfamily inside \mono stays in `monofont`
+        // the mono role is resolved in `monofont`, the weight and slope carried over as for the \ttdefault
+        // fallback below: kept as a role tag in a super-family with mono cuts, dropped in a monospaced family
+        val stripped  = styleSet.filterNot(s => axisOf(s) == StyleAxis.Role)
+        val keepsRole = typefaces.get(fam).exists(_.fonts.keys.exists(_.contains("mono")))
+        makeFontIn(fam, size, if keepsRole then stripped + "mono" else stripped)
+      case None => makeFontIn(typeface, size, styleSet)
+
+  private def makeFontIn(typeface: String, size: Double, styleSet: Set[String]): Font =
     typefaces get typeface match
       case None =>
         throw TexishException(unavailableNote(typeface) getOrElse s"font for typeface '$typeface' not found")
@@ -1654,6 +1669,16 @@ abstract class Typesetter:
     * patterns the search finds the first time a word that could use them is set; any other tag falls back to the
     * shared table in [[Hyphenation]]. */
   def hyphenate(word: String): Option[Iterator[(String, String)]] =
+    // As TeX's \uchyph: set to 0, a word that begins with a capital — a name, "Chapter" — is never hyphenated.
+    val capitalOff = word.nonEmpty && word.charAt(0).isUpper && get("uchyph").flatMap(Value.number).contains(0.0)
+    // A hyphen goes only between two letters: never beside a space a run holds, a digit or punctuation.
+    def betweenLetters(before: String): Boolean =
+      val at = before.length - 1
+      at > 0 && at < word.length && word.charAt(at - 1).isLetter && word.charAt(at).isLetter
+    if capitalOff then None
+    else hyphenatePoints(word).map(_.filter((before, _) => betweenLetters(before)))
+
+  private def hyphenatePoints(word: String): Option[Iterator[(String, String)]] =
     language.flatMap { lang =>
       hyphenationBindings
         .get(lang)

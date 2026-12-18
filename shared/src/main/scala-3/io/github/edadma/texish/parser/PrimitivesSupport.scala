@@ -28,7 +28,7 @@ private[parser] def valueResult(proc: Processor, v: Value): Unit =
   proc.setResult(v)
   v match
     case Value.Seq(_) | Value.Map(_) => ()
-    case _                           => proc.handler.text(Value.display(v))
+    case _                           => proc.handler.valueText(Value.display(v))
 
 // An inline bitmap built by \defbitmap: the backend image handle (opaque) plus its pixel size, stored as a
 // Value.Native so \usebitmap can place it.

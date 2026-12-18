@@ -48,6 +48,11 @@ trait Handler:
   /** Called when text content should be output */
   def text(s: String): Unit
 
+  /** Called to set a VALUE as text — a variable, `\the`, a string function's result — rather than text typed in the
+    * source, which the tokenizer has already split at its spaces. A space in the value is an interword space, as the
+    * same words typed would be, so a typesetting handler sets it as one; a handler that only collects text keeps it. */
+  def valueText(s: String): Unit = text(s)
+
   /** Called when a space should be output */
   def space(): Unit
 

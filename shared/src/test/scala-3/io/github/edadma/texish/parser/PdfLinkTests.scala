@@ -68,7 +68,7 @@ class PdfLinkTests extends AnyFreeSpec with Matchers:
   "a reference to a label in the document links to the label's destination" in {
     val t = book("\\chapter{Alpha}\\label{ch:a}\nSee \\autoref{ch:a} and \\ref{ch:a} on page \\pageref{ch:a}.\n")
     val ls = links(t)
-    ls should contain(("dest:ref:ch:a", "Chapter 1"))
+    ls should contain(("dest:ref:ch:a", "Chapter1")) // the kind word and the number, tied: both inside the one link
     ls should contain(("dest:ref:ch:a", "1"))
     t.anchors should contain("ref:ch:a")
   }
@@ -178,7 +178,7 @@ class PdfLinkTests extends AnyFreeSpec with Matchers:
     val out = text(t)
     out should include("[Chapter 1]")
     out should include("[Alpha]")
-    links(t) should contain(("dest:ref:ch:a", "Chapter 1"))
+    links(t) should contain(("dest:ref:ch:a", "Chapter1")) // the kind word and number, tied, in one link
   }
 
   "the labels file holds every label as \\newlabel lines that read back the same" in {
