@@ -57,7 +57,6 @@
   \set chMarkY {\calc{chT + 6}}
   \set chCenterX {\calc{chL + chGW / 2}}
   \set chNameY {\calc{chT + chordtop + chordnamegap}}
-  \set chPW {\calc{chGW + 2 * chordpad}}
   \set chPH {\calc{chNameY + chordnamesize + 2}}
 
   // Find the fretted span so a chord up the neck can be shifted into the window. When
@@ -86,7 +85,9 @@
 
   \set chCol {1}
 
-  \picture width:{\chPW} height:{\chPH} {
+  // The height is fixed, so a row of diagrams shares one baseline and one top; the width is the ink's, so a
+  // starting-fret label beside the grid is inside the box rather than hanging over the next diagram.
+  \picture height:{\chPH} {
     \chordGrid
     \chordNutOrLabel
     \if {\= {\chBarre} {1}} \chordDrawBarre \fi

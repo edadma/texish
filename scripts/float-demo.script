@@ -57,7 +57,7 @@ the column's edge. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed 
 labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip.
 
 \wrapfigure[triangledown]{l}{1.5in}{
-  \picture width:1.5in height:1.5in {
+  \picture {
     \fill{lightgreen}\stroke{black}\linewidth{1pt}\polygon{0 0 0 108 108 108}
   }
 }

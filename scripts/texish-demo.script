@@ -222,7 +222,7 @@ Because texish has loops and arithmetic, a plot is just a path built in a
 typeset content --- here math --- at a coordinate with an anchor.
 
 \medskip
-\noindent\picture width:3in height:2.4in {
+\noindent\picture {
   \stroke{gray} \linewidth{1pt}
   \line{0 0  2.8in 0}
   \line{0 0  0 2.2in}

@@ -35,7 +35,7 @@ ends) all clip an edge to a rectangle, so arrows between them meet a flat side s
 
 \vskip 8pt
 
-\centerline{\picture width:5.4in height:1.1in {
+\centerline{\picture {
   \node{box}{at 0.45in 0.55in}{box}
   \node[round]{round}{right box 26}{round}
   \node[stadium]{stad}{right round 26}{stadium}
@@ -52,7 +52,7 @@ side bars (the flowchart symbol for a predefined process).
 
 \vskip 8pt
 
-\centerline{\picture width:5.4in height:1.3in {
+\centerline{\picture {
   \node[ellipse]{ell}{at 0.55in 0.65in}{ellipse}
   \node[circle]{cir}{right ell 30}{circle}
   \node[diamond]{dia}{right cir 30}{ok?}
@@ -71,7 +71,7 @@ lets nodes form an arbitrary graph rather than a single row.
 
 \vskip 8pt
 
-\centerline{\picture width:3.0in height:1.5in {
+\centerline{\picture {
   \node{n1}{at 0.4in 1.15in}{A}
   \node{n2}{at (2.1in,1.15in)}{B}
   \node{n3}{at 1.25in 0.35in}{C}
@@ -89,7 +89,7 @@ overrides the default gap.
 
 \vskip 8pt
 
-\centerline{\picture width:4.6in height:1.7in {
+\centerline{\picture {
   \node{c}{at 2.3in 0.85in}{centre}
   \node{up}{above c}{above}
   \node{dn}{below c}{below}
@@ -113,7 +113,7 @@ undirected connector with no arrowhead — for relationships that have no direct
 
 \vskip 8pt
 
-\centerline{\picture width:4.6in height:0.9in {
+\centerline{\picture {
   \node{a}{at 0.45in 0.45in}{A}
   \node{b}{right a 60}{B}
   \node{d}{right b 70}{C}
@@ -131,7 +131,7 @@ target's boundary cleanly.
 
 \vskip 8pt
 
-\centerline{\picture width:4.6in height:1.7in {
+\centerline{\picture {
   \node{p}{at 0.6in 1.25in}{P}
   \node{q}{at 2.5in 0.35in}{Q}
   \node{r}{at 0.6in 0.35in}{R}
@@ -149,7 +149,7 @@ separate into two arcs — the usual picture for a pair of mutual transitions.
 
 \vskip 8pt
 
-\centerline{\picture width:4.4in height:1.7in {
+\centerline{\picture {
   \node[circle]{p}{at 1.1in 0.85in}{P}
   \node[circle]{q}{right p 70}{Q}
   \cedge[30]{p}{q}{go}
@@ -166,7 +166,7 @@ in points.
 
 \vskip 8pt
 
-\centerline{\picture width:4.4in height:1.0in {
+\centerline{\picture {
   \node[circle]{s0}{at 1.0in 0.5in}{q0}
   \node[circle]{s1}{right s0 60}{q1}
   \dgentry{s0}{west}{24}
@@ -182,7 +182,7 @@ Each setting below is made inside a group so it reverts afterward.
 \vskip 8pt
 
 {\set dgminw {30}
-\centerline{\picture width:4.6in height:0.8in {
+\centerline{\picture {
   {\set dgarrow {stealth}
    \node{h1a}{at 0.3in 0.4in}{}\node{h1b}{right h1a 6}{stealth}\edge{h1a}{h1b}}
   {\set dgarrow {triangle}
@@ -202,7 +202,7 @@ default gap. Set inside a group, the change applies only to the diagram in that 
 
 \vskip 8pt
 
-\centerline{\picture width:5.0in height:1.2in {
+\centerline{\picture {
   {\set dgfill {#fde8e8}\set dglinecolor {#9b2c2c}\set dgfont {12}
    \node[round]{warn}{at 1.0in 0.6in}{Warning}}
   {\set dgfill {#e6fffa}\set dglinecolor {#234e52}\set dgfont {12}
@@ -222,7 +222,7 @@ diagram and rejoin the summing junction.
 
 \vskip 10pt
 
-\centerline{\picture width:5.4in height:2.4in {
+\centerline{\picture {
   \node{ref}{at 0.4in 1.7in}{$r$}
   \node[circle]{sum}{right ref 30}{$\Sigma$}
   \node{ctrl}{right sum 40}{Controller $C$}
@@ -248,7 +248,7 @@ straight edges with one labelled branch routed down to the discard node.
 \vskip 10pt
 
 {\set dgfont {10}\set dggap {18}
-\centerline{\picture width:6in height:1.8in {
+\centerline{\picture {
   \node[stadium]{src}{at 0.25in 1.15in}{Source}
   \node[parallelogram]{read}{right src}{Read}
   \node{parse}{right read}{Parse}
@@ -273,7 +273,7 @@ stays put. This is the whole vocabulary of a small state machine in one picture.
 
 \vskip 10pt
 
-\centerline{\picture width:4.6in height:2.0in {
+\centerline{\picture {
   \node[circle]{locked}{at 1.2in 1.0in}{Locked}
   \node[circle]{open}{right locked 90}{Open}
   \dgentry{locked}{west}{26}

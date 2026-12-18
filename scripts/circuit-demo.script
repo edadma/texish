@@ -24,7 +24,7 @@ battery, a resistor and an LED, and every part runs in a different direction.
 
 \vskip 8pt
 
-\centerline{\picture width:2.6in height:1.7in {
+\centerline{\picture {
   \battery{(30,25)}{(30,105)}{9 V}
   \resistor{(30,105)}{(160,105)}{$R_1$ 470 Ω}
   \led{(160,105)}{(160,25)}{$D_1$}
@@ -39,7 +39,7 @@ fuse, lamp and switch, each drawn left to right with its label above it.
 
 \vskip 8pt
 
-\centerline{\picture width:5.6in height:1.9in {
+\centerline{\picture {
   \resistor{(0,100)}{(70,100)}{resistor}
   \varresistor{(100,100)}{(170,100)}{variable}
   \potentiometer{(200,100)}{(270,100)}{(235,75)}{pot}
@@ -55,7 +55,7 @@ fuse, lamp and switch, each drawn left to right with its label above it.
 
 \vskip 8pt
 
-\centerline{\picture width:5.6in height:1.9in {
+\centerline{\picture {
   \battery{(0,100)}{(70,100)}{battery}
   \vsource{(100,100)}{(170,100)}{$V$}
   \isource{(200,100)}{(270,100)}{$I$}
@@ -76,7 +76,7 @@ sources. The same row in each:
 
 \vskip 8pt
 
-\centerline{\picture width:5.2in height:0.6in {
+\centerline{\picture {
   \resistor{(0,15)}{(60,15)}{}
   \varresistor{(80,15)}{(140,15)}{}
   \ecapacitor{(160,15)}{(220,15)}{}
@@ -85,7 +85,7 @@ sources. The same row in each:
 }}
 
 {\set ckstyle {iec}
-\centerline{\picture width:5.2in height:0.6in {
+\centerline{\picture {
   \resistor{(0,15)}{(60,15)}{}
   \varresistor{(80,15)}{(140,15)}{}
   \ecapacitor{(160,15)}{(220,15)}{}
@@ -101,7 +101,7 @@ across and to the right of one that runs up or down; an optional first argument 
 
 \vskip 8pt
 
-\centerline{\picture width:4.6in height:1.7in {
+\centerline{\picture {
   \resistor{(10,100)}{(90,100)}{auto}
   \resistor[below]{(10,40)}{(90,40)}{below}
   \resistor{(130,20)}{(130,110)}{auto}
@@ -117,7 +117,7 @@ pins as named coordinates. Here an npn transistor switches a lamp: wires go to
 
 \vskip 8pt
 
-\centerline{\picture width:5in height:1.9in {
+\centerline{\picture {
   \supply{(120,120)}{+12 V}
   \lamp{(120,120)}{(120,80)}{}
   \npn{Q1}{(114,60)}{$Q_1$}
@@ -137,7 +137,7 @@ inverting input with \verb|\wirevh|, which goes up and then across.
 
 \vskip 8pt
 
-\centerline{\picture width:3.6in height:1.6in {
+\centerline{\picture {
   \opamp{U1}{(140,50)}{}
   \terminal{(20,60)}{$v_{in}$}
   \resistor{(20,60)}{(80,60)}{$R_1$}
@@ -160,7 +160,7 @@ the classic 555 astable oscillator.
 
 \vskip 8pt
 
-\centerline{\picture width:4.4in height:2.7in {
+\centerline{\picture {
   \ic{U1}{(190,90)}{NE555}{DISCH THRES TRIG GND}{VCC RESET OUT CTRL}
 
   \supply{(270,170)}{+5 V}

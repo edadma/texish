@@ -35,7 +35,7 @@ remain available alongside the ones shown here.
 An ordinary entity is a plain rectangle. A \italic{weak} entity — one whose instances cannot be
 identified without the entity it depends on — draws a second outline just inside the first.
 
-\showpic{\picture width:5in height:1in {
+\showpic{\picture {
   \entity{e1}{at 1in 0.5in}{Employee}
   \weakentity{e2}{right e1 90}{Dependent}
 }}
@@ -45,7 +45,7 @@ identified without the entity it depends on — draws a second outline just insi
 A relationship is a diamond. An \italic{identifying} (weak) relationship — the one that ties a
 weak entity to its owner — is drawn as a double diamond.
 
-\showpic{\picture width:5in height:1.1in {
+\showpic{\picture {
   \relationship{r1}{at 1in 0.55in}{Works For}
   \weakrelationship{r2}{right r1 90}{Has}
 }}
@@ -58,7 +58,7 @@ underlined. A \italic{multivalued} attribute, which may hold several values at o
 ellipse. A \italic{derived} attribute, computed from other data rather than stored, is drawn
 with a dashed outline.
 
-\showpic{\picture width:6in height:1in {
+\showpic{\picture {
   \attribute{a1}{at 0.8in 0.5in}{name}
   \keyattribute{a2}{right a1 35}{ssn}
   \multivalued{a3}{right a2 35}{phones}
@@ -73,7 +73,7 @@ also writes a cardinality beside the line: \verb|\connect[1]|, \verb|\connect[N]
 \verb|\connect[M]|. The line is clipped to each shape's boundary, so it meets the rectangle,
 diamond, or ellipse cleanly at any angle.
 
-\showpic{\picture width:5in height:1.7in {
+\showpic{\picture {
   \entity{c1}{at 1in 0.6in}{Course}
   \relationship{c2}{right c1 70}{Taken By}
   \entity{c3}{right c2 70}{Student}
@@ -88,7 +88,7 @@ relationship — is drawn with \verb|\connecttotal|, which doubles the connectin
 the same optional cardinality. Here every dependent must belong to some employee, so the line
 from the relationship to the weak entity is doubled.
 
-\showpic{\picture width:5in height:1.4in {
+\showpic{\picture {
   \entity{t1}{at 1in 0.7in}{Employee}
   \weakrelationship{t2}{right t1 70}{Has}
   \weakentity{t3}{right t2 70}{Dependent}
@@ -106,7 +106,7 @@ from a birth date). \italic{Department} has its own key and name. The weak entit
 \italic{Dependent} is identified through the double-diamond \italic{Has} relationship, with total
 participation: a dependent record cannot exist without its employee.
 
-\showpic{\picture width:6in height:4.6in {
+\showpic{\picture {
   // Employee attributes, fanned out above the entity.
   \keyattribute{ssn}{at 0.55in 4in}{ssn}
   \attribute{ename}{at 1.55in 4.2in}{name}

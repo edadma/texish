@@ -23,7 +23,7 @@ eight gates in their ANSI distinctive shapes:
 
 \vskip 8pt
 
-\centerline{\picture width:5.4in height:1.5in {
+\centerline{\picture {
   \andgate{A}{(30,80)}
   \orgate{B}{(100,80)}
   \xorgate{C}{(170,80)}
@@ -44,7 +44,7 @@ gate's function. A negated output keeps its bubble.
 \vskip 8pt
 
 {\set ckstyle {iec}
-\centerline{\picture width:5.4in height:1.5in {
+\centerline{\picture {
   \andgate{A}{(30,80)}
   \orgate{B}{(100,80)}
   \xorgate{C}{(170,80)}
@@ -62,7 +62,7 @@ their spacing.
 
 \vskip 8pt
 
-\centerline{\picture width:4in height:1.2in {
+\centerline{\picture {
   \andgate[3]{A}{(40,45)}
   \orgate[4]{B}{(130,45)}
   \nandgate[5]{C}{(220,45)}
@@ -75,7 +75,7 @@ an input wire branches.
 
 \vskip 8pt
 
-\centerline{\picture width:3.4in height:1.4in {
+\centerline{\picture {
   \xorgate{X}{(140,75)}
   \andgate{N}{(140,25)}
   \terminal{(30,80)}{$A$}
@@ -99,7 +99,7 @@ what holds the latch in its state once \italic{R} and \italic{S} return low.
 
 \vskip 8pt
 
-\centerline{\picture width:3.6in height:1.6in {
+\centerline{\picture {
   \norgate{U}{(150,90)}
   \norgate{L}{(150,35)}
   \terminal{(40,95)}{$R$}

@@ -34,7 +34,7 @@ placement spec, and a label. The figure below shows all five shapes side by side
 \vskip 8pt
 
 {\set dgfont {9}
-\centerline{\picture width:5.4in height:1.2in {
+\centerline{\picture {
   \start{t}{at 0.5in 0.6in}{Start}
   \process{p}{right t 14}{Process}
   \decision{d}{right p 14}{Decision?}
@@ -54,7 +54,7 @@ bottom in reading order.
 
 \vskip 8pt
 
-\centerline{\picture width:4.6in height:1.7in {
+\centerline{\picture {
   \process{c}{at 2.3in 0.85in}{centre}
   \process{ab}{above c 18}{above}
   \process{be}{below c 18}{below}
@@ -73,7 +73,7 @@ text. A decision's two exits are conventionally labelled \italic{yes} and \itali
 
 \vskip 8pt
 
-\centerline{\picture width:4.4in height:2.6in {
+\centerline{\picture {
   \decision{q}{at 1.1in 2.15in}{x > 0?}
   \process{neg}{right q 70}{handle −x}
   \process{pos}{below q 30}{handle x}
@@ -98,7 +98,7 @@ body, which curves back up to test again, and \italic{no} across to print the re
 
 \vskip 8pt
 
-\centerline{\picture width:4.6in height:5in {
+\centerline{\picture {
   \start{begin}{at 1.5in 4.6in}{Start}
   \io{read}{below begin}{Read $n$}
   \process{init}{below read}{$s \gets 0,\quad i \gets 1$}
@@ -130,7 +130,7 @@ before the result is printed. An invalid request rejoins the exit directly.
 
 \vskip 8pt
 
-\centerline{\picture width:4.8in height:4.4in {
+\centerline{\picture {
   \start{s0}{at 1.5in 4.05in}{Begin}
   \io{s1}{below s0}{Read request}
   \decision{s2}{below s1}{Valid?}
@@ -159,7 +159,7 @@ font.
 
 \vskip 8pt
 
-\centerline{\picture width:2.6in height:2.2in {
+\centerline{\picture {
   \start{a0}{at 1.3in 1.85in}{Start}
   \process{a1}{below a0}{step}
   \stop{a2}{below a1}{Stop}
@@ -173,7 +173,7 @@ font.
  \set dggap {16}
  \set dgfont {9}
  \set dgedgewidth {0.9pt}
-\centerline{\picture width:2.6in height:1.8in {
+\centerline{\picture {
   \start{b0}{at 1.3in 1.5in}{Start}
   \process{b1}{below b0}{step}
   \stop{b2}{below b1}{Stop}

@@ -31,7 +31,7 @@ inside a \mono{\\picture}, and the four building blocks are: a \italic{state}, a
 
 \vskip 10pt
 
-\centerline{\picture width:4in height:1.4in {
+\centerline{\picture {
   \state{a}{at 0.7in 0.7in}{$q_0$}
   \accepting{b}{right a 90}{$q_1$}
   \initial{a}
@@ -53,7 +53,7 @@ double ring is easy to compare.
 
 \vskip 10pt
 
-\centerline{\picture width:3.2in height:1.2in {
+\centerline{\picture {
   \state{s}{at 0.6in 0.55in}{ordinary}
   \accepting{f}{right s 70}{accepting}
 }}
@@ -68,7 +68,7 @@ marked as a start state, but from different sides.
 
 \vskip 10pt
 
-\centerline{\picture width:4.4in height:1.5in {
+\centerline{\picture {
   \state{w}{at 0.8in 0.75in}{west}
   \state{n}{right w 70}{north}
   \state{s2}{right n 70}{south}
@@ -88,7 +88,7 @@ in the label.
 
 \vskip 10pt
 
-\centerline{\picture width:4in height:1.2in {
+\centerline{\picture {
   \state{p}{at 0.7in 0.6in}{$p$}
   \state{q}{right p 100}{$q$}
   \trans[$a, b$]{p}{q}
@@ -102,7 +102,7 @@ machine in the same state.
 
 \vskip 10pt
 
-\centerline{\picture width:2.6in height:1.4in {
+\centerline{\picture {
   \state{r}{at 1.3in 0.5in}{$q$}
   \loopabove{r}{$a, b$}
 }}
@@ -115,7 +115,7 @@ points; giving each direction the same bend separates the pair into two clean ar
 
 \vskip 10pt
 
-\centerline{\picture width:3in height:1.4in {
+\centerline{\picture {
   \state{u}{at 0.7in 0.7in}{$0$}
   \state{v}{right u 80}{$1$}
   \arc[28]{u}{v}{$a$}
@@ -132,7 +132,7 @@ for the symbols that leave it unchanged.
 
 \vskip 12pt
 
-\centerline{\picture width:5in height:1.7in {
+\centerline{\picture {
   \state{q0}{at 0.7in 0.7in}{$q_0$}
   \state{q1}{right q0 78}{$q_1$}
   \accepting{q2}{right q1 78}{$q_2$}
@@ -157,7 +157,7 @@ the cycle.
 
 \vskip 10pt
 
-\centerline{\picture width:3.2in height:2.3in {
+\centerline{\picture {
   \accepting{m0}{at 1.5in 1.9in}{$r_0$}
   \state{m1}{at 0.6in 0.5in}{$r_1$}
   \state{m2}{at 2.4in 0.5in}{$r_2$}
@@ -176,7 +176,7 @@ takes an $a$ to $n_1$, then a $b$ to the accepting state $n_2$.
 
 \vskip 12pt
 
-\centerline{\picture width:5in height:1.7in {
+\centerline{\picture {
   \state{n0}{at 0.7in 0.7in}{$n_0$}
   \state{n1}{right n0 90}{$n_1$}
   \accepting{n2}{right n1 90}{$n_2$}
