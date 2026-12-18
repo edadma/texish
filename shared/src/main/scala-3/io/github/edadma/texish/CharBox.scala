@@ -203,6 +203,17 @@ class CharBox(
   val descent: Double           = segMetrics.map(m => m.height + m.yBearing).max // deepest segment descent
   override val height: Double   = ascent + descent
 
+  // The ink trims the first glyph's left side bearing and the last glyph's right one, from the backend's ink
+  // extents of the first and last segments. A shaped run, or one with no ink at all (a space), keeps its advance.
+  private def inked: Boolean =
+    shapedGlyphs == null && segMetrics.nonEmpty && segMetrics.head.width > 0 && segMetrics.last.width > 0
+  override def inkLeft: Double = if inked then segMetrics.head.xBearing else 0.0
+  override def inkRight: Double =
+    if !inked then width
+    else
+      val last = segMetrics.last
+      width - trailingKern - (last.xAdvance - last.xBearing - last.width)
+
   def draw(t: Typesetter, x: Double, y: Double): Unit =
     box(t, x, y, "purple")
 

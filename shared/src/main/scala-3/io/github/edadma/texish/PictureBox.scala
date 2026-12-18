@@ -15,8 +15,20 @@ package io.github.edadma.texish
   * Placed content — a label or a raw glyph from `\at`/`\glyph` — must not inherit the y flip, or it would
   * render upside down. A [[PictureOp.Place]] therefore undoes the flip for the duration of the box's own draw,
   * so only the *position* rides the picture's coordinate system while the glyphs stay upright.
+  *
+  * `originX`/`originY` shift the drawing's coordinates within the box: a picture sized to its ink moves its ink's
+  * left and bottom edges onto the box's edges this way, without rewriting the display list. The drawing starts
+  * from a fixed pen — 1pt wide, butt caps, miter joins — whatever the backend's state was, so every backend
+  * strokes alike and the ink [[PictureInk]] measures is the ink that is drawn.
   */
-class PictureBox(t: Typesetter, val width: Double, height: Double, ops: Vector[PictureOp]) extends NoGlueBox:
+class PictureBox(
+    t: Typesetter,
+    val width: Double,
+    height: Double,
+    ops: Vector[PictureOp],
+    val originX: Double = 0.0,
+    val originY: Double = 0.0,
+) extends NoGlueBox:
   require(width >= 0, "picture width is non-negative")
   require(height >= 0, "picture height is non-negative")
 
@@ -27,36 +39,22 @@ class PictureBox(t: Typesetter, val width: Double, height: Double, ops: Vector[P
   /** The display list this box replays, for introspection and testing. */
   def displayList: Vector[PictureOp] = ops
 
-  /** Where the anchored handle of a placed `box` sits relative to the box's own origin — the offsets
-    * `(bx, by)` to pass to `box.draw` so the chosen handle lands on the placement point. Computed in the
-    * upright (un-flipped) frame, where larger `y` is lower on the page: the box spans `[bx, bx+width]`
-    * horizontally and `[by-ascent, by+descent]` vertically, with its baseline at `by`.
-    */
-  private def anchorOffset(anchor: Anchor, box: Box): (Double, Double) =
-    val left   = 0.0
-    val center = -box.width / 2
-    val right  = -box.width
-    val top    = box.ascent                  // pull the box down so its top edge meets the point
-    val middle = (box.ascent - box.descent) / 2
-    val bottom = -box.descent                // push the box up so its bottom edge meets the point
+  /** The ink of the drawing in the box's own frame (origin at its bottom-left corner), or None if it marks
+    * nothing. */
+  def ink: Option[InkBounds] =
+    PictureInk.bounds(ops).map(b => InkBounds(b.minX + originX, b.minY + originY, b.maxX + originX, b.maxY + originY))
 
-    anchor match
-      case Anchor.Center    => (center, middle)
-      case Anchor.North     => (center, top)
-      case Anchor.South     => (center, bottom)
-      case Anchor.East      => (right, middle)
-      case Anchor.West      => (left, middle)
-      case Anchor.NorthEast => (right, top)
-      case Anchor.NorthWest => (left, top)
-      case Anchor.SouthEast => (right, bottom)
-      case Anchor.SouthWest => (left, bottom)
-      case Anchor.Baseline  => (left, 0.0)
+  private def anchorOffset(anchor: Anchor, box: Box): (Double, Double) = PictureBox.anchorOffset(anchor, box)
 
   def draw(t: Typesetter, x: Double, y: Double): Unit =
     box(t, x, y)
     t.gsave()
     t.translate(x, y) // the baseline = the box's bottom edge, since descent is zero
     t.scale(1, -1)    // flip into picture-local y-up space
+    if originX != 0 || originY != 0 then t.translate(originX, originY)
+    t.setLineWidth(PictureBox.DefaultLineWidth)
+    t.setLineCap(LineCap.Butt)
+    t.setLineJoin(LineJoin.Miter)
 
     ops.foreach {
       case PictureOp.NewPath               => t.newPath()
@@ -99,3 +97,33 @@ class PictureBox(t: Typesetter, val width: Double, height: Double, ops: Vector[P
     }
 
     t.grestore()
+
+object PictureBox:
+
+  /** The pen a picture starts with, before any `\linewidth`. */
+  val DefaultLineWidth: Double = 1.0
+
+  /** Where the anchored handle of a placed `box` sits relative to the box's own origin — the offsets
+    * `(bx, by)` to pass to `box.draw` so the chosen handle lands on the placement point. Computed in the
+    * upright (un-flipped) frame, where larger `y` is lower on the page: the box spans `[bx, bx+width]`
+    * horizontally and `[by-ascent, by+descent]` vertically, with its baseline at `by`.
+    */
+  def anchorOffset(anchor: Anchor, box: Box): (Double, Double) =
+    val left   = 0.0
+    val center = -box.width / 2
+    val right  = -box.width
+    val top    = box.ascent                  // pull the box down so its top edge meets the point
+    val middle = (box.ascent - box.descent) / 2
+    val bottom = -box.descent                // push the box up so its bottom edge meets the point
+
+    anchor match
+      case Anchor.Center    => (center, middle)
+      case Anchor.North     => (center, top)
+      case Anchor.South     => (center, bottom)
+      case Anchor.East      => (right, middle)
+      case Anchor.West      => (left, middle)
+      case Anchor.NorthEast => (right, top)
+      case Anchor.NorthWest => (left, top)
+      case Anchor.SouthEast => (right, bottom)
+      case Anchor.SouthWest => (left, bottom)
+      case Anchor.Baseline  => (left, 0.0)

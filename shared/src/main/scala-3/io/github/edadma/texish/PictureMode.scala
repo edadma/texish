@@ -5,7 +5,7 @@ import scala.collection.mutable.ArrayBuffer
 /** Picture mode: the drawing context a `\picture{…}{ body }` opens, parallel to [[MathMode]] for `$…$`. As the
   * body parses, the language layer's drawing primitives call the methods here, which append to an ordered
   * display list of [[PictureOp]]s; [[result]] freezes that list into a [[PictureBox]] of the picture's declared
-  * size. Coordinates are picture-local (y-up, origin bottom-left); the box applies the device transform.
+  * size, or, on an axis with no declared size, of its ink's (see [[PictureInk]]). Coordinates are picture-local (y-up, origin bottom-left); the box applies the device transform.
   *
   * The model is immediate-mode-with-state. Two kinds of state live here at collection time:
   *
@@ -18,7 +18,16 @@ import scala.collection.mutable.ArrayBuffer
   * own op and unwound by [[groupEnd]]'s [[PictureOp.GRestore]]. [[groupBegin]]/[[groupEnd]] additionally save
   * and restore the collection-time state above, so a `\group` is a complete save/restore of the drawing state.
   */
-class PictureMode(val t: Typesetter, val width: Double, val height: Double) extends Mode:
+class PictureMode(
+    val t: Typesetter,
+    val declaredWidth: Option[Double],
+    val declaredHeight: Option[Double],
+    val padding: Double = 0.0,
+    val origin: SourceLoc | Null = null,
+) extends Mode:
+  /** A picture of a declared size on both axes, as `\picture width: height:` makes. */
+  def this(t: Typesetter, width: Double, height: Double) = this(t, Some(width), Some(height))
+
   private val ops = ArrayBuffer[PictureOp]()
 
   private var fillColour:   Option[Color] = None
@@ -299,4 +308,51 @@ class PictureMode(val t: Typesetter, val width: Double, val height: Double) exte
   /** A box produced by ordinary content inside the picture body drops in at the current point on its baseline. */
   infix def add(box: Box): Unit = emit(PictureOp.Place(box, Anchor.Baseline, curX, curY))
 
-  def result: Box | Null = new PictureBox(t, width, height, ops.toVector)
+  /** Freeze the drawing into its box. Each axis is sized independently:
+    *
+    *   - a **declared** axis keeps its size and the document's coordinates — the box's edge is coordinate 0 — and
+    *     ink more than [[OverflowTolerance]] outside it is reported, once per picture, naming the sides;
+    *   - an **undeclared** axis takes the ink's extent plus `padding` either side, and the drawing is shifted so
+    *     the ink's low edge (left, or bottom) sits `padding` in from the box's edge. A picture that marks
+    *     nothing is empty on that axis.
+    *
+    * So with neither given the box is exactly the drawing, and `\centerline` centres what is drawn. */
+  def result: Box | Null =
+    val frozen = ops.toVector
+    val ink    = PictureInk.bounds(frozen)
+
+    def axis(declared: Option[Double], lo: InkBounds => Double, hi: InkBounds => Double): (Double, Double) =
+      declared match
+        case Some(size) => (size, 0.0)
+        case None =>
+          ink match
+            case Some(b) => (hi(b) - lo(b) + 2 * padding, padding - lo(b))
+            case None    => (0.0, 0.0)
+
+    val (w, ox) = axis(declaredWidth, _.minX, _.maxX)
+    val (h, oy) = axis(declaredHeight, _.minY, _.maxY)
+
+    for b <- ink do
+      val over = Vector(
+        declaredWidth.map(_ => "left" -> -b.minX),
+        declaredWidth.map(dw => "right" -> (b.maxX - dw)),
+        declaredHeight.map(dh => "top" -> (b.maxY - dh)),
+        declaredHeight.map(_ => "bottom" -> -b.minY),
+      ).flatten.filter(_._2 > PictureMode.OverflowTolerance)
+
+      if over.nonEmpty then
+        val sides    = over.map((side, by) => f"$by%.2fpt past the $side").mkString(", ")
+        val declared = (declaredWidth.map(dw => f"width $dw%.2fpt") ++ declaredHeight.map(dh => f"height $dh%.2fpt")).mkString(" and ")
+        val dims     = (declaredWidth.map(_ => "width:") ++ declaredHeight.map(_ => "height:")).mkString(" and ")
+        t.warnAt(
+          s"a picture's drawing spills outside its declared $declared: $sides; " +
+            s"leave out $dims and the picture sizes itself to its drawing",
+          origin,
+        )
+
+    new PictureBox(t, w, h, frozen, ox, oy)
+
+object PictureMode:
+
+  /** How far ink may stray outside a declared picture box, in points, before it is reported. */
+  val OverflowTolerance: Double = 0.5

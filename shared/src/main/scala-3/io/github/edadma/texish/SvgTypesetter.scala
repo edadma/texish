@@ -514,7 +514,8 @@ class SvgTypesetter extends Typesetter:
       case LineCap.Round  => sb.append(" stroke-linecap=\"round\"")
       case LineCap.Square => sb.append(" stroke-linecap=\"square\"")
     curJoin match
-      case LineJoin.Miter => sb.append(" stroke-linejoin=\"miter\"")
+      // SVG's own miter limit is 4; state the 10 the PDF and raster backends use, which picture ink assumes
+      case LineJoin.Miter => sb.append(" stroke-linejoin=\"miter\" stroke-miterlimit=\"10\"")
       case LineJoin.Round  => sb.append(" stroke-linejoin=\"round\"")
       case LineJoin.Bevel  => sb.append(" stroke-linejoin=\"bevel\"")
     sb.toString

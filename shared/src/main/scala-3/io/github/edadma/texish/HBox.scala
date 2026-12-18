@@ -26,6 +26,22 @@ class HBox(rawBoxes: Seq[Box], extent: Option[(Double, Double)] = None) extends 
   val width: Double    = boxes.map(_.width).sum
   val xAdvance: Double = boxes.map(_.xAdvance).sum
 
+  // The ink of the row is the union of its inked boxes' ink, each at its place along the row; spaces and glue mark
+  // nothing. A row with no inked box keeps its whole width, as any other box does.
+  private lazy val inkSpan: (Double, Double) =
+    var x  = 0.0
+    var lo = Double.PositiveInfinity
+    var hi = Double.NegativeInfinity
+    for b <- boxes do
+      if !b.isSpace && (b.width > 0 || b.height > 0) then
+        lo = lo min (x + b.inkLeft)
+        hi = hi max (x + b.inkRight)
+      x += b.width
+    if lo > hi then (0.0, width) else (lo, hi)
+
+  override def inkLeft: Double  = inkSpan._1
+  override def inkRight: Double = inkSpan._2
+
   def draw(t: Typesetter, x: Double, y: Double): Unit =
     // The first line drawn on a page sets the body baseline a fragment renderer aligns an inline formula by:
     // `y` here is the true line baseline, even for a fraction whose own glyphs all sit off it. The outermost

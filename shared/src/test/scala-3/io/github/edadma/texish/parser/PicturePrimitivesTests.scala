@@ -311,6 +311,215 @@ class PicturePrimitivesTests extends AnyFreeSpec with Matchers:
     ops should not be empty
   }
 
+  // ─── a picture sized to its ink ───────────────────────────────────────────────────────────────────────────────
+
+  // Process `src` (one \picture) and return the box it made and the warnings it raised.
+  private def picture(src: String, prelude: String = ""): (PictureBox, List[String]) =
+    val (t, proc) = fixture()
+    val warned    = ArrayBuffer[String]()
+    t.warningSink = warned += _
+    Console.withOut(new java.io.ByteArrayOutputStream)(proc.process(prelude + src))
+    t.pictures.last -> warned.toList
+
+  private def auto(body: String, prelude: String = ""): PictureBox = picture(s"\\picture {$body}", prelude)._1
+
+  // The box is the ink exactly: its size is the expected extent, and the ink measured in the box's own frame starts
+  // at its origin and ends at its far corner.
+  private def fits(pb: PictureBox, w: Double, h: Double, tol: Double = 1e-6): Unit =
+    withClue(s"box ${pb.width} x ${pb.ascent}, ink ${pb.ink}: ") {
+      pb.width shouldBe w +- tol
+      pb.ascent shouldBe h +- tol
+      val ink = pb.ink.get
+      ink.minX shouldBe 0.0 +- tol
+      ink.minY shouldBe 0.0 +- tol
+      ink.maxX shouldBe w +- tol
+      ink.maxY shouldBe h +- tol
+    }
+
+  "a picture with no width or height is the size of its ink: a filled rect" in {
+    val pb = auto("\\fill{red} \\rect{10 20 30 40}")
+    fits(pb, 30, 40)
+    (pb.originX, pb.originY) shouldBe ((-10.0, -20.0))
+  }
+
+  "a stroked line's ink includes half the line width either side, and its caps" in {
+    fits(auto("\\stroke{black} \\linewidth{2} \\line{0 0 100 0}"), 100, 2)               // butt: no further than the ends
+    fits(auto("\\stroke{black} \\linewidth{2} \\linecap{round} \\line{0 0 100 0}"), 102, 2) // round: a disc at each end
+    fits(auto("\\stroke{black} \\linewidth{2} \\linecap{square} \\line{0 0 100 0}"), 102, 2)
+    fits(auto("\\stroke{black} \\line{0 0 0 50}"), 1, 50)                                  // the default pen is 1pt
+  }
+
+  "a stroked rect reaches half the line width past its outline on every side" in {
+    fits(auto("\\stroke{black} \\linewidth{2} \\rect{0 0 72 36}"), 74, 38)
+  }
+
+  "a circle's ink is its diameter, plus the pen when stroked" in {
+    fits(auto("\\fill{red} \\circle{50 50 20}"), 40, 40, 1e-3)
+    fits(auto("\\stroke{black} \\linewidth{2} \\circle{50 50 20}"), 42, 42, 1e-3)
+  }
+
+  "a Bézier's ink is its curve's extrema, not its control points' hull" in {
+    // the control points reach y = 40, the curve itself only 3/4 of that
+    fits(auto("\\nostroke \\fill{red} \\path{ \\moveto{0 0} \\curveto{0 40 100 40 100 0} }"), 100, 30)
+  }
+
+  "a node is its frame and its text, whichever reaches further" in {
+    // the label is 8 characters of 6pt (48pt) centred on a 40pt frame, so it overhangs the frame by 4pt either side
+    fits(auto("\\stroke{black} \\rect{0 0 40 20} \\at anchor:center {20 10}{abcdefgh}"), 48, 21)
+    // a short label stays inside: the frame and its stroke make the box
+    fits(auto("\\stroke{black} \\rect{0 0 40 20} \\at anchor:center {20 10}{ab}"), 41, 21)
+  }
+
+  "an edge's arrowhead and label are ink" in {
+    // stealth head, 7pt long and 2 x 0.36 x 7pt wide, its tip on the end point; a 12pt label sitting 3pt above
+    fits(auto("\\stroke{black} \\arrow{0 0 100 0} \\at anchor:south {50 3}{ab}"), 100, 13 + 0.36 * 7)
+  }
+
+  "a transform is applied to the ink" in {
+    val d = 10 * math.sqrt(2)
+    fits(auto("\\fill{red} \\rotate{45} \\rect{0 0 10 10}"), d, d)
+    // stroked with miter joins, each corner's miter tip reaches sqrt 2 x half the width further along the diagonal
+    fits(auto("\\stroke{black} \\linewidth{2} \\rotate{45} \\rect{0 0 10 10}"), d + 2 * math.sqrt(2), d + 2 * math.sqrt(2))
+    fits(auto("\\fill{red} \\scale{2 3} \\rect{0 0 10 10}"), 20, 30)
+    fits(auto("\\fill{red} \\translate{50 50} \\rect{0 0 10 10}"), 10, 10)
+  }
+
+  "rotated text takes its ink with it" in {
+    // 4 characters, 24pt wide and 10pt tall, turned a quarter: 10 wide and 24 tall
+    fits(auto("\\rotate{90} \\at anchor:center {0 0}{abcd}"), 10, 24)
+  }
+
+  "text's ink is its glyphs, without the side bearings of its first and last letters" in {
+    // every glyph inks 1pt in from its advance on each side
+    val t = new Capture:
+      override def getTextExtents(text: String, font: RenderFont): io.github.edadma.texish.TextExtents =
+        io.github.edadma.texish.TextExtents(1, -8, text.length * 6 - 2, 10, text.length * 6, 0)
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    proc.process("\\picture {\\at anchor:west {0 0}{abc}}")
+    fits(t.pictures.head, 16, 10)
+  }
+
+  "named coordinates and unpainted paths are not ink" in {
+    fits(auto("\\coordinate{far}{(500, 500)} \\nostroke \\nofill \\rect{-100 -100 50 50} \\fill{red} \\rect{0 0 10 10}"), 10, 10)
+  }
+
+  "a clip limits the ink to what survives it" in {
+    fits(auto("\\fill{red} \\group{ \\clip{\\rect{0 0 10 10}} \\circle{0 0 50} }"), 10, 10)
+  }
+
+  "padding: adds space round the ink on every side" in {
+    val pb = picture("\\picture padding:5 {\\fill{red} \\rect{0 0 10 20}}")._1
+    pb.width shouldBe 20.0
+    pb.ascent shouldBe 30.0
+    pb.ink.get shouldBe io.github.edadma.texish.InkBounds(5, 5, 15, 25)
+  }
+
+  "width:auto and height:auto are the same as leaving them out" in {
+    val pb = picture("\\picture width:auto height:auto {\\fill{red} \\rect{10 20 30 40}}")._1
+    fits(pb, 30, 40)
+  }
+
+  "an empty picture is a zero box" in {
+    val (pb, w) = picture("\\picture { }")
+    pb.width shouldBe 0.0
+    pb.ascent shouldBe 0.0
+    pb.ink shouldBe None
+    w shouldBe empty
+    auto("\\coordinate{a}{(3, 4)}").width shouldBe 0.0
+  }
+
+  "with only a width the x coordinates are the document's and the height comes from the ink" in {
+    val (pb, w) = picture("\\picture width:100 {\\fill{red} \\rect{10 20 30 40}}")
+    pb.width shouldBe 100.0
+    pb.ascent shouldBe 40.0
+    (pb.originX, pb.originY) shouldBe ((0.0, -20.0))
+    w shouldBe empty
+  }
+
+  "with only a height the y coordinates are the document's and the width comes from the ink" in {
+    val (pb, w) = picture("\\picture height:100 {\\fill{red} \\rect{10 20 30 40}}")
+    pb.width shouldBe 30.0
+    pb.ascent shouldBe 100.0
+    (pb.originX, pb.originY) shouldBe ((-10.0, 0.0))
+    w shouldBe empty
+  }
+
+  "a declared size keeps the document's coordinates" in {
+    val (pb, w) = picture("\\picture width:100 height:50 {\\fill{red} \\rect{10 20 30 20}}")
+    (pb.width, pb.ascent, pb.originX, pb.originY) shouldBe ((100.0, 50.0, 0.0, 0.0))
+    w shouldBe empty
+  }
+
+  "ink outside a declared box is reported once, naming the sides and how far" in {
+    val (_, w) = picture(
+      "\n\n\\picture width:100 height:50 {\n\\fill{red} \\rect{-3 10 113 20}\n\\rect{0 0 10 60}\n}\n",
+    )
+    withClue(w.toString)(w should have size 1)
+    w.head should include("3.00pt past the left")
+    w.head should include("10.00pt past the right")
+    w.head should include("10.00pt past the top")
+    w.head should not include "bottom"
+    w.head should include("leave out width: and height: and the picture sizes itself to its drawing")
+    w.head should include("at lines 3--")
+  }
+
+  "a stroke's half width counts toward overflow, within the 0.5pt tolerance" in {
+    // a 1pt pen on the box's edge spills 0.5pt: tolerated; a 2pt pen spills 1pt: reported
+    picture("\\picture width:100 height:50 {\\stroke{black} \\rect{0 0 100 50}}")._2 shouldBe empty
+    picture("\\picture width:100 height:50 {\\stroke{black} \\linewidth{2} \\rect{0 0 100 50}}")._2 should have size 1
+  }
+
+  "ink inside a declared box raises no warning" in {
+    picture("\\picture width:100 height:50 {\\stroke{black} \\rect{10 10 80 30} \\at anchor:center {50 25}{label}}")._2 shouldBe empty
+  }
+
+  "a declared axis alone reports overflow on that axis only" in {
+    val (_, w) = picture("\\picture width:20 {\\fill{red} \\rect{0 -50 30 200}}")
+    w should have size 1
+    w.head should include("10.00pt past the right")
+    w.head should include("leave out width: and")
+  }
+
+  "an auto-sized picture in a \\centerline has equal space either side of its ink" in {
+    val t       = new HeadlessTypesetter
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    val rows = ArrayBuffer[HBox]()
+    val doc = new io.github.edadma.texish.DocumentMode(t):
+      override infix def add(box: Box): Unit =
+        def walk(b: Box): Unit = b match
+          case h: HBox =>
+            if h.boxes.exists(_.isInstanceOf[PictureBox]) then rows += h
+            h.boxes.foreach(walk)
+          case v: io.github.edadma.texish.VBox => v.boxes.foreach(walk)
+          case _                               =>
+        walk(box)
+        super.add(box)
+    t.document = doc
+    t.set("hsize", 300.0)
+    // ink from x = 29.5 to x = 155, far from the coordinate origin, with a label poking out on the right
+    Console.withOut(new java.io.ByteArrayOutputStream)(
+      proc.process(
+        "\\use{base}\n\\centerline{\\picture {\\stroke{black} \\rect{30 0 100 20} \\at anchor:west {131 10}{abcd}}}\n",
+      ),
+    )
+    t.end()
+    rows should have size 1
+    val row      = rows.head
+    val i        = row.boxes.indexWhere(_.isInstanceOf[PictureBox])
+    val pb       = row.boxes(i).asInstanceOf[PictureBox]
+    val before   = row.boxes.take(i).map(_.width).sum
+    val ink      = pb.ink.get
+    val left     = before + ink.minX
+    val right    = row.width - (before + ink.maxX)
+    row.width shouldBe 300.0 +- 1e-6
+    left shouldBe right +- 1e-6
+    left should be > 0.0
+  }
+
   "\\at, \\glyph and \\fontglyph with too few coordinates are errors, not out-of-bounds" in {
     for call <- Seq("\\at{0}{x}", "\\glyph{0}{65}", "\\fontglyph{0}{lmroman}{10}{65}", "\\at{}{x}") do
       val (_, proc) = fixture()

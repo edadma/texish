@@ -12,17 +12,32 @@ import io.github.edadma.texish.*
 def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandler): Unit =
   val t = handler.typesetter
 
-  // \picture - optional width:/height: params + 1 body arg, like \hbox to:. Pushes a PictureMode, processes the
-  // body, and lets Mode.done() add the PictureBox to the surrounding list.
+  // \picture - optional width:/height:/padding: params + 1 body arg, like \hbox to:. Pushes a PictureMode,
+  // processes the body, and lets Mode.done() add the PictureBox to the surrounding list. A width or height left
+  // out (or given as `auto`) is taken from the drawing's ink, which is then shifted so its edge sits on the box's;
+  // padding: (default 0) adds space round the ink on those axes. A declared size keeps the document's coordinates.
   proc.registerPrimitive(
     "picture",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
+        val origin = t.sourceLocation
         val opts   = readCallOptions(proc, pos, "picture")
-        val width  = opts.get("width").flatMap(points).getOrElse(0.0)
-        val height = opts.get("height").flatMap(points).getOrElse(0.0)
-        val body   = proc.readArgument(pos)
-        t.push(new PictureMode(t, width, height))
+
+        def size(name: String): Option[Double] =
+          opts.get(name) match
+            case None                                    => None
+            case Some(v) if Value.display(v).trim == "auto" => None
+            case Some(v) =>
+              points(v) match
+                case Some(d) if d >= 0 => Some(d)
+                case _ =>
+                  handler.error(s"\\picture $name: expects a non-negative dimension or auto, not '${Value.display(v)}'", pos)
+
+        val width   = size("width")
+        val height  = size("height")
+        val padding = opts.get("padding").map(v => points(v).getOrElse(handler.error(s"\\picture padding: expects a dimension, not '${Value.display(v)}'", pos))).getOrElse(0.0)
+        val body    = proc.readArgument(pos)
+        t.push(new PictureMode(t, width, height, padding, origin))
         proc.processTokenList(body)
         t.mode.done()
     },
