@@ -262,11 +262,13 @@ faces there:
   JetBrains Mono's weight range.
 - `\font chess` — Noto Sans Symbols 2, named for what the `chess` package stamps its pieces from. No
   text face covers the Miscellaneous Symbols chess block (U+2654–265F).
+- `\font emoji` — Noto Emoji (SIL OFL), Google's monochrome emoji: outlines, not colour bitmaps, so an
+  emoji prints in the ink of the text around it. Also the last face of the glyph fallback below.
 
 Naming a catalogue face on an installation that has no font tree is an error that says so, naming the
 file it went looking for. Any face texish does not bundle is brought in with `\loadfont{name}{path}`.
 
-### Glyph fallback (Cyrillic, Greek, symbols)
+### Glyph fallback (Cyrillic, Greek, symbols, CJK, emoji)
 
 A codepoint the current face has no glyph for is set from New Computer Modern (`\font newcm`) rather
 than drawn as a missing-glyph box, so **Cyrillic and Greek work in ordinary text with no setup** —
@@ -279,12 +281,37 @@ is the one thing not carried over — the fallback stands in for a face's *cover
 Cyrillic inside `\mono` is set in the fallback's roman rather than sent to the typewriter family, which
 is no likelier to have the glyph.
 
-A codepoint New Computer Modern lacks too is looked for next in Latin Modern Math (the relations
-`≤ ≥ ≠` and the like), and last in **Noto Sans Symbols 2** (`\font chess`, SIL OFL), which carries the
-pictorial marks a text sets as symbols: stars `★ ☆` (an exercise's difficulty), check marks and crosses
-`✓ ✗`, card suits, dice and geometric shapes. That last face is part of the font tree, so on an
-installation with no tree such a mark still draws its missing-glyph box, with a "Missing character"
-warning.
+A codepoint New Computer Modern lacks too is looked for along the rest of the chain, the first face
+that has it winning:
+
+| Face | For |
+|---|---|
+| Latin Modern Math (`lmmath`) | the relations `≤ ≥ ≠` and the like |
+| Noto Sans Symbols 2 (`chess`) | pictorial marks: stars `★ ☆`, check marks and crosses `✓ ✗`, card suits, dice, geometric shapes |
+| Noto Serif (`noto`) | what the Computer Modern faces leave out — the replacement character `�` (U+FFFD) among it |
+| Noto Serif CJK SC, JP, KR (`cjksc`, `cjkjp`, `cjkkr`) | Han, kana, the fullwidth forms; Hangul from the Korean face |
+| Noto Emoji (`emoji`) | emoji, in one monochrome outline design |
+
+A character that presents as emoji — one Unicode gives an East Asian Wide width outside the CJK scripts
+(`😀 👩 💻`), or any character followed by the emoji selector U+FE0F (`❤️`) — goes to Noto Emoji first,
+so every emoji in a text shares one design; `❤` with no selector is a text symbol and comes from Noto
+Sans Symbols 2. A variation selector or joiner no face has is dropped, since it draws nothing anyway, so
+an emoji sequence joined by U+200D (`👩‍💻`) sets as its parts side by side, and a flag as its two
+regional-indicator letters. Colour emoji, skin-tone and joined sequences are not composed.
+
+Every face after Latin Modern Math is part of the font tree, so an installation with no tree stops
+there. **A character no face of the chain has is reported** — `Missing character: There is no … in
+font …`, with its codepoint and the source line, once per character and face — and drawn as the face's
+missing-glyph box. That holds alike in running text, `\mono`, and the listings: `verbatim`,
+`\verbatimfile`, `\code` and `\codefile`.
+
+**In a monospaced run** — a listing, `\mono`, any face whose characters are one width — a character
+from a fallback face takes whole cells of the face's own advance, the way a terminal draws it: **two
+cells** for a character Unicode classes East Asian Wide or Fullwidth (Han, kana, Hangul, the fullwidth
+forms, emoji), **one cell** for any other, the glyph centred in its cells. So program output padded by
+display width — `日本語   |` — lines its bars up with the ASCII lines above and below it. A combining mark
+takes no cell: `e` followed by U+0301 sets as `é` in one cell, the accent placed on the letter by the
+face's own mark anchors (or centred over it where the face has none).
 
 ## Chinese, Japanese and Korean
 

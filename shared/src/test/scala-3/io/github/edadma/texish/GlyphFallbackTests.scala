@@ -53,6 +53,9 @@ class GlyphFallbackTests extends AnyFreeSpec with Matchers:
     t.fallbackTypeface = None
     t.symbolFallbackTypeface = None
     t.pictographFallbackTypeface = None
+    t.textFallbackTypeface = None
+    t.cjkFallbackTypefaces = Nil
+    t.emojiFallbackTypeface = None
     t.coverageSegments("a" + alpha + "b", primary).toSeq.map(_._1) shouldBe Seq("a" + alpha + "b")
   }
 

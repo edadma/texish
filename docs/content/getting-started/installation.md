@@ -160,7 +160,7 @@ same reason — its pieces are glyphs of a catalogue face.
 Everything else texish bundles — the complex-script faces (Hebrew, Arabic, Devanagari, Bengali,
 Gujarati, Gurmukhi, Kannada, Telugu, Tamil, Ethiopic), the CJK cuts, the alternative text families (Gentium, Charis, EB Garamond, Noto,
 …), the SMuFL music faces (Bravura, Petaluma), the chess-piece face (Noto Sans Symbols 2, under the
-name `chess`) and the rest of JetBrains Mono's weight range — comes to about 153MB, far too much to compile in. It lives in the source tree's `fonts/` folder, and a host
+name `chess`), the monochrome emoji face (Noto Emoji, under the name `emoji`) and the rest of JetBrains Mono's weight range — comes to about 155MB, far too much to compile in. It lives in the source tree's `fonts/` folder, and a host
 asks for it in two steps: say where the tree is, then load it.
 
 ```scala

@@ -34,7 +34,8 @@ that base, two-part ai decomposition, and GPOS-positioned subscripts), Tamil syl
 two-part o/oo/au decomposition, fused u signs and width-matched i signs, the ksha and shrii
 ligatures, and GPOS-positioned pulli), the Ethiopic syllabary (`\font ethiopic`/`amharic`/`tigrinya`
 — Amharic, Tigrinya and Ge'ez, which need no shaping at all), automatic glyph fallback (Cyrillic and Greek set in
-ordinary text with no setup, matching the surrounding weight and slope), author break control
+ordinary text with no setup, matching the surrounding weight and slope; symbols, CJK and monochrome emoji
+from the font tree, two terminal cells per wide character in a listing), author break control
 (`\discretionary` and leaders for dotted contents lines),
 and cost-based page breaks with widow/orphan control, footnotes, balanced multi-column layout
 (`\columns`), page imposition onto physical sheets (`\arrange` — saddle-stitch booklets and n-up), and glue/kern spacing in a point-space coordinate system. Documents are written in a small TeX-like language (a `parser`

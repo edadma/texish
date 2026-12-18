@@ -18,7 +18,7 @@ class BundledGlyphCoverageTests extends AnyFreeSpec with Matchers:
     * three. */
   private val lacking = Set(
     "Amiri", "Bravura", "EzraSIL", "GalSIL21", "LatinModernMono", "LatinModernRoman", "LatinModernSans",
-    "NewComputerModern", "Nosifer", "NotoNaskhArabic", "NotoSans", "NotoSansSymbols2", "NotoSerifBengali",
+    "NewComputerModern", "Nosifer", "NotoEmoji", "NotoNaskhArabic", "NotoSans", "NotoSansSymbols2", "NotoSerifBengali",
     "NotoSerifDevanagari", "NotoSerifEthiopic", "NotoSerifGujarati", "NotoSerifGurmukhi", "NotoSerifHebrew",
     "NotoSerifKannada", "NotoSerifTamil", "NotoSerifTelugu", "Petaluma",
   )
@@ -84,4 +84,40 @@ class BundledGlyphCoverageTests extends AnyFreeSpec with Matchers:
   "the pictograph fallback is registered when the font tree has the face, and absent when it does not" in {
     new HeadlessTypesetter().pictographFallbackTypeface shouldBe Some("chess")
     new HeadlessTypesetter(catalogue = false).pictographFallbackTypeface shouldBe None
+  }
+
+  // The faces the chain reaches past the pictographs, each checked for the characters it is there for.
+  private def cmap(p: String) = new OtfFont(Files.readAllBytes(Paths.get(p)))
+  private def covers(p: String, s: String): Unit =
+    val o = cmap(p)
+    s.codePoints.toArray.foreach(cp => withClue(f"$p U+$cp%04X: ")(o.glyphIndex(cp) should not be 0))
+
+  "the emoji face carries the common pictographs and U+FE0F" in {
+    covers("fonts/NotoEmoji/NotoEmoji-Regular.ttf", "\uD83D\uDE00\uD83D\uDC69\uD83D\uDCBB\u2764\uFE0F\u2615\uD83D\uDC4D")
+  }
+
+  "the text fallback face, Noto Serif, carries U+FFFD, which no Computer Modern face or the code face has" in {
+    covers("fonts/NotoSerif/NotoSerif-Regular.ttf", "\uFFFD")
+    Seq("fonts/NewComputerModern/NewCM10-Regular.otf", "fonts/LatinModernMath/LatinModernMath-SMaFL.otf",
+      "fonts/JetBrainsMono/static/JetBrainsMono-Regular.ttf", "fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf")
+      .foreach(p => withClue(p)(cmap(p).glyphIndex(0xfffd) shouldBe 0))
+  }
+
+  "the CJK faces carry Han and kana, and the Korean one Hangul" in {
+    covers("fonts/NotoSerifCJK/NotoSerifSC-Regular.ttf", "\u65E5\u672C\u8A9E\u3042\u30AB\uFF21")
+    covers("fonts/NotoSerifCJK/NotoSerifKR-Regular.otf", "\uD55C\uAD6D\uC5B4")
+  }
+
+  "the code face places U+0301 on its base by anchor, so the mark sits on the e and not after it" in {
+    val o    = cmap("fonts/JetBrainsMono/static/JetBrainsMono-Regular.ttf")
+    val gpos = io.github.edadma.texish.opentype.Gpos.from(o.tableBytes("GPOS"), o.tableBytes("GDEF"), o.unitsPerEm).get
+    val p    = gpos.position(Array(o.glyphIndex('e'), o.glyphIndex(0x301)))
+    p(1).attach shouldBe 0
+  }
+
+  "the rest of the chain is registered when the font tree has it, and absent when it does not" in {
+    val t = new HeadlessTypesetter()
+    t.emojiFallbackTypeface shouldBe Some("emoji")
+    t.textFallbackTypeface shouldBe Some("noto")
+    t.cjkFallbackTypefaces shouldBe Seq("cjksc", "cjkjp", "cjkkr")
   }

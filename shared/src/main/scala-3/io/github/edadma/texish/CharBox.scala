@@ -1,6 +1,6 @@
 package io.github.edadma.texish
 
-import io.github.edadma.texish.opentype.{GlyphPlacement, Gpos, HebrewShaping, JoiningForm, PairKerning}
+import io.github.edadma.texish.opentype.{GlyphPlacement, HebrewShaping, JoiningForm, PairKerning}
 
 /** A run of text set in one font and colour. Latin text takes the plain path: the backend measures and
   * draws the string directly. Several scripts need the engine to place glyphs itself, and all end at the
@@ -138,26 +138,99 @@ class CharBox(
         case Some(sh) => sh.position(shapedGlyphs)
         case None     => Array.fill(shapedGlyphs.length)(GlyphPlacement(false, -1, 0.0, 0.0))
 
-  // The run split for glyph fallback: the primary font over the codepoints it has, the fallback font over the rest.
-  // Only the plain path is segmented — a script-shaped run (Arabic/Indic) or one carrying combining marks (Hebrew
-  // niqqud) keeps its single font. A run the primary font covers whole comes back as one segment, unchanged, so
-  // ordinary Latin text pays only a coverage scan and behaves exactly as before.
-  private val marked: Boolean = text.nonEmpty && Bidi.hasMarks(text)
-  private val segments: Array[(String, Font)] =
-    if text.isEmpty || shapedGlyphs != null || marked then Array((text, font))
-    else t.coverageSegments(setText, font)
-  private val segMetrics: Array[TextExtents] =
-    segments.map((s, f) => t.getTextExtents(s, f.renderFont.asInstanceOf[t.RenderFont]))
+  /** Whether this run is set in a monospaced face, where a character from a fallback face — and a wide character
+    * from any face — takes whole cells of the face's advance rather than its own (see [[UnicodeWidth]]). */
+  private val cellular: Boolean = text.nonEmpty && shapedGlyphs == null && monospace && font.space > 0
 
-  /** Whether the run is set as a plain string — not script-shaped and carrying no combining marks — so that it
-    * can be re-set with more text appended (a hyphen at a line break) and still kern as one run. */
-  def isPlain: Boolean = shapedGlyphs == null && !marked
+  /** One piece of the run as drawn: a string set in one font. `forced` is the width the piece takes in a monospaced
+    * run — a whole number of cells, the glyph centred in them — or NaN for its own advance. A piece carrying a
+    * combining mark is drawn glyph by glyph when its font places marks by anchor (`glyphs`/`places`), and otherwise
+    * as a string, the font's own zero-width marks overstriking their bases. */
+  private final class Piece(val s: String, val f: Font, val forced: Double):
+    val prf: t.RenderFont         = f.renderFont.asInstanceOf[t.RenderFont]
+    val metrics: TextExtents      = t.getTextExtents(s, prf)
+    private val cps: Array[Int]   = CharBox.codepoints(s)
+    private val positioned: Boolean =
+      CharBox.hasMarks(s) && (t.markShaper(prf).isDefined || cps.exists(cp => UnicodeWidth.isMark(cp) && {
+        val e = t.glyphExtents(prf, t.glyphIndex(prf, cp)); e.xAdvance == 0 && e.xBearing >= 0 && e.width > 0
+      }))
+    val glyphs: Array[Int] = if positioned then cps.map(t.glyphIndex(prf, _)) else null
+    val places: Array[GlyphPlacement] =
+      if !positioned then null
+      else
+        val ps = t.markShaper(prf) match
+          case Some(sh) => sh.position(glyphs)
+          case None     => Array.fill(glyphs.length)(GlyphPlacement(false, -1, 0.0, 0.0))
+        // A mark the font gives no anchor on this base — or a font with no anchors at all — that is drawn to the right
+        // of its own origin (a zero advance and its ink at or right of the pen: a mark cut to be placed by anchor,
+        // which drawn as it stands would sit over the NEXT cell) is centred over the base's advance instead.
+        var lastBase = -1
+        var i        = 0
+        while i < ps.length do
+          if UnicodeWidth.isMark(cps(i)) && ps(i).attach < 0 && lastBase >= 0 then
+            val e = t.glyphExtents(prf, glyphs(i))
+            if e.xAdvance == 0 && e.xBearing >= 0 then
+              val baseAdvance = t.glyphExtents(prf, glyphs(lastBase)).xAdvance
+              ps(i) = GlyphPlacement(true, lastBase, (baseAdvance / 2 - (e.xBearing + e.width / 2)) / f.size, 0.0)
+          else if !UnicodeWidth.joinsPrevious(cps(i)) then lastBase = i
+          i += 1
+        ps
+    val kerns: Array[Double] = if positioned || !forced.isNaN then null else CharBox.kerns(t, s, f)
+    /** The piece's own advance: its glyphs' advances, a mark placed on a base adding nothing. */
+    val natural: Double =
+      if !positioned then metrics.xAdvance
+      else
+        var w = 0.0
+        var i = 0
+        while i < glyphs.length do
+          if places(i).attach < 0 then w += t.glyphExtents(prf, glyphs(i)).xAdvance
+          i += 1
+        w
+    /** The width the piece takes in the line. */
+    val advance: Double = if !forced.isNaN then forced else natural + (if kerns == null then 0.0 else kerns.sum)
+    /** Where the piece's own advance starts within its width: centred in its cells when forced. */
+    val offset: Double = if forced.isNaN then 0.0 else (forced - natural) / 2
 
-  // The kern after each codepoint of each plain segment, in points, or null for a segment with no kerned pair
-  // (and for every segment of a shaped or marked run, which takes its own path).
-  private val segKerns: Array[Array[Double]] =
-    if shapedGlyphs != null || marked then Array.fill(segments.length)(null)
-    else segments.map((s, f) => CharBox.kerns(t, s, f))
+    def draw(x: Double, y: Double): Unit =
+      t.setFont(f)
+      t.embolden = f.emboldenWidth
+      if glyphs != null then drawPositioned(prf, f.size, glyphs, places, x + offset, y, null)
+      else if kerns != null then drawKerned(s, f, kerns, x, y)
+      else t.drawString(s, x + offset, y)
+
+  // The run split for glyph fallback (see Typesetter.coverageSegments): the primary font over the codepoints it has,
+  // the fallback chain over the rest. A script-shaped run (Arabic/Indic) keeps its single font. A run the primary
+  // covers whole comes back as one piece, unchanged, so ordinary Latin text pays only a coverage scan.
+  //
+  // In a monospaced run each piece from another face is cut into clusters (a character and the marks after it), and
+  // each cluster takes exactly the cells a terminal gives it — two for a wide character, one otherwise — so a column
+  // of a listing lines up whatever the characters in it. A piece of the run's own face is cut the same way only
+  // when it carries a wide character; otherwise its glyphs are one cell each already.
+  private val pieces: Array[Piece] =
+    if text.isEmpty || shapedGlyphs != null then Array(new Piece(text, font, Double.NaN))
+    else
+      val segs = t.coverageSegments(setText, font)
+      if !cellular then segs.map((s, f) => new Piece(s, f, Double.NaN))
+      else
+        val cell = font.space
+        segs.flatMap { (s, f) =>
+          if (f ne font) || CharBox.hasWide(s) then
+            CharBox.clusters(s).map(c => new Piece(c, f, CharBox.cellsOf(c) * cell))
+          else Array(new Piece(s, f, Double.NaN))
+        }
+
+  // A shaped run sets its glyphs from its own face alone, so a character that face lacks is reported here — it would
+  // otherwise draw a missing-glyph box with no word said.
+  if shapedGlyphs != null then
+    var i = 0
+    while i < text.length do
+      val cp = text.codePointAt(i)
+      if t.glyphIndex(rf, cp) == 0 then t.reportMissingGlyph(cp, font)
+      i += Character.charCount(cp)
+
+  /** Whether the run is set as a plain string — not script-shaped and carrying no right-to-left or Thai combining
+    * marks — so that it can be re-set with more text appended (a hyphen at a line break) and still kern as one run. */
+  def isPlain: Boolean = shapedGlyphs == null && !Bidi.hasMarks(text)
 
   // The kern after each shaped glyph, in points, or null: only synthesized small capitals are kerned here — the
   // glyphs are Latin, so the font's kerns apply to them after substitution exactly as to plain text.
@@ -175,14 +248,13 @@ class CharBox(
   // pieces of text (as in the \TeX logo) lands on the same metrics it would in TeX. Using the ink width
   // instead silently dropped the leading and trailing side bearings of every run; justification mostly hid
   // it, but exact character spacing did not survive. The ink box still gives the vertical extents below.
-  // A plain run measures by the sum of its segments' advances; a shaped run by its base glyphs' advances.
+  // A plain run measures by the sum of its pieces' widths; a shaped run by its base glyphs' advances.
   override val width: Double =
     if shapedGlyphs == null then
       var w = 0.0
       var i = 0
-      while i < segMetrics.length do
-        w += segMetrics(i).xAdvance
-        if segKerns(i) != null then w += segKerns(i).sum
+      while i < pieces.length do
+        w += pieces(i).advance
         i += 1
       w + trailingKern
     else
@@ -199,20 +271,22 @@ class CharBox(
         i += 1
       w + trailingKern
   override val xAdvance: Double = width
-  val ascent: Double            = segMetrics.map(m => -m.yBearing).max        // tallest segment ascent
-  val descent: Double           = segMetrics.map(m => m.height + m.yBearing).max // deepest segment descent
+  val ascent: Double            = pieces.map(p => -p.metrics.yBearing).max                  // tallest piece ascent
+  val descent: Double           = pieces.map(p => p.metrics.height + p.metrics.yBearing).max // deepest piece descent
   override val height: Double   = ascent + descent
 
   // The ink trims the first glyph's left side bearing and the last glyph's right one, from the backend's ink
-  // extents of the first and last segments. A shaped run, or one with no ink at all (a space), keeps its advance.
+  // extents of the first and last pieces. A shaped run, or one with no ink at all (a space), keeps its advance.
   private def inked: Boolean =
-    shapedGlyphs == null && segMetrics.nonEmpty && segMetrics.head.width > 0 && segMetrics.last.width > 0
-  override def inkLeft: Double = if inked then segMetrics.head.xBearing else 0.0
+    shapedGlyphs == null && pieces.nonEmpty && pieces.head.metrics.width > 0 && pieces.last.metrics.width > 0
+  override def inkLeft: Double = if inked then pieces.head.offset + pieces.head.metrics.xBearing else 0.0
   override def inkRight: Double =
     if !inked then width
     else
-      val last = segMetrics.last
-      width - trailingKern - (last.xAdvance - last.xBearing - last.width)
+      val last = pieces.last
+      // The last piece's ink right edge, measured from where that piece starts; a kerned piece's kerns move it.
+      val shift = if last.kerns != null then last.kerns.sum else last.offset
+      width - trailingKern - last.advance + shift + last.metrics.xBearing + last.metrics.width
 
   def draw(t: Typesetter, x: Double, y: Double): Unit =
     box(t, x, y, "purple")
@@ -223,24 +297,14 @@ class CharBox(
       t.embolden = font.emboldenWidth
       if shapedGlyphs != null then
         t.setFont(font)
-        drawPositioned(shapedGlyphs, shapedPlaces, x, y)
-      else if marked then
-        val mrf = font.renderFont.asInstanceOf[t.RenderFont]
-        t.setFont(font)
-        t.markShaper(mrf) match
-          case Some(shaper) => drawMarked(t, mrf, shaper, x, y)
-          case None         => t.drawString(setText, x, y)
+        drawPositioned(rf, font.size, shapedGlyphs, shapedPlaces, x, y, shapedKerns)
       else
-        // Plain path: draw each font-run at the running pen, so fallback glyphs come from their own font.
+        // Draw each piece at the running pen, so fallback glyphs come from their own font.
         var cx = x
         var i  = 0
-        while i < segments.length do
-          t.setFont(segments(i)._2)
-          t.embolden = segments(i)._2.emboldenWidth
-          if segKerns(i) == null then
-            t.drawString(segments(i)._1, cx, y)
-            cx += segMetrics(i).xAdvance
-          else cx = drawKerned(segments(i)._1, segments(i)._2, segKerns(i), cx, y)
+        while i < pieces.length do
+          pieces(i).draw(cx, y)
+          cx += pieces(i).advance
           i += 1
       t.embolden = 0.0
 
@@ -248,7 +312,15 @@ class CharBox(
     * nothing and is drawn relative to the origin of the glyph it attaches to, so a vowel point or a
     * decomposed letter-dot sits under, over or inside its base. The glyphs are already in visual order, so
     * a left-to-right pass is correct. */
-  private def drawPositioned(glyphs: Array[Int], places: Array[GlyphPlacement], x: Double, y: Double): Unit =
+  private def drawPositioned(
+      prf: t.RenderFont,
+      size: Double,
+      glyphs: Array[Int],
+      places: Array[GlyphPlacement],
+      x: Double,
+      y: Double,
+      kerns: Array[Double],
+  ): Unit =
     val originX = new Array[Double](glyphs.length)
     val originY = new Array[Double](glyphs.length)
     var cursor  = x
@@ -256,16 +328,16 @@ class CharBox(
     while i < glyphs.length do
       val p = places(i)
       val (ox, oy) =
-        if p.attach >= 0 then (originX(p.attach) + p.dxEm * font.size, originY(p.attach) - p.dyEm * font.size)
+        if p.attach >= 0 then (originX(p.attach) + p.dxEm * size, originY(p.attach) - p.dyEm * size)
         else (cursor, y)
-      t.drawGlyph(rf, glyphs(i), ox, oy)
+      t.drawGlyph(prf, glyphs(i), ox, oy)
       originX(i) = ox
       originY(i) = oy
       // The pen moves by the glyph's own advance unless the glyph attached to another, in which case it was
       // drawn relative to that one and the pen stays where it was. See the note on width above: a mark class
       // alone does not mean weightless, and a spacing subjoined form must move the pen.
-      if p.attach < 0 then cursor += t.glyphExtents(rf, glyphs(i)).xAdvance
-      if shapedKerns != null then cursor += shapedKerns(i)
+      if p.attach < 0 then cursor += t.glyphExtents(prf, glyphs(i)).xAdvance
+      if kerns != null then cursor += kerns(i)
       i += 1
 
   /** Draw a kerned plain segment: the string is drawn in pieces split after each kerned codepoint, each piece
@@ -285,18 +357,6 @@ class CharBox(
         start = ci
       k += 1
     cx
-
-  /** Draw a run of Hebrew text with combining marks: map the characters to glyphs, position the marks by
-    * the GPOS shaper, and hand off to the positioned-glyph drawing. */
-  private def drawMarked(t: Typesetter, rf: t.RenderFont, shaper: Gpos, x: Double, y: Double): Unit =
-    val cpBuf = scala.collection.mutable.ArrayBuffer.empty[Int]
-    var ci    = 0
-    while ci < text.length do
-      val cp = text.codePointAt(ci)
-      cpBuf += cp
-      ci += Character.charCount(cp)
-    val glyphs = cpBuf.toArray.map(cp => t.glyphIndex(rf, cp))
-    drawPositioned(glyphs, shaper.position(glyphs), x, y)
 
   def newCharBox(s: String): CharBox = new CharBox(t, s, font, color)
 
@@ -332,6 +392,43 @@ class CharBox(
     s"CharBox(ascent=$ascent, descent=$descent, width=$width, typeface=${font.typeface}, \"$text\")"
 
 object CharBox:
+
+  /** The codepoints of `s`. */
+  def codepoints(s: String): Array[Int] =
+    val out = new Array[Int](s.codePointCount(0, s.length))
+    var i   = 0
+    var k   = 0
+    while i < s.length do
+      val cp = s.codePointAt(i)
+      out(k) = cp
+      k += 1
+      i += Character.charCount(cp)
+    out
+
+  /** Whether `s` carries a combining mark of any script — a Hebrew, Arabic or Thai one (see [[Bidi.hasMarks]]) or any
+    * other combining mark, a Latin U+0301 among them. */
+  def hasMarks(s: String): Boolean = Bidi.hasMarks(s) || codepoints(s).exists(UnicodeWidth.isMark)
+
+  /** Whether `s` carries an East Asian Wide or Fullwidth character. */
+  def hasWide(s: String): Boolean = codepoints(s).exists(UnicodeWidth.isWide)
+
+  /** `s` cut into clusters: each character with the marks, variation selectors and joiners that follow it. */
+  def clusters(s: String): Array[String] =
+    val out   = scala.collection.mutable.ArrayBuffer.empty[String]
+    var start = 0
+    var i     = 0
+    while i < s.length do
+      val cp = s.codePointAt(i)
+      if i > start && !UnicodeWidth.joinsPrevious(cp) then
+        out += s.substring(start, i)
+        start = i
+      i += Character.charCount(cp)
+    if start < s.length then out += s.substring(start)
+    out.toArray
+
+  /** The cells a cluster takes in a monospaced run (see [[UnicodeWidth.cells]]): U+FE0F in it presents it as emoji. */
+  def cellsOf(cluster: String): Int =
+    UnicodeWidth.cells(cluster.codePointAt(0), cluster.indexOf('\uFE0F') >= 0)
 
   /** The kern after each codepoint of `s` set in `f`, in points, or null when no pair of it kerns — the font
     * kerns nothing, the text holds a right-to-left character (its string is in visual order, and a right-to-left

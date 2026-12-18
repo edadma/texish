@@ -103,7 +103,7 @@ object Typesetter:
     "hebrew", "ezra", "arabic", "amiri",
     "devanagari", "hindi", "bengali", "assamese", "gujarati", "gurmukhi", "punjabi", "kannada", "telugu", "tamil",
     "ethiopic", "amharic", "tigrinya",
-    "alegreya", "ebgaramond", "bravura", "petaluma", "chess",
+    "alegreya", "ebgaramond", "bravura", "petaluma", "chess", "emoji",
   )
 
 abstract class Typesetter:
@@ -145,10 +145,23 @@ abstract class Typesetter:
   // carries the relations and operators (≤ ≥ ≠ and the like) that text faces leave out. None disables it.
   var symbolFallbackTypeface: Option[String] = None
 
-  // The last face consulted, for pictorial symbols that neither a text face nor a math face carries — the stars,
+  // The face consulted next, for pictorial symbols that neither a text face nor a math face carries — the stars,
   // check marks, crosses, card suits and geometric shapes a text uses as marks (★ for an exercise's difficulty).
   // Noto Sans Symbols 2 where the font tree has it (it is a catalogue face). None disables it.
   var pictographFallbackTypeface: Option[String] = None
+
+  // After the pictographs, a broad text face for what the Computer Modern faces leave out — U+FFFD, the replacement
+  // character a decoder prints for a byte it could not read, among them. Noto Serif where the font tree has it.
+  var textFallbackTypeface: Option[String] = None
+
+  // Then the CJK faces, in order — Han, kana, the fullwidth forms, Hangul. Noto Serif CJK SC, JP and KR where the
+  // font tree has them: SC carries the most Han and the kana, JP the Japanese Han SC lacks, KR the Hangul.
+  var cjkFallbackTypefaces: Seq[String] = Nil
+
+  // And last the monochrome emoji face, Noto Emoji. It is also tried FIRST, straight after the run's own face, for a
+  // character that presents as emoji (East Asian Wide outside the CJK scripts, or followed by U+FE0F), so a 😀 and a
+  // 💻 are drawn in one design rather than one from here and one from Noto Sans Symbols 2.
+  var emojiFallbackTypeface: Option[String] = None
 
   // The (codepoint, typeface) pairs already reported missing, so a character absent from every face is reported once
   // per typesetter however many runs it appears in. Each pass of a multi-pass render has its own typesetter and
@@ -976,6 +989,16 @@ abstract class Typesetter:
   // ...and for that same breadth it is the last glyph fallback: a ★ or ✓ in running text that neither the text face
   // nor the math face carries is set from it rather than drawn as a missing-glyph box.
   if typefaces.contains("chess") then pictographFallbackTypeface = Some("chess")
+
+  // Noto Emoji — Google's monochrome emoji, outlines rather than colour bitmaps, so it prints as ink in the text's
+  // colour like any other glyph. Vendored from google/fonts (ofl/notoemoji, the variable wght 300–700 file, drawn at
+  // its default 400 instance). `\font emoji` selects it; it is also the last face of the glyph-fallback chain.
+  loadFont("emoji", "fonts/NotoEmoji/NotoEmoji-Regular.ttf", Set(), Set())
+  if typefaces.contains("emoji") then emojiFallbackTypeface = Some("emoji")
+
+  // The rest of the fallback chain, from faces the catalogue already carries (see the vars where they are declared).
+  if typefaces.contains("noto") then textFallbackTypeface = Some("noto")
+  cjkFallbackTypefaces = Seq("cjksc", "cjkjp", "cjkkr").filter(typefaces.contains)
   }
 
   /** Register the faces compiled into the artifact — the engine's guaranteed baseline, present on every host
@@ -1518,11 +1541,24 @@ abstract class Typesetter:
     val wanted = style.filterNot(s => axisOf(s) == StyleAxis.Role)
     fallbackTypeface.filter(typefaces.contains).map(tf => makeFont(tf, size, wanted))
 
+  /** The glyph-fallback chain, in the order it is consulted after the run's own face: the glyph-fallback face
+    * (New Computer Modern), the symbol face (Latin Modern Math), the pictograph face (Noto Sans Symbols 2), the text
+    * face (Noto Serif), the CJK faces, and the emoji face. A face not registered is left out. */
+  def fallbackChain: Seq[String] =
+    (fallbackTypeface.toSeq ++ symbolFallbackTypeface ++ pictographFallbackTypeface ++ textFallbackTypeface ++
+      cjkFallbackTypefaces ++ emojiFallbackTypeface).filter(typefaces.contains)
+
   /** Split a text run into maximal pieces, each set in one font: the primary font over the stretches it has glyphs
-    * for, the fallback font over the stretches it does not (where the fallback does). When the primary covers the
-    * whole run — the overwhelmingly common case — the run comes back as a single piece, so ordinary Latin text is
-    * untouched and pays only one glyph-coverage scan. A codepoint neither font has stays with the primary (and draws
-    * its missing-glyph box, exactly as before). */
+    * for, and over the rest the first face of the [[fallbackChain]] that has each codepoint. When the primary covers
+    * the whole run — the overwhelmingly common case — the run comes back as a single piece, so ordinary Latin text is
+    * untouched and pays only one glyph-coverage scan. A codepoint no face has stays with the primary (and draws its
+    * missing-glyph box), and is reported as a missing character.
+    *
+    * A character that belongs to the one before it — a combining mark, a variation selector, a joiner — stays in that
+    * character's face when the face has it, so a mark is never parted from its base by a change of font. A variation
+    * selector or joiner no face of its cluster has is dropped: it draws nothing in any case, and a face without it
+    * would draw a missing-glyph box. A character that presents as emoji — East Asian Wide outside the CJK scripts, or
+    * followed by U+FE0F — tries the emoji face before the rest of the chain. */
   def coverageSegments(text: String, primary: Font): Array[(String, Font)] =
     val prf = primary.renderFont.asInstanceOf[RenderFont]
     var gap = false
@@ -1534,12 +1570,15 @@ abstract class Typesetter:
 
     if !gap then Array((text, primary))
     else
-      val fb  = fallbackFontAt(primary.size, primary.style)
-      val sym = symbolFallbackFontAt(primary.size, primary.style)
-      val pic = pictographFallbackFontAt(primary.size, primary.style)
-      val frf = fb.map(_.renderFont.asInstanceOf[RenderFont])
-      val srf = sym.map(_.renderFont.asInstanceOf[RenderFont])
-      val prc = pic.map(_.renderFont.asInstanceOf[RenderFont])
+      val wanted = primary.style.filterNot(s => axisOf(s) == StyleAxis.Role)
+      val chain  = fallbackChain.toArray
+      val fonts  = new Array[Font](chain.length) // made on first use: most runs need one face of the chain at most
+      def fontOf(k: Int): Font =
+        if fonts(k) == null then fonts(k) = makeFont(chain(k), primary.size, wanted)
+        fonts(k)
+      def has(f: Font, cp: Int): Boolean = glyphIndex(f.renderFont.asInstanceOf[RenderFont], cp) != 0
+      val emojiAt = emojiFallbackTypeface.fold(-1)(e => chain.indexOf(e))
+
       val out = new ArrayBuffer[(String, Font)]
       val sb  = new StringBuilder
       var cur: Font = primary
@@ -1547,21 +1586,28 @@ abstract class Typesetter:
       while j < text.length do
         val cp = text.codePointAt(j)
         val n  = Character.charCount(cp)
-        val chosen =
-          if glyphIndex(prf, cp) != 0 then primary
-          else if frf.exists(glyphIndex(_, cp) != 0) then fb.get
-          else if srf.exists(glyphIndex(_, cp) != 0) then sym.get
-          else if prc.exists(glyphIndex(_, cp) != 0) then pic.get
+        val chosen: Font | Null =
+          if UnicodeWidth.joinsPrevious(cp) && has(cur, cp) then cur
+          else if glyphIndex(prf, cp) != 0 then primary
+          else if UnicodeWidth.isVariationSelector(cp) || cp == 0x200c || cp == 0x200d then null // dropped
           else
-            reportMissingGlyph(cp, primary)
-            primary
-        if sb.nonEmpty && (chosen ne cur) then
-          out += ((sb.toString, cur)); sb.clear()
-        cur = chosen
-        sb ++= text.substring(j, j + n)
+            val asEmoji =
+              (j + n < text.length && text.codePointAt(j + n) == 0xfe0f) ||
+                (UnicodeWidth.isWide(cp) && !UnicodeWidth.isEastAsianScript(cp))
+            val first = if asEmoji && emojiAt >= 0 && has(fontOf(emojiAt), cp) then emojiAt else -1
+            val k     = if first >= 0 then first else chain.indices.find(k => has(fontOf(k), cp)).getOrElse(-1)
+            if k >= 0 then fontOf(k)
+            else
+              reportMissingGlyph(cp, primary)
+              primary
+        if chosen != null then
+          if sb.nonEmpty && (chosen ne cur) then
+            out += ((sb.toString, cur)); sb.clear()
+          cur = chosen
+          sb ++= text.substring(j, j + n)
         j += n
       if sb.nonEmpty then out += ((sb.toString, cur))
-      out.toArray
+      if out.isEmpty then Array(("", primary)) else out.toArray
 
   /** The symbol-fallback font at a given size and style, the face consulted for a codepoint that neither the active
     * font nor the glyph-fallback face carries. Built like [[fallbackFontAt]]: the family role is dropped and weight
@@ -1580,7 +1626,7 @@ abstract class Typesetter:
   /** Warn, once per codepoint and font, that no face texish consults has a glyph for `cp`, in the manner of TeX's
     * "Missing character" diagnostic. Whitespace, control and format characters are not reported: they are not
     * meant to draw. The glyph is still set from the primary font, which draws its missing-glyph form. */
-  private def reportMissingGlyph(cp: Int, primary: Font): Unit =
+  private[texish] def reportMissingGlyph(cp: Int, primary: Font): Unit =
     val kind = Character.getType(cp)
     val silent =
       Character.isISOControl(cp) || Character.isWhitespace(cp) || Character.isSpaceChar(cp) ||
