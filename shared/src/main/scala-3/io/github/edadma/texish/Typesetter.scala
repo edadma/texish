@@ -1193,7 +1193,29 @@ abstract class Typesetter:
 
   // The family-role axis selects the typewriter (\mono) or sans-serif (\sans) member of the current
   // super-family, keeping the series and slope; serif() clears the role back to the roman default.
-  def mono(): Font  = setAxis(StyleAxis.Role, "mono")
+  //
+  // `monoscale` sizes the typewriter face against the text it sits in, as fontspec's Scale: a factor (`0.85`), or
+  // `matchlowercase`, the text face's x-height over the typewriter face's, so the two lowercases stand the same
+  // height. It applies when \mono / \ttfamily switch INTO the typewriter face, never again inside it, and never to a
+  // listing, which selects `codefont` at its own size.
+  def mono(): Font =
+    val from    = currentFont
+    val already = from.style.contains("mono") || monoFontOverride.contains(from.typeface)
+    val f       = setAxis(StyleAxis.Role, "mono")
+    if already then f
+    else
+      monoScale(from, f) match
+        case Some(k) if k > 0 && scala.math.abs(k - 1) > 1e-9 => selectFont(f.typeface, f.size * k, f.style)
+        case _                                          => f
+
+  /** The factor `monoscale` asks for, switching from the text face `from` to the typewriter face `to`. */
+  private def monoScale(from: Font, to: Font): Option[Double] =
+    get("monoscale").flatMap { v =>
+      Value.display(v).trim.toLowerCase match
+        case ""               => None
+        case "matchlowercase" => Option.when(from.xHeight > 0 && to.xHeight > 0)(from.xHeight / to.xHeight)
+        case s                => s.toDoubleOption.orElse(Value.number(v))
+    }
   def sans(): Font  = setAxis(StyleAxis.Role, "sans")
   def serif(): Font = setAxis(StyleAxis.Role, "")
 

@@ -138,6 +138,7 @@ write `\@` before the period — `written in C\@. Then` — and where a lowercas
 | `uchyph` | unset (`1`) | as TeX's `\uchyph`: `0` never hyphenates a word that begins with a capital (names, "Chapter"); lower-case words still hyphenate. A hyphen is only ever offered between two letters |
 | `pagename` | unset (`page`) | the word `\autopageref` ties to a folio |
 | `monofont` | unset | the family `\mono` and `\ttfamily` are set in whatever the text family (`jetbrains` to match the listings) |
+| `monoscale` | unset (`1`) | the size of `\mono` / `\ttfamily` against the text: a factor (`0.85`) or `matchlowercase` (equal x-heights); listings are not scaled |
 
 ## Page breaking
 

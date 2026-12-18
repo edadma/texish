@@ -236,6 +236,7 @@ face around them, the same width as a space typed there.
 | `\rmfamily` `\sffamily` `\ttfamily` | declare roman / sans / typewriter for the group |
 | `\ttdefault{name}` `\sfdefault{name}` | name the fallback typewriter / sans family for `\mono` / `\sans` |
 | `\set monofont {name}` | set `\mono` / `\ttfamily` in this family always, even under a text family with its own typewriter member (`\set monofont {jetbrains}`) |
+| `\set monoscale {factor}` `\set monoscale {matchlowercase}` | size `\mono` / `\ttfamily` against the text around them, as fontspec's `Scale`: by a factor (`0.85`), or by `matchlowercase`, the text face's x-height over the typewriter face's, so both lowercases stand the same height. Applied once, on switching into the typewriter face (a `\ttfamily` or `\bold` inside `\mono` keeps the size), and never to a listing, which keeps `codefont`'s own size |
 | `\accent{mark}{char}` | combine an accent mark with a base character |
 
 ### Bundled text faces
