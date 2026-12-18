@@ -103,6 +103,13 @@ holding **only** a closing brace ends the paragraph, as a blank line would, so i
 
 the text is broken right-to-left before `\ltr` switches back.
 
+A comment runs from `//` to the end of the line, with one exception: a `//` inside a brace group
+that opens and closes on the same line is text. So `\mono{a // b}` and `\mono{//}` set their slashes,
+where a comment would have swallowed the closing brace and run the argument on into the rest of
+the document. A `//` in a group still open at the end of the line — `\centerline{//`, a remark after
+an opening brace — is a comment as usual. A single `/` is always text, and `%` is an ordinary
+character.
+
 ## Emphasis and weight
 
 The shape-wrapping commands each set their argument in one shape and revert at the closing
@@ -138,6 +145,18 @@ tilde as `\~`:
 ```texish
 Copy the script to \mono{\~/bin}.
 ```
+
+A short span is never broken across lines: `7 > 6` split as "7" at the end of one line and "> 6"
+at the start of the next reads as two pieces of code. A `\mono` span of at most `monobreaklimit`
+characters (spaces counted; default 20) has its spaces set as ties; a longer one may still break
+at a space. `\set monobreaklimit {0}` turns this off. The shape wrappers (`\italic`, `\bold`, …)
+have the same rule under `shapebreaklimit`, off by default; the book package's `\epigraph` sets it
+so that a short title in a source stays whole.
+
+The characters TeX escapes print as themselves, in text and in math alike: `\%`, `\&`, `\#`,
+`\$`, `\_`, `\{` and `\}` (`$a \mathbin{\%} d$` is "a % d"). TeX's text accents work on the next
+character or a braced one — `\^{o}` ô, `\'{e}` é, `` \`{a} `` à, `\"{u}` ü — and `\^{}` alone is a
+caret.
 
 ## Code listings
 

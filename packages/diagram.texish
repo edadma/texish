@@ -334,7 +334,7 @@
     \setbox dglbl \hbox{{\font {\dglabelface} {\dglabelfont} {regular}\label}}
     \set lbw {\wd dglbl}
     \if {\> {\calc{lbw}}{\adx}}
-      \message{Warning: diagram: the edge label '\detokenize{\label}' is \calc{round(lbw)}pt wide but the gap between its nodes is \calc{round(adx)}pt, so it runs over them; widen the gap}
+      \warning{diagram: the edge label '\detokenize{\label}' is \calc{round(lbw)}pt wide but the gap between its nodes is \calc{round(adx)}pt, so it runs over them; widen the gap}
     \fi
     \at anchor:south {\mx \calc{my + dglabelgap}}{{\font {\dglabelface} {\dglabelfont} {regular}\label}}
   \fi

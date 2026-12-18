@@ -12,6 +12,10 @@ Inline, like $a^2 + b^2 = c^2$, or displayed:
 $$ e^{i\pi} + 1 = 0. $$
 ```
 
+A display is part of the paragraph around it, as in TeX: text written on the line straight
+after `$$…$$` continues the sentence and is not indented, while a blank line after the display
+starts a new, indented paragraph.
+
 To render math on a web page (KaTeX-style, in the browser), see
 [Rendering in the Browser](/guide/browser-rendering/).
 

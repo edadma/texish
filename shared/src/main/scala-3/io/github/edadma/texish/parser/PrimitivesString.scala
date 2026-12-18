@@ -49,6 +49,9 @@ object AccentPrimitive extends Primitive:
       case _                  => ""
     }.mkString
 
+  /** The precomposed character for an accent over a base, when the table has one. */
+  def compose(accent: String, base: String): Option[String] = accents.get((accent, base))
+
   def execute(proc: Processor, pos: CharReader): Unit =
     val accent = unquote(literalArg(proc, pos))
     val base   = literalArg(proc, pos)
@@ -58,6 +61,34 @@ object AccentPrimitive extends Primitive:
         proc.setResult(Value.Text(c))
         proc.handler.text(c)
       case None => proc.handler.error(s"accented character not found: $accent $base", pos)
+
+/** TeX's one-character text accents — `\^{o}` ô, `\'{e}` é, `` \`{a} `` à, `\"{u}` ü — taking the next character
+  * (`\^o`) or a braced one. The accent goes on the first character of the argument and the rest is set as it stands;
+  * a precomposed character is used where Unicode has one, else the base and the combining mark. An empty argument
+  * gives the accent on its own as a spacing character, so `\^{}` is a caret, as in TeX. In a formula it is an
+  * error, as TeX's "Please use \mathaccent for accents in math mode" is: math accents are `\hat`, `\acute`, …. */
+class TextAccentPrimitive(mark: String, combining: Char, spacing: String) extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit =
+    proc.handler match
+      case h: TypesetterHandler if h.typesetter.mode.isInstanceOf[io.github.edadma.texish.MathMode] =>
+        h.error(s"\\$mark is a text accent; in a formula use a math accent (\\hat, \\acute, \\grave, \\ddot)", pos)
+      case _ =>
+
+    val arg = stripOuterBraces(proc.readArgument(pos)).map {
+      case Token.Text(s, _)   => s
+      case Token.Active(c, _) => c.toString
+      case Token.Space(s, _)  => s
+      case _                  => ""
+    }.mkString
+    val out =
+      if arg.isEmpty then spacing
+      else
+        val n    = Character.charCount(arg.codePointAt(0))
+        val base = arg.substring(0, n)
+        AccentPrimitive.compose(mark, base).getOrElse(base + combining) + arg.substring(n)
+
+    proc.setResult(Value.Text(out))
+    proc.handler.text(out)
 
 // The three case-and-whitespace operations set a result as well as writing their text, like every other string
 // function here: without the result they are text-only, and a `\set x {\upcase{ab}}` falls back to the argument's

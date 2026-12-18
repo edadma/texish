@@ -106,6 +106,7 @@ class Processor(val handler: Handler):
   registerPrimitive("words", WordsPrimitive)
   registerPrimitive("message", MessagePrimitive)
   registerPrimitive("error", ErrorPrimitive)
+  registerPrimitive("warning", WarningPrimitive)
 
   // \codesyntax - declare the rest of the loading module to be code (see codeSyntax). Only a module can say it.
   registerPrimitive(
@@ -223,6 +224,13 @@ class Processor(val handler: Handler):
   registerPrimitive("#", LiteralPrimitive("#"))
   // $ is the active math toggle; \$ is a literal dollar sign (for prose, prices, code samples)
   registerPrimitive("$", LiteralPrimitive("$"))
+  // _ is the subscript marker in math and itself in text; \_ is a literal underscore everywhere, as in TeX
+  registerPrimitive("_", LiteralPrimitive("_"))
+  // TeX's one-character text accents; \^{} alone is a caret (see TextAccentPrimitive)
+  registerPrimitive("^", TextAccentPrimitive("^", '̂', "^"))
+  registerPrimitive("'", TextAccentPrimitive("'", '́', "´"))
+  registerPrimitive("`", TextAccentPrimitive("`", '̀', "`"))
+  registerPrimitive("\"", TextAccentPrimitive("\"", '̈', "¨"))
 
   // Common text symbols, under their standard LaTeX names. Each is a single Unicode character emitted as literal
   // text — the same mechanism as the escapes above — so any document can type them, not only ones that

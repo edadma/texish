@@ -223,6 +223,24 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
       }
     }
 
+    "still resolves against the included file after a \\mono{// …} in it (0.34.9)" in {
+      // before 0.34.9 the `//` opened a comment that swallowed the closing brace, the group ran on past the end of the
+      // included file, and the listing after it resolved against the root file's directory
+      withFiles(
+        "chapters/ch01.texish" -> "The file starts \\mono{// avin.hocon} as a comment.\n\n\\verbatimfile{hello.out}\n",
+        "chapters/hello.out"   -> "chapter output\n",
+        "hello.out"            -> "document output\n",
+      ) { (t, proc) =>
+        proc.process("\\include{chapters/ch01.texish}\n")
+        val listed = t.added.collect {
+          case h: HBox if h.boxes.nonEmpty && h.boxes.forall(_.isInstanceOf[CharBox]) =>
+            h.boxes.map(_.asInstanceOf[CharBox].text).mkString
+        }
+        listed should contain("chapter output")
+        listed should not contain "document output"
+      }
+    }
+
     "reports a missing file" in {
       withFiles() { (_, proc) =>
         val e = the[TexishException] thrownBy proc.process("\\codefile{gone.avin}")

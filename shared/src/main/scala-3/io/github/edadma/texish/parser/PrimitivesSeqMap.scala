@@ -63,6 +63,16 @@ object MessagePrimitive extends Primitive:
     val tokens = proc.readArgument(pos)
     System.err.println(proc.handler.capture(proc.processTokenList(tokens)))
 
+/** \warning{text} — expand the argument as \message does and report it as a warning, naming the line of the
+  * document being set when it was given ("Warning: … at line 42 of ch2.texish"), so a package's complaint about a
+  * drawing — an edge label wider than its gap — points at the picture that has it. It goes the way the engine's
+  * own warnings go: held back while a pass whose output is thrown away runs, so a multi-pass document reports it
+  * once. */
+object WarningPrimitive extends Primitive:
+  def execute(proc: Processor, pos: CharReader): Unit =
+    val tokens = proc.readArgument(pos)
+    proc.handler.warnHere(proc.handler.capture(proc.processTokenList(tokens)), pos)
+
 /** \error{text} — expand the argument as \message does and stop with it as a document error, reported at the
   * position of the \error. This is how a package rejects input it cannot draw (an unknown letter, a reference to
   * something never declared) with a message in its own words, instead of drawing something silently wrong. */

@@ -139,6 +139,10 @@ trait Handler:
     * things came from keep it; the default ignores it. */
   def sourceAt(file: String | Null, line: Int): Unit = ()
 
+  /** Report a document's or a package's own warning (`\warning`), at the author's source line being set. A host
+    * that tracks that line reports it; the default reports `pos`. */
+  def warnHere(msg: String, pos: CharReader): Unit = warning(msg, pos)
+
   /** Report a warning at the given position */
   def warning(msg: String, pos: CharReader): Unit =
     if pos == null then System.err.println(s"Warning: $msg")

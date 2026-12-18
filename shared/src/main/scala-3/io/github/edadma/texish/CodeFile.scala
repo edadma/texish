@@ -145,8 +145,9 @@ object CodeFile:
       }
       ls.map(l => if l.trim.isEmpty then "" else l.substring(indent.length))
 
-  /** Bundled-grammar names for file extensions that differ from the grammar's name. */
-  private val extensionLanguages = Map("py" -> "python", "sh" -> "bash", "sc" -> "scala")
+  /** Bundled-grammar names for file extensions that differ from the grammar's name (`.c`, `.java`, `.b`, `.avin`
+    * and the rest are their grammar's name already). A C header is C. */
+  private val extensionLanguages = Map("py" -> "python", "sh" -> "bash", "sc" -> "scala", "h" -> "c")
 
   /** The language a file's extension suggests (`hello.avin` → `avin`, `x.py` → `python`), or "" if it has none. */
   def languageFor(path: String): String =

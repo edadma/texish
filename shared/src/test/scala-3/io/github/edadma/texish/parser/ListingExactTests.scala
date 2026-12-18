@@ -188,23 +188,18 @@ class ListingExactTests extends AnyFreeSpec with Matchers:
   }
 
   "a diagram edge label wider than the gap between its nodes" - {
-    // \message writes to System.err, so that stream is what is captured
+    // reported with \warning since 0.34.9, so it reaches the warning channel and names the document's line
     def stderrOf(gap: Int): String =
-      val buf  = new java.io.ByteArrayOutputStream
-      val prev = System.err
-      System.setErr(new java.io.PrintStream(buf, true, "UTF-8"))
-      try
-        run(
-          s"\\use{diagram}\n\\picture width:300 height:60 {\n\\node{a}{at 40 30}{in}\n\\node{b}{right a $gap}{out}\n" +
-            "\\edge[a rather long label]{a}{b}\n}\n",
-        )
-      finally System.setErr(prev)
-      buf.toString("UTF-8")
+      run(
+        s"\\use{diagram}\n\\picture width:300 height:60 {\n\\node{a}{at 40 30}{in}\n\\node{b}{right a $gap}{out}\n" +
+          "\\edge[a rather long label]{a}{b}\n}\n",
+      ).warnings.mkString("\n")
 
     "is reported, with both widths, since it runs over the nodes' outlines" in {
       val err = stderrOf(20)
       err should include("diagram: the edge label 'a rather long label'")
       err should include("the gap between its nodes is 20pt")
+      err should include regex "widen the gap at lines? [0-9]"
     }
 
     "the control: a label that fits says nothing" in {

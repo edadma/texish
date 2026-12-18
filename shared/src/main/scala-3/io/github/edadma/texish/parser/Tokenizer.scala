@@ -50,8 +50,10 @@ class Tokenizer(input: CharReader, activeChars: Set[Char] = Set('~')):
     * how a URL (which contains `//`, otherwise a comment) is read intact. */
   def readRawGroup(): Option[String] =
     pendingToken match
-      case Some(Token.BeginGroup(_)) => pendingToken = None
-      case Some(_)                   => return None
+      case Some(Token.BeginGroup(_)) =>
+        pendingToken = None
+        if lineDepth > 0 then lineDepth -= 1 // counted when it was peeked; the raw read closes it again
+      case Some(_) => return None
       case None =>
         if reader.eoi || reader.ch != '{' then return None
         reader = reader.next
@@ -65,6 +67,7 @@ class Tokenizer(input: CharReader, activeChars: Set[Char] = Set('~')):
         case c   => sb.append(c)
       reader = reader.next
 
+    if sb.indexOf("\n") >= 0 then lineDepth = 0
     if depth == 0 then Some(sb.toString) else None
 
   /** Read a `\verb`-style inline argument: the next character is taken as the delimiter, then every character up
@@ -115,6 +118,7 @@ class Tokenizer(input: CharReader, activeChars: Set[Char] = Set('~')):
     if pendingToken.isDefined then return None
 
     val sb = new StringBuilder
+    lineDepth = 0
     while !reader.eoi do
       if matchesEnd(name) then return Some(sb.toString)
       sb.append(reader.ch)
@@ -159,18 +163,48 @@ class Tokenizer(input: CharReader, activeChars: Set[Char] = Set('~')):
       if isActive(c) then readActive()
       else c match
         case '\\'        => readControlSeq()
-        case '{'         => readBeginGroup()
-        case '}'         => readEndGroup()
-        case '\n' | '\r' => readNewline()
+        case '{'         => lineDepth += 1; readBeginGroup()
+        case '}'         => lineDepth = (lineDepth - 1) max 0; readEndGroup()
+        case '\n' | '\r' => lineDepth = 0; readNewline()
         case _ if c.isWhitespace => readSpace()
         case _                   => readText()
+
+  /** How many brace groups opened on the current source line are still open — reset at every line break. A `//`
+    * inside one of them that also closes on this line is text, not a comment (see [[commentHere]]). */
+  private var lineDepth = 0
 
   // Comments run from `//` to the end of the line. `%` is an ordinary character (so "50%" and the `%` modulo
   // operator inside \calc work); a single `/` is ordinary text — only a doubled `//` starts a comment.
   private def skipComments(): Unit =
-    while reader.ch == '/' && peekNextIs('/') do
+    while commentHere do
       while !reader.eoi && reader.ch != '\n' do reader = reader.next
       if reader.ch == '\n' then reader = reader.next
+      lineDepth = 0
+
+  /** Whether a comment starts at the reader: a `//`, unless it stands inside a brace group that opened earlier on
+    * this line and closes later on it — an argument written on one line, as in `\mono{a // b}` or `\mono{//}`.
+    * There a comment would swallow the closing brace and run the group on into the rest of the document, so the
+    * `//` cannot have been meant as one, and it is set as text. A `//` in a group that stays open to the end of the
+    * line (`\centerline{//`, a comment after an opening brace) is still a comment, as everywhere else. */
+  private def commentHere: Boolean =
+    reader.ch == '/' && peekNextIs('/') && !(lineDepth > 0 && groupClosesOnLine)
+
+  /** Whether the innermost group open at the reader closes before the end of the current line. */
+  private def groupClosesOnLine: Boolean =
+    var r     = reader
+    var depth = 0
+    while !r.eoi && r.ch != '\n' && r.ch != '\r' do
+      r.ch match
+        case '\\' =>
+          r = r.next
+          if !r.eoi && (r.ch == '\n' || r.ch == '\r') then return false
+        case '{'  => depth += 1
+        case '}'  =>
+          if depth == 0 then return true
+          depth -= 1
+        case _ =>
+      if !r.eoi then r = r.next
+    false
 
   private def peekNextIs(c: Char): Boolean =
     val nx = reader.next
@@ -243,7 +277,7 @@ class Tokenizer(input: CharReader, activeChars: Set[Char] = Set('~')):
   private def readText(): Token =
     val pos = reader
     val sb = new StringBuilder
-    while !reader.eoi && !isSpecial(reader.ch) && !(reader.ch == '/' && peekNextIs('/')) do
+    while !reader.eoi && !isSpecial(reader.ch) && !commentHere do
       sb.append(reader.ch)
       reader = reader.next
     Token.Text(sb.toString, pos)

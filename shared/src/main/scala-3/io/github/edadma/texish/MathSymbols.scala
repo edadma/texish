@@ -134,7 +134,20 @@ object MathSymbols:
     '!'  -> (0x21, Close),
     '?'  -> (0x3F, Close),
     '\'' -> (0x2032, Ord), // PRIME
+    // The characters TeX's escapes stand for (`\%`, `\&`, `\#`, `\$`, `\_`, `\{`, `\}`): each arrives here as its
+    // literal, and TeX sets them in math as it does in text — the braces as delimiters, the rest as ordinary symbols.
+    '%'  -> (0x25, Ord),
+    '&'  -> (0x26, Ord),
+    '#'  -> (0x23, Ord),
+    '$'  -> (0x24, Ord),
+    '_'  -> (0x5F, Ord),
+    '{'  -> (0x7B, Open),
+    '}'  -> (0x7D, Close),
   )
+
+  /** The class a character typed directly in a formula takes when it is not in [[chars]]: the class TeX gives the
+    * same symbol under its control-sequence name (`≤` is a relation, as `\leq` is), else ordinary. */
+  private lazy val classByCodepoint: Map[Int, MathClass] = symbols.values.toMap
 
   // Control-sequence symbols: name (without the backslash) to codepoint and class.
   private val symbols: Map[String, (Int, MathClass)] = Map(
@@ -250,7 +263,12 @@ object MathSymbols:
 
     if c < 128 && c.isLetter then Some(glyphAtom(mf, Ord, italicLetter(c)))
     else if c.isDigit then Some(glyphAtom(mf, Ord, codepoint)) // upright digit
-    else chars.get(c).map((cp, cls) => glyphAtom(mf, cls, cp))
+    else
+      chars.get(c) match
+        case Some((cp, cls)) => Some(glyphAtom(mf, cls, cp))
+        // Any other character is set as itself, never dropped: before 0.34.9 `$a \mathbin{\%} d$` read "a d", the
+        // `%` silently gone, and so was every symbol typed directly (`≤`, `×`) rather than by name.
+        case None => Some(glyphAtom(mf, classByCodepoint.getOrElse(codepoint, Ord), codepoint))
 
   /** Classify a control-sequence name into a math node, or `None` if it is not a known math symbol, an
     * operator name, or an explicit space. */

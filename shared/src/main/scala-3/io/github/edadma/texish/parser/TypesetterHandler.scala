@@ -22,6 +22,8 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
 
   override def sourceAt(file: String | Null, line: Int): Unit = typesetter.sourceAt(file, line)
 
+  override def warnHere(msg: String, pos: CharReader): Unit = typesetter.warnAt(msg, typesetter.sourceLocation)
+
   def text(s: String): Unit =
     // A NO-BREAK SPACE typed in the source is a tie, exactly like ~, so the text is set in runs around it.
     val tieAt = if capturing || suppressed then -1 else s.indexOf(Handler.Tie)
@@ -98,12 +100,35 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       case pm: ParagraphMode if !pm.hasContent => ()
       case b: Builder if !explicit && lastSpaceStillLast(b) => ()
       case b: Builder =>
-        typesetter add " "
+        if spacesTied then typesetter.noBreakSpace else typesetter add " "
         if b.nonEmpty then
           lastSpaceMode = b
           lastSpaceBox = b.last
           lastSpaceLength = b.length
       case _ => typesetter add " "
+
+  /** Whether a typed space is set as a tie — the same glue, but no line break at it. On while a short span that
+    * must not break inside is set: a `\mono` span up to `monobreaklimit` characters, a shape span up to
+    * `shapebreaklimit` (see [[withShortSpanTied]]). */
+  private var spacesTied = false
+
+  /** Run `body` — the setting of a span whose source tokens are `tokens` — with its spaces tied when the span is
+    * at most the limit in the variable `limitVar` (characters, counting each space as one; 0 turns it off), so a
+    * short span such as `\mono{x != 0}` is never broken across lines. A longer span breaks at its spaces as usual. */
+  def withShortSpanTied[A](tokens: Seq[Token], limitVar: String, default: Double)(body: => A): A =
+    val limit = typesetter.get(limitVar).flatMap(Value.number).getOrElse(default)
+    val length = tokens.iterator.map {
+      case Token.Text(s, _)                      => s.codePointCount(0, s.length)
+      case Token.Space(_, _) | Token.Newline(_)  => 1
+      case Token.Active(_, _)                    => 1
+      case Token.ControlSeq(_, _)                => 1
+      case _                                     => 0
+    }.sum
+    if spacesTied || limit <= 0 || length > limit then body
+    else
+      spacesTied = true
+      try body
+      finally spacesTied = false
 
   // The interword space most recently set, identified by the list it went into, the glue box itself and the list's
   // length just after it. While that glue is still the last thing on that list, nothing has been set since it — only
@@ -236,8 +261,23 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       name match
         case "code" => placeCode(varString("codelang"), body, null, from)
         case _ =>
-          // verbatim: the typewriter role of the current family, one uncoloured run per source line
-          placeLines(() => typesetter.mono(), verbatimLines(body).map(line => Seq(plainRun(line))), "verbatim")
+          // verbatim: the typewriter role of the current family (or `verbatimfont`), one uncoloured run per line
+          placeLines(verbatimFace, verbatimLines(body).map(line => Seq(plainRun(line))), "verbatim")
+
+  /** The face a listing family is set in: the typeface named by the variable `fontVar` when it is set — `codefont`
+    * for `\code`, `\codefile` and the `code` environment; `verbatimfont` for `verbatim` and `\verbatimfile` — or
+    * `default` when it is not. So a book can set its program output in the same face as its code
+    * (`\set verbatimfont {jetbrains}`). A name that is not a loaded typeface is an error. */
+  private def listingFace(fontVar: String, default: => Font): () => Unit =
+    () =>
+      varString(fontVar).trim match
+        case ""                                   => default
+        case name if typesetter.hasTypeface(name) => typesetter.typeface(name)
+        case name                                 => error(s"$fontVar: typeface '$name' is not loaded", null)
+      ()
+
+  private def codeFace: () => Unit     = listingFace("codefont", typesetter.typeface("jetbrains"))
+  private def verbatimFace: () => Unit = listingFace("verbatimfont", typesetter.mono())
 
   /** Typeset a code listing: each source line on its own output line, set in the JetBrains Mono code face with
     * leading and interior spaces preserved and no line breaking. With a `lang` the body is syntax-highlighted
@@ -259,14 +299,14 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
               )
               CodeHighlight.styledLines(hl, theme, lines.mkString("\n"))
             case Left(msg) => error(msg, pos)
-      placeLines(() => typesetter.typeface("jetbrains"), styled)
+      placeLines(codeFace, styled)
 
   /** Set lines exactly as the `verbatim` environment sets its body: the typewriter role of the current family, one
     * uncoloured run per line, in the `verbatim…` listing style (not `code…` — a program's output is styled apart from
     * its code). Used by `\verbatimfile`. */
   def placeVerbatim(lines: Seq[String]): Unit =
     if !suppressed then
-      placeLines(() => typesetter.mono(), lines.map(line => Seq(plainRun(CodeFile.expandTabs(line)))), "verbatim")
+      placeLines(verbatimFace, lines.map(line => Seq(plainRun(CodeFile.expandTabs(line)))), "verbatim")
 
   /** A run of unhighlighted text: the running ink, the regular cut. */
   private def plainRun(text: String): CodeRun = CodeRun(text, CodeStyle(typesetter.currentColor))
@@ -565,9 +605,13 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
         // a formula met while output is suppressed (an expression being evaluated) sets nothing: drop it
         typesetter.mode.exit
         newlineCount = 0
-      case _: MathMode =>
+      case m: MathMode =>
         typesetter.exitMath()
         newlineCount = 0
+        // A display is part of the paragraph around it, as in TeX: text written straight after `$$…$$` continues the
+        // sentence and sets flush, while a blank line after the display starts a new paragraph, indented. That is
+        // what a list's end does (endParEnv), so a display ends the same way.
+        if m.style.isDisplay then endParEnv()
       case _ =>
         if !display then pendingSpace()
         newlineCount = 0

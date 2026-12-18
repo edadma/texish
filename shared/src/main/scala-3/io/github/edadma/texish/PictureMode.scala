@@ -74,6 +74,7 @@ class PictureMode(
       x: Double,
       y: Double,
       rule: FillRule,
+      strokeChosen: Boolean,
   )
   private val gstack = ArrayBuffer[GState]()
 
@@ -116,8 +117,18 @@ class PictureMode(
 
   // ─── drawing state ──────────────────────────────────────────────────────────
 
-  def setStroke(c: Color): Unit = strokeColour = Some(c)
-  def noStroke(): Unit          = strokeColour = None
+  def setStroke(c: Color): Unit = { strokeColour = Some(c); strokeChosen = true }
+  def noStroke(): Unit          = { strokeColour = None; strokeChosen = true }
+
+  /** Whether `\stroke` or `\nostroke` has been given (in this group or one around it). Until one has, a shape with
+    * no fill either is stroked in the pen colour in force where the picture sits — black unless the document says
+    * otherwise — as TikZ's `\draw` strokes with no colour named. Before 0.34.9 such a shape painted nothing, and
+    * `\rect{…}` in a fresh picture drew a blank, silently. */
+  private var strokeChosen = false
+
+  /** The stroke a shape is painted with: the one set, or the default above. */
+  private def activeStroke: Option[Color] =
+    strokeColour.orElse(if !strokeChosen && fillColour.isEmpty then Some(t.currentColor) else None)
   def setFill(c: Color): Unit   = fillColour = Some(c)
   def noFill(): Unit            = fillColour = None
 
@@ -162,7 +173,7 @@ class PictureMode(
 
   /** Open a `\group`: snapshot the collection-time state and save the backend graphics state. */
   def groupBegin(): Unit =
-    gstack += GState(fillColour, strokeColour, fillOpacity, strokeOpacity, curX, curY, fillRuleValue)
+    gstack += GState(fillColour, strokeColour, fillOpacity, strokeOpacity, curX, curY, fillRuleValue, strokeChosen)
     emit(PictureOp.GSave)
 
   /** Close a `\group`: restore the backend graphics state and the snapshotted collection-time state. */
@@ -176,6 +187,7 @@ class PictureMode(
     curX = s.x
     curY = s.y
     fillRuleValue = s.rule
+    strokeChosen = s.strokeChosen
 
   /** Intersect the clip region with the path the body builds, for the rest of the enclosing group. Segment
     * commands and shapes in the body add to one path and paint nothing; the active fill rule decides which
@@ -245,7 +257,7 @@ class PictureMode(
     * end of a `\path` or a shape. */
   def paint(): Unit =
     if !clipping then
-      emit(PictureOp.Paint(fillColour.map(withOpacity(_, fillOpacity)), strokeColour.map(withOpacity(_, strokeOpacity))))
+      emit(PictureOp.Paint(fillColour.map(withOpacity(_, fillOpacity)), activeStroke.map(withOpacity(_, strokeOpacity))))
 
   /** Paint the current path with explicit colours, bypassing the mode's active fill/stroke. For composite shapes
     * like an arrowhead, whose ink the drawing command chooses (the pen colour, not the picture's `\fill`), rather

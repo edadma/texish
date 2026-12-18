@@ -499,7 +499,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\shipout{…}` | set the material as an hbox and ship it at once as a page of its own at the page's top-left corner — no margins, no head or foot, no advance of `pageno`; what is still on the current page waits for the next one (TeX's `\shipout`) |
 | `\penalty` `\nobreak` `\eject` | page- and line-break control (breaks are chosen by cost); in a paragraph `\penalty -10000` ends the line there, keeping the glue before it, so `\hfil\penalty -10000` leaves the line ragged. A space between paragraphs is a break only after material; marks and anchors (`\label`, `\index`, contents entries, bookmarks, `\mark`) are looked through, so one written after a `\nobreak` opens no break |
 | `\addpenalty{n}` | put a penalty above the space at the foot of the vertical list — the whole run of it, and any labels or marks among it — rather than after it, as LaTeX's `\addpenalty` does. `\addpenalty{10000}` after a block has ended keeps what follows with the block's last line, spacing unchanged. Does nothing inside a paragraph |
-| `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these) |
+| `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these). A float the current page cannot hold waits for the next page, and the text after it goes on filling this one, as in LaTeX; floats keep their order, and a forced break (`\eject`, a new chapter) first ships any that are waiting, on pages of their own |
 | `\set intextsep {12pt plus 2pt minus 2pt}` | the space above and below a float kept here (`h` placement) in the running text (default 1.2em plus 0.2em minus 0.2em, LaTeX's `\intextsep`); none above at the head of a page. Top and bottom floats keep `floatsep` / `textfloatsep` |
 | `\addvspace{glue}` | vertical space between blocks: ends an open paragraph and adds the glue to the vertical list, but inside a horizontal box (an `\hbox`, a `\centerline`) does nothing, where `\vskip` would set the glue sideways. `\caption` sets its space above with it |
 | `\mark{…}` | drop a mark for running heads (`topmark`/`firstmark`/`botmark`) |
@@ -541,7 +541,7 @@ penalties, and so on).
 |---------|--------|
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
-| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) |
+| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala` and `.h` `c` |
 | `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — in the same `verbatim…` listing style, not `code…` — for a program's output |
 
 `\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
@@ -599,6 +599,7 @@ listing, set them in a group: `{\set codebackground none \code{…}}`.
 
 | Variable | Effect |
 |----------|--------|
+| `codefont` | the typeface the listing is set in (default `jetbrains`, JetBrains Mono). `verbatimfont` defaults to the typewriter member of the current family (Latin Modern Mono), so `\set verbatimfont {jetbrains}` sets program output in the same face as the code |
 | `codesize` | the listing face's size in points (default: the running size) |
 | `codeleading` | baseline-to-baseline distance in the listing (default: 1.2 × `codesize`) |
 | `codeabove`, `codebelow` | extra space before and after the listing. A page may break at the space below a listing, never at the space above it, so the line that introduces a listing is not left at the foot of a page without it |
@@ -610,7 +611,7 @@ listing, set them in a group: `{\set codebackground none \code{…}}`.
 | `codekeeplines` | a listing of at most this many lines is never broken (default 0: off): it moves whole to the next page, and a box that breaks across pages (`box`'s `framed` and its kinds) does not cut it. `10` keeps any listing of up to ten lines whole |
 | `codelinepenalty` | the penalty for a page break between two lines of the listing (default 0) |
 | `codeblankpenalty` | the penalty for a page break straight after a blank line of the listing (default 0); negative is a bonus |
-| `verbatimsize` … `verbatimkeeplines` | the same, for the `verbatim` environment and `\verbatimfile` |
+| `verbatimfont`, `verbatimsize` … `verbatimkeeplines` | the same, for the `verbatim` environment and `\verbatimfile` |
 
 **Breaking a listing at a blank line.** A listing breaks across pages between any two lines, by the
 page builder's usual cost (badness plus penalty). A positive `codelinepenalty` and a negative
@@ -1045,6 +1046,7 @@ linework and the run-time overlay cannot drift out of register.
 | `\codesyntax` | in a package, after its header: every whitespace in the package's later macro bodies only separates and never sets text |
 | `\space` | one ordinary interword space — how a `\codesyntax` package sets a space it means |
 | `\message{…}` | write expanded text to standard error (a diagnostic; no page output) |
+| `\warning{…}` | report the expanded text as a warning naming the document line being set ("… at line 42 of ch2.texish"), held and reported once in a multi-pass run like the engine's own warnings |
 | `\error{…}` | stop with the expanded text as a document error at this position — how a package rejects input in its own words |
 | `\oklch{L}{C}{h}` `\oklchof{color}` | build / read a colour in the Oklch space (lightness, chroma, hue) — derive shades by varying L |
 | `\newcounter` `\setcounter` `\addtocounter` `\stepcounter` `\value` `\counterwithin` | named counters; `\counterwithin` resets a child when its parent steps |

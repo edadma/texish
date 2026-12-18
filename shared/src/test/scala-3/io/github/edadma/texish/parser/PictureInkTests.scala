@@ -94,10 +94,11 @@ class PictureInkTests extends AnyFreeSpec with Matchers:
     inks(ops) shouldBe Set(Color("black"))
   }
 
-  // Shapes go through the picture's own fill/stroke state, which the pen does not seed: a picture that names no
-  // colour draws no shapes, as it always has. Only the self-coloured marks fall back to the pen.
-  "an ordinary shape is still unpainted when the picture names no colour" in {
+  // Since 0.34.9 a shape with no stroke or fill named is stroked in the pen, as TikZ's \draw is; before, it painted
+  // nothing, silently. \nostroke still turns it off.
+  "an ordinary shape is stroked in the pen when the picture names no colour" in {
     val ops = run("\\color{teal}\\picture width:1in height:1in { \\circle{10 10 5} }")
-    ops should contain(PictureOp.Paint(None, None))
-    inks(ops) shouldBe empty
+    ops should contain(PictureOp.Paint(None, Some(Color("teal"))))
+    run("\\color{teal}\\picture width:1in height:1in { \\nostroke \\circle{10 10 5} }") should
+      contain(PictureOp.Paint(None, None))
   }

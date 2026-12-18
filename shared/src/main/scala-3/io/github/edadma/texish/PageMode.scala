@@ -151,6 +151,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       case p: Penalty if p.penalty <= Penalty.Force =>
         settle()
         if nonEmpty then newpage()
+        flushFloats()
 
       // a float that prefers "here" placement stays inline at this point when the current page can still hold its
       // block; otherwise it falls back to its next listed edge (and then floats like any top/bottom insert). With
@@ -158,17 +159,30 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       // plain-TeX \midinsert rule, "leave it here if it fits, else turn it into a \topinsert".
       // A float kept here is held off the text around it by \intextsep above and below, as LaTeX sets one; at the
       // head of a page there is no text above, so no space either.
+      // (A here float is never set ahead of an earlier float still waiting for a page: that would put them out of order,
+      // so while any wait it goes to its edge with them.)
       case f: FloatBox if f.placement.headOption.contains('h') =>
         val sep = t.getGlue("intextsep")
         def gap = Glue(sep.naturalSize, sep.stretch, sep.shrink, sep.stretchOrder, sep.shrinkOrder)
         settle()
-        if shippedSize(boxes) + f.content.height + 2 * sep.naturalSize <= t.getNumber("vsize") then
+        if deferred.isEmpty && shippedSize(boxes) + f.content.height + 2 * sep.naturalSize <= t.getNumber("vsize") then
           if hasContent then add(gap)
           add(f.content)
           add(gap)
         else
           val rest = f.placement.tail
           add(new FloatBox(f.content, if rest.isEmpty then List('t') else rest))
+
+      // An edge float that the current page cannot hold waits for the next page, and the text after it goes on
+      // filling this one — as LaTeX defers a float to its next top. Before 0.34.9 the float stayed on the vertical
+      // list, so the page broke above it and every line after it went over with it, leaving the foot of the page
+      // blank. A float that arrives while others wait queues behind them, so floats keep their order. On a page
+      // holding nothing yet, a float is taken whatever its size, so one taller than a page is never put off for ever.
+      case f: FloatBox =>
+        settle()
+        val empty = !hasContent && !boxes.exists(_.isInstanceOf[FloatBox])
+        if !empty && (deferred.nonEmpty || shippedSize(boxes :+ f) > t.getNumber("vsize")) then deferred += f
+        else super.add(f)
 
       case _ =>
         super.add(box)
@@ -311,6 +325,8 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       if t.getNumber("raggedbottom") == 0 then super.add(FilGlue)
       newpage()
 
+    flushFloats()
+
   def newpage(): Unit =
     // a cutout whose figure ships with this page is finished; one whose figure is carried to the next page is not
     // among these boxes and survives, its band re-derived from the figure's position there. No coordinate rebasing
@@ -375,6 +391,24 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
 
     t.getDocument add result
     clear()
+
+    // the floats that waited for a page head the new one, in order, ahead of the text carried onto it; any the new
+    // page cannot hold wait again
+    if deferred.nonEmpty then
+      val waiting = deferred.toList
+      deferred.clear()
+      waiting.foreach(add)
+
+  /** Edge floats the page they arrived on could not hold, waiting in order for the next page (see `add`). */
+  private val deferred = ListBuffer[FloatBox]()
+
+  /** Ship every waiting float before a forced page break completes, on pages of their own, as LaTeX's `\clearpage`
+    * does — a float never crosses into the next division (a chapter opens with `\eject`), and before 0.34.9, when a
+    * float rode the vertical list, no float could cross a forced break either. */
+  private def flushFloats(): Unit =
+    while deferred.nonEmpty || (!hasContent && boxes.exists(_.isInstanceOf[FloatBox])) do
+      if t.getNumber("raggedbottom") == 0 then super.add(FilGlue)
+      newpage()
 
   override def result: Box =
     // the floats and inserts come out of the body and reappear around it. The page is assembled top to bottom as

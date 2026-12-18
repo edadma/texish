@@ -428,20 +428,30 @@
 \def epigraphfont t {\italic{\t}}
 \def epigraphsourcefont s {\s}
 
+//
+// Both parts are set with a BALANCED rag: the ragged side stretches by up to the
+// whole measure (not by 1fil) and the last line gets no \parfillskip, so the line
+// breaker sees a short line as costly wherever it falls and evens the lines out —
+// no long last line under two short ones, and no lone word either. In the source a
+// shape span (the \italic{Title}) of up to 32 characters is never broken inside
+// (shapebreaklimit), so a short title stays whole: "The Humble Programmer", not
+// "The" at the end of one line and "Humble Programmer" on the next.
 \def epigraph text source {
   \par
   {
-    \set leftskip {\calc{hsize * (1 - epigraphwidth)}}
-    \set rightskip {0 plus 1fil}
+    \set epigraphindent {\calc{hsize * (1 - epigraphwidth)}}
+    \set epigraphmeasure {\calc{hsize * epigraphwidth}}
+    \set leftskip {\epigraphindent}
+    \set rightskip {0 plus \epigraphmeasure}
+    \set parfillskip {0}
     \set parindent {0}
     \set parskip {0}
     \noindent\epigraphfont{\text}\par
     \nobreak
     \vskip 3pt
-    \set epigraphindent {\calc{hsize * (1 - epigraphwidth)}}
-    \set leftskip {\epigraphindent plus 1fil}
+    \set leftskip {\epigraphindent plus \epigraphmeasure}
     \set rightskip {0}
-    \set parfillskip {0}
+    \set shapebreaklimit {32}
     \noindent--- \epigraphsourcefont{\source}\par
   }
   \nobreak

@@ -40,6 +40,7 @@ in square brackets; a bracketed option after a drawing command is an error.
 |---------|--------|
 | `\stroke{color}` `\fill{color}` | set the stroke / fill colour |
 | `\nostroke` `\nofill` | disable the stroke / fill |
+| (neither given) | until `\stroke` or `\nostroke` is given, a shape with no fill is stroked in the pen colour where the picture sits (black by default), as TikZ's `\draw` is — never drawn as nothing |
 | `\opacity{v}` | set fill and stroke opacity together (0–1) |
 | `\fillopacity{v}` `\strokeopacity{v}` | set fill / stroke opacity individually |
 

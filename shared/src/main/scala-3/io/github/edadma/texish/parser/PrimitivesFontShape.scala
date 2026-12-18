@@ -24,7 +24,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
           val body = proc.readArgument(pos)
           t.enter()
           switch(t)
-          proc.processTokenList(body)
+          handler.withShortSpanTied(body, "shapebreaklimit", 0)(proc.processTokenList(body))
           t.exit()
       },
     )
@@ -77,6 +77,10 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   // In a formula they set text, exactly as \text{\mono{…}} does: the argument is set in a text box in that face and
   // enters the math list as an Ord atom, so $100 \times \mono{people}$ puts code-face "people" in the formula. (Before
   // 0.34.8 the switch changed the text font a formula ignores, and the letters came out as math italic.)
+  //
+  // A \mono span of at most `monobreaklimit` characters (default 20, spaces counted; 0 turns it off) is never broken
+  // across lines: its spaces are set as ties. A longer one may still break at a space.
+  val MonoBreakLimit = 20.0
   def roleText(name: String, switch: Typesetter => Font): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
@@ -91,7 +95,11 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
             t.enter()
             val font = switch(t)
             t.setInterwordSpacing(font)
-            proc.processTokenList(body)
+            // A short span never breaks inside: `7 > 6` or `x != 0` split over two lines reads as two pieces of
+            // code. \mono's limit is `monobreaklimit` characters (default 20); \sans and \serif follow the shape
+            // spans' `shapebreaklimit` (default 0, off).
+            if name == "mono" then handler.withShortSpanTied(body, "monobreaklimit", MonoBreakLimit)(proc.processTokenList(body))
+            else handler.withShortSpanTied(body, "shapebreaklimit", 0)(proc.processTokenList(body))
             t.exit()
     }
   proc.registerPrimitive("mono", roleText("mono", _.mono()))
