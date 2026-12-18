@@ -2,6 +2,7 @@ package io.github.edadma.texish.parser
 
 import scala.collection.mutable.ArrayBuffer
 
+import io.github.edadma.highlighter.Token as HlToken
 import io.github.edadma.path.Path
 import io.github.edadma.texish.{Box, CharBox, CodeHighlight, Color, HBox, HeadlessTypesetter, TexishException, Typesetter}
 import org.scalatest.freespec.AnyFreeSpec
@@ -172,6 +173,133 @@ class CodeTests extends AnyFreeSpec with Matchers:
       val second = lineBoxes(t)(1).boxes.map(_.asInstanceOf[CharBox])
       second.find(_.text == "while").getOrElse(fail("no 'while'")).color shouldBe kw
       second.find(_.text == "match").getOrElse(fail("no 'match'")).color shouldBe kw
+    }
+  }
+
+  /** Every token of `code` highlighted as `lang`, in source order across lines. */
+  private def tokensOf(lang: String, code: String): Seq[HlToken] =
+    val Right(hl) = CodeHighlight.forLanguage(lang): @unchecked
+    hl.tokens(code).flatten
+
+  /** The scope stack of the first token whose text is exactly `text`. */
+  private def scopesOf(tokens: Seq[HlToken], text: String): List[String] =
+    tokens.find(_.text == text).getOrElse(fail(s"no token '$text' in ${tokens.map(_.text).mkString("|")}")).scopes
+
+  /** The grammar's load warnings other than an include of a grammar texish does not bundle: a regex the engine
+    * could not compile, or an include naming an entry the grammar lacks. */
+  private def ownLoadWarnings(lang: String): List[String] =
+    val Right(hl) = CodeHighlight.forLanguage(lang): @unchecked
+    hl.tokens("x")
+    hl.loadWarnings.filterNot(_.matches("include skipped: .* no grammar with scope name .* is loaded"))
+
+  "c" - {
+    val kr =
+      """#include <stdio.h>
+        |
+        |/* print Fahrenheit-Celsius table */
+        |main()
+        |{
+        |    int fahr, celsius;
+        |    int lower, upper, step;
+        |
+        |    lower = 0;
+        |    upper = 300;
+        |    step = 20;
+        |
+        |    fahr = lower;
+        |    while (fahr <= upper) {
+        |        celsius = 5 * (fahr-32) / 9;
+        |        printf("%d\t%d\n", fahr, celsius);
+        |        fahr = fahr + step;
+        |    }
+        |}""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("c")
+      ownLoadWarnings("c") shouldBe empty
+    }
+
+    "scopes the K&R temperature loop" in {
+      val toks = tokensOf("c", kr)
+      scopesOf(toks, "include") should contain("keyword.control.directive.include.c")
+      scopesOf(toks, "stdio.h") should contain("string.quoted.other.lt-gt.include.c")
+      scopesOf(toks, " print Fahrenheit-Celsius table ") should contain("comment.block.c")
+      scopesOf(toks, "main") should contain("entity.name.function.c")
+      scopesOf(toks, "int") should contain("storage.type.built-in.primitive.c")
+      scopesOf(toks, "while") should contain("keyword.control.c")
+      scopesOf(toks, "300") should contain("constant.numeric.decimal.c")
+      scopesOf(toks, "printf") should contain("entity.name.function.c")
+    }
+
+    "scopes printf's format specifiers and escapes inside its string" in {
+      val toks   = tokensOf("c", "printf(\"%d\\t%d\\n\", fahr, celsius);")
+      val inside = toks.dropWhile(_.text != "\"").drop(1).takeWhile(_.text != "\"")
+      inside.map(_.text) shouldBe Seq("%d", "\\t", "%d", "\\n")
+      inside.foreach(_.scopes should contain("string.quoted.double.c"))
+      scopesOf(toks, "%d") should contain("constant.other.placeholder.c")
+      scopesOf(toks, "\\t") should contain("constant.character.escape.c")
+      scopesOf(toks, "\\n") should contain("constant.character.escape.c")
+    }
+  }
+
+  "java" - {
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("java")
+      ownLoadWarnings("java") shouldBe empty
+    }
+
+    "scopes a call, its operands, a string and a trailing comment" in {
+      val toks = tokensOf("java", "System.out.println(1 + 2 + \" apples\");    // 3 apples")
+      scopesOf(toks, "println") should contain("entity.name.function.java")
+      scopesOf(toks, "1") should contain("constant.numeric.decimal.java")
+      scopesOf(toks, "+") should contain("keyword.operator.arithmetic.java")
+      scopesOf(toks, " apples") should contain("string.quoted.double.java")
+      scopesOf(toks, " 3 apples") should contain("comment.line.double-slash.java")
+    }
+  }
+
+  "b" - {
+    val hello =
+      """main( ) {
+        |  extrn a, b, c;
+        |  putchar(a); putchar(b); putchar(c); putchar('!*n');
+        |}
+        |a 'hell';
+        |b 'o, w';
+        |c 'orld';""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("b")
+      ownLoadWarnings("b") shouldBe empty
+    }
+
+    "scopes the tutorial's hello-world" in {
+      val toks = tokensOf("b", hello)
+      scopesOf(toks, "main") should contain("entity.name.function.b")
+      scopesOf(toks, "extrn") should contain("storage.modifier.b")
+      scopesOf(toks, "putchar") should contain("entity.name.function.b")
+      scopesOf(toks, "hell") should contain("string.quoted.single.b")
+      scopesOf(toks, "o, w") should contain("string.quoted.single.b")
+      scopesOf(toks, "orld") should contain("string.quoted.single.b")
+      scopesOf(toks, "!") should contain("string.quoted.single.b")
+      scopesOf(toks, "*n") should (contain("constant.character.escape.b") and contain("string.quoted.single.b"))
+    }
+
+    "scopes keywords, comments, B's assignment operators, octal numbers and string escapes" in {
+      val toks = tokensOf("b", "/* sum */ while (i) if (x) s =+ 010; else goto l; t = \"a*tb\";")
+      scopesOf(toks, " sum ") should contain("comment.block.b")
+      scopesOf(toks, "while") should contain("keyword.control.b")
+      scopesOf(toks, "if") should contain("keyword.control.b")
+      scopesOf(toks, "goto") should contain("keyword.control.b")
+      scopesOf(toks, "=+") should contain("keyword.operator.assignment.compound.b")
+      scopesOf(toks, "010") should contain("constant.numeric.integer.octal.b")
+      scopesOf(toks, "*t") should (contain("constant.character.escape.b") and contain("string.quoted.double.b"))
+      scopesOf(toks, "=") should contain("keyword.operator.assignment.b")
+    }
+
+    "does not take more than four characters for a character constant" in {
+      val toks = tokensOf("b", "x = 'abcde';")
+      toks.flatMap(_.scopes).filter(_.startsWith("string.")) shouldBe empty
     }
   }
 

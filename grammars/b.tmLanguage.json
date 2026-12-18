@@ -1,0 +1,95 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "B, Thompson and Ritchie's language before C, as described in Ken Thompson's 'Users' Reference to B' (1972)",
+    "and Brian Kernighan's 'A Tutorial Introduction to the Language B'. Written for texish; no upstream grammar exists."
+  ],
+  "name": "B",
+  "scopeName": "source.b",
+  "fileTypes": ["b"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "include": "#function" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.block.b",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.b" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.comment.end.b" } }
+    },
+    "escape": {
+      "patterns": [
+        { "name": "constant.character.escape.b", "match": "\\*[nt0e()*'\"]" },
+        { "name": "invalid.illegal.unknown-escape.b", "match": "\\*." }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.b",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.b" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.b" } },
+      "patterns": [ { "include": "#escape" } ]
+    },
+    "character": {
+      "comment": "A character constant holds one to four characters, each plain or a *-escape.",
+      "name": "string.quoted.single.b",
+      "begin": "'(?=(?:\\*.|[^'*\\n]){1,4}')",
+      "end": "'",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.b" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.b" } },
+      "patterns": [ { "include": "#escape" } ]
+    },
+    "number": {
+      "patterns": [
+        { "name": "constant.numeric.integer.octal.b", "match": "\\b0[0-9]+\\b" },
+        { "name": "constant.numeric.integer.decimal.b", "match": "\\b[0-9]+\\b" }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        { "name": "storage.modifier.b", "match": "\\b(?:auto|extrn)\\b" },
+        { "name": "keyword.control.b", "match": "\\b(?:if|else|while|switch|case|goto|return)\\b" }
+      ]
+    },
+    "function": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_.]*)\\s*(?=\\()",
+      "captures": { "1": { "name": "entity.name.function.b" } }
+    },
+    "operator": {
+      "comment": "B writes an assignment operator with the = first: =+ adds, =<< shifts, === assigns a comparison.",
+      "patterns": [
+        { "name": "keyword.operator.assignment.compound.b", "match": "=(?:<<|>>|<=|>=|==|!=|[|&<>+\\-%*/])" },
+        { "name": "keyword.operator.increment-decrement.b", "match": "\\+\\+|--" },
+        { "name": "keyword.operator.comparison.b", "match": "==|!=|<=|>=" },
+        { "name": "keyword.operator.bitwise.shift.b", "match": "<<|>>" },
+        { "name": "keyword.operator.comparison.b", "match": "[<>]" },
+        { "name": "keyword.operator.assignment.b", "match": "=" },
+        { "name": "keyword.operator.logical.b", "match": "!" },
+        { "name": "keyword.operator.bitwise.b", "match": "[&|]" },
+        { "name": "keyword.operator.arithmetic.b", "match": "[+\\-*/%]" },
+        { "name": "keyword.operator.ternary.b", "match": "[?:]" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.terminator.statement.b", "match": ";" },
+        { "name": "punctuation.separator.delimiter.b", "match": "," },
+        { "name": "punctuation.section.block.begin.bracket.curly.b", "match": "\\{" },
+        { "name": "punctuation.section.block.end.bracket.curly.b", "match": "\\}" },
+        { "name": "punctuation.section.parens.begin.bracket.round.b", "match": "\\(" },
+        { "name": "punctuation.section.parens.end.bracket.round.b", "match": "\\)" },
+        { "name": "punctuation.section.brackets.begin.bracket.square.b", "match": "\\[" },
+        { "name": "punctuation.section.brackets.end.bracket.square.b", "match": "\\]" }
+      ]
+    }
+  }
+}

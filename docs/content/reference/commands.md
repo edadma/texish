@@ -581,7 +581,8 @@ grey is light enough to break up on the press. The bold and italic are JetBrains
 an installation without the font tree has only the regular and bold cuts compiled in, and there a
 comment falls back to upright grey.
 
-texish bundles TextMate grammars for `avin`, `bash`, `json`, `python`, `scala`, `sysl` and `texish`. Any other
+texish bundles TextMate grammars for `avin`, `b`, `bash`, `c`, `java`, `json`, `python`, `scala`, `sysl` and
+`texish` — `b` being Thompson and Ritchie's language before C, with its `*n`-style escapes. Any other
 language is highlighted by putting its grammar, named `<language>.tmLanguage.json`, beside the
 document — or in a `grammars/` folder under the installation or `$TEXISHHOME`. A file found there
 shadows the bundled grammar of the same name, so a document can also carry a newer grammar than texish
