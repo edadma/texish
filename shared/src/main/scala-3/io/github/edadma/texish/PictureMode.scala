@@ -311,7 +311,7 @@ class PictureMode(
   /** Freeze the drawing into its box. Each axis is sized independently:
     *
     *   - a **declared** axis keeps its size and the document's coordinates — the box's edge is coordinate 0 — and
-    *     ink more than [[OverflowTolerance]] outside it is reported, once per picture, naming the sides;
+    *     ink more than [[PictureMode.OverflowTolerance]] outside it is reported, once per picture, naming the sides;
     *   - an **undeclared** axis takes the ink's extent plus `padding` either side, and the drawing is shifted so
     *     the ink's low edge (left, or bottom) sits `padding` in from the box's edge. A picture that marks
     *     nothing is empty on that axis.
