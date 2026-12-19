@@ -31,6 +31,20 @@ class TwoSidedTests extends AnyFreeSpec with Matchers:
 
   private def render(pkg: String, body: String): RecordingTypesetter = run(s"\\use{$pkg}\n$body")
 
+  /** Records each string with the index of the page it is drawn on. */
+  private class PagedTypesetter extends HeadlessTypesetter:
+    val drawn                            = new ArrayBuffer[(Int, String, Double, Double)]
+    var sheets                           = 0
+    override def drawString(text: String, x: Double, y: Double): Unit = drawn += ((sheets, text, x, y))
+    override def ejectPageTarget(): Unit = sheets += 1
+
+  private def runOn(t: HeadlessTypesetter, source: String): Unit =
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    Console.withOut(new java.io.ByteArrayOutputStream)(proc.process(source))
+    t.end()
+
   /** Filler that runs to three pages, so a running head is exercised on both sides of an opening. */
   private val filler = (1 to 120).map(i => s"Filler sentence number $i for the running text.").mkString("\n\n")
 
@@ -162,6 +176,74 @@ class TwoSidedTests extends AnyFreeSpec with Matchers:
       rectoX should be > 500.0
       verso shouldBe "2"
       versoX shouldBe 50.0
+    }
+  }
+
+  "headsubmark names the section in force at the top of each page" - {
+    // Every page of a short document drawn with a head of \the\headsubmark, for each place the second section can
+    // start: the head must name the section the page's topmost line belongs to. As the start moves down line by line
+    // the heading passes through every position — mid-page, the last line of a page, pushed over by its \nobreak to
+    // open the next page — and a page carrying no mark at all lies between the two sections' openings.
+    // Paragraphs before the second heading are x1, x2, …, after it y1, y2, ….
+    def check(heading: String => String, firstHeading: Seq[String]): Unit =
+      for n <- 1 to 30 do
+        val before = (1 to n).map(i => s"x$i").mkString("\n\n")
+        val after  = (1 to 30).map(i => s"y$i").mkString("\n\n")
+        val t      = new PagedTypesetter
+        runOn(
+          t,
+          s"\\use{document}\n\\set vsize {200}\n\\def headline {\\the\\headsubmark}\n${heading("One")}\n$before\n${heading("Two")}\n$after",
+        )
+        val top    = t.getNumber("voffset")
+        val bottom = top + t.getNumber("vsize")
+
+        for page <- 0 until t.sheets do
+          val drawn = t.drawn.filter(_._1 == page)
+          val head  = drawn.filter(_._4 < top).map(_._2).mkString(" ")
+          val body  = drawn.filter(d => d._4 >= top && d._4 <= bottom)
+          val first = body.minBy(d => (d._4, d._3))._2
+          val owner = if first.startsWith("x") || firstHeading.contains(first) then "One" else "Two"
+
+          withClue(s"second section after $n paragraphs, page ${page + 1} opening with '$first': ") {
+            head shouldBe owner
+          }
+
+    "for a numbered section" in check(t => s"\\section{$t}", Seq("1", "One"))
+
+    "for a starred section" in check(t => s"\\section*{$t}", Seq("One"))
+  }
+
+  "book, two-sided: the recto names the section its top belongs to" - {
+    // folio 1 opens the chapter and section Beta, 2 is a verso, 3 a recto on which Gamma starts halfway down, 4 a
+    // verso, 5 a recto opened by Delta, 6 a verso, 7 a recto inside Delta with no mark on it
+    def book(section: String => String): Seq[String] =
+      heads(
+        render(
+          "book",
+          "\\geometry twoside:on\n\\mainmatter\n\\chapter{Alpha}\n" +
+            s"${section("Beta")}\nshort\n\\eject\nverso\n\\eject\nrecto\n${section("Gamma")}\nmore\n\\eject\n" +
+            s"verso\n\\eject\n${section("Delta")}\nopening\n\\eject\nverso\n\\eject\ncontinuing",
+        ),
+      )
+
+    "a recto on which a section starts lower down is headed by the section before" in {
+      book(s => s"\\section{$s}") shouldBe Seq("Alpha", "Beta", "Alpha", "Delta", "Alpha", "Delta")
+    }
+
+    "the same for starred sections, as an unnumbered chapter's are" in {
+      book(s => s"\\section*{$s}") shouldBe Seq("Alpha", "Beta", "Alpha", "Delta", "Alpha", "Delta")
+    }
+
+    "a chapter's opening recto has no head even when a section follows its title at once" in {
+      // a two-line title puts breakpoints between the chapter's title lines; the chapter still clears the section
+      // stream before any of them, so the head does not name the previous chapter's last section
+      val t = render(
+        "book",
+        "\\geometry twoside:on\n\\mainmatter\n\\chapter{One}\n\\section{Last}\ntext\n" +
+          "\\chapter{A chapter title long enough to take two lines at this size, or more than two}\n\\section{First}\ntext",
+      )
+
+      heads(t) should not contain "Last"
     }
   }
 

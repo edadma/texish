@@ -240,15 +240,16 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         try carried.dropWhile(_.isSpace).foreach(this.add)
         finally preglued = saved
 
+  /** Whether the page could break at item `i`: a penalty below [[Penalty.Inhibit]], or a glue that follows material. */
+  private def legal(i: Int): Boolean =
+    boxes(i) match
+      case p: Penalty => p.penalty < Penalty.Inhibit
+      case g: Glue    => !g.nobreak && Breakpoint.followsMaterial(boxes, i)
+      case _          => false
+
   /** The item an overfull page breaks at, by cost (see below), or None when it has no legal break. */
   private def chooseBreak(): Option[Int] =
     val vsize = t.getNumber("vsize")
-
-    def legal(i: Int): Boolean =
-      boxes(i) match
-        case p: Penalty => p.penalty < Penalty.Inhibit
-        case g: Glue    => !g.nobreak && Breakpoint.followsMaterial(boxes, i)
-        case _          => false
 
     // sizes(i) is the shipped height of boxes(0 until i), i.e. the page if we break at item i — including the
     // footnote content of any inserts and the top floats in the prefix, by the same rule the overflow check in
@@ -337,7 +338,16 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     // is the previous page's botmark, and a markless page inherits it for firstmark and botmark too, as in TeX.
     // The two mark streams (\mark and \submark) are recorded the same way into their own three variables, so a
     // two-sided head can read the division from one and the subdivision from the other — see MarkBox.
-    def record(prefix: String, marks: Seq[String]): Unit =
+    //
+    // A fourth variable, head<stream>mark, names the mark in force at the TOP of the page: the first mark set before
+    // the page's first legal breakpoint, or topmark when there is none. The material before that breakpoint cannot be
+    // parted from the page's top, so a mark in it belongs to a heading the page opens with (a heading is its line, a
+    // \nobreak and the marks after it, and the first break comes only after a line of the text it heads). A heading
+    // further down sits below a breakpoint, so its mark does not change what the page's top belongs to, as firstmark
+    // would.
+    val firstBreak = boxes.indices.find(legal).getOrElse(boxes.length)
+
+    def record(prefix: String, marks: Seq[String], opening: Seq[String]): Unit =
       val top = t.get(s"bot${prefix}mark") match
         case Some(Value.Text(s)) => s
         case _                   => ""
@@ -349,9 +359,15 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       t.setGlobal(s"top${prefix}mark", top)
       t.setGlobal(s"first${prefix}mark", marks.headOption.getOrElse(top))
       t.setGlobal(s"bot${prefix}mark", marks.lastOption.getOrElse(top))
+      t.setGlobal(s"head${prefix}mark", opening.headOption.getOrElse(top))
 
-    record("", boxes.collect { case m: MarkBox if !m.sub => m.text }.toSeq)
-    record("sub", boxes.collect { case m: MarkBox if m.sub => m.text }.toSeq)
+    def stream(sub: Boolean, items: collection.Seq[Box]): Seq[String] =
+      items.collect { case m: MarkBox if m.sub == sub => m.text }.toSeq
+
+    val top = boxes.take(firstBreak)
+
+    record("", stream(false, boxes), stream(false, top))
+    record("sub", stream(true, boxes), stream(true, top))
 
     // cross-references resolve here too: a label or a contents entry learns its folio from the page it ships on.
     // pageno is still the shipping page's number at this point (DocumentMode advances it after the add). The walk

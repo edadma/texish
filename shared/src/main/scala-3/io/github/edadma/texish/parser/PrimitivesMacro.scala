@@ -243,7 +243,8 @@ object ThePrimitive extends Primitive:
           case _                                   => proc.handler.valueText(Value.display(value))
 
   private object MarkNames:
-    private val names = Set("topmark", "firstmark", "botmark", "topsubmark", "firstsubmark", "botsubmark")
+    private val names =
+      Set("topmark", "firstmark", "botmark", "headmark", "topsubmark", "firstsubmark", "botsubmark", "headsubmark")
     def unapply(name: String): Boolean = names(name)
 
 /** Strip the outer brace pair that readArgument preserves for scoping. Value

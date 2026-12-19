@@ -544,8 +544,8 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\topinsert` `\midinsert` `\botinsert` | plain-TeX edge floats (the `float` package builds `\figure`/`\table` on these). A float the current page cannot hold waits for the next page, and the text after it goes on filling this one, as in LaTeX; floats keep their order, and a forced break (`\eject`, a new chapter) first ships any that are waiting, on pages of their own |
 | `\set intextsep {12pt plus 2pt minus 2pt}` | the space above and below a float kept here (`h` placement) in the running text (default 1.2em plus 0.2em minus 0.2em, LaTeX's `\intextsep`); none above at the head of a page. Top and bottom floats keep `floatsep` / `textfloatsep` |
 | `\addvspace{glue}` | vertical space between blocks: ends an open paragraph and adds the glue to the vertical list, but inside a horizontal box (an `\hbox`, a `\centerline`) does nothing, where `\vskip` would set the glue sideways. `\caption` sets its space above with it |
-| `\mark{…}` | drop a mark for running heads (`topmark`/`firstmark`/`botmark`) |
-| `\submark{…}` | the same in a second, independent stream (`topsubmark`/`firstsubmark`/`botsubmark`), so a two-sided head can name a division on one side of an opening and a subdivision on the other |
+| `\mark{…}` | drop a mark for running heads (`topmark`/`firstmark`/`botmark`/`headmark`) |
+| `\submark{…}` | the same in a second, independent stream (`topsubmark`/`firstsubmark`/`botsubmark`/`headsubmark`), so a two-sided head can name a division on one side of an opening and a subdivision on the other |
 
 The framing primitives read `fboxsep` / `fboxrule`; box and page behaviour is tuned through the
 [parameters](../parameters/) (`hsize`, `parindent`, `baselineskip`, `tolerance`, the page-break

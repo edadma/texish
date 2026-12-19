@@ -370,6 +370,7 @@
 
 \def chapter * t {
   \openpage
+  \submark{}
   \vskip 36pt
   \global\set chapnumber {0}
   \gdef captionnumber {\arabic{\value \captioncounter}}
@@ -404,7 +405,6 @@
     \chapterbookmark{\t}
   \fi
   \mark{\t}
-  \submark{}
   \nobreak
   \vskip 20pt plus 4pt minus 2pt
   \noindent\par
@@ -474,10 +474,24 @@
 //
 // Two-sided, the head is read across the opening rather than page by page, as a printed
 // book's is: the verso names the chapter and the recto the section within it, from the
-// two mark streams (\chapter marks the first, \section the second). A chapter clears
-// the second stream as it opens, so the recto of an opening before the first section
-// carries no head rather than the last section of the chapter before.
-\def headline {\font lmroman 9 italic \iftwoside{\ifrecto{\hfil\the\firstsubmark\hfil}{\hfil\the\firstmark\hfil}}{\hfil\the\firstmark\hfil}}
+// two mark streams (\chapter marks the first, \section and \section* the second). So a
+// verso always names the chapter, even in the middle of a section, as LaTeX's book does
+// with \leftmark; a verso naming "Introduction" between two rectos naming a section of
+// it is the design, not a lost section.
+//
+// The recto names the section in force at the TOP of the page — headsubmark: the
+// section the page opens with when a heading starts it, and otherwise the one carried
+// over from the pages before (topsubmark). A section starting lower down names the next
+// recto, not this one, whose top still belongs to the section before. This is where
+// texish parts from LaTeX on purpose: LaTeX's \rightmark takes the page's FIRST mark,
+// so a recto on which a new section starts halfway down is headed with that section
+// though most of the page is the previous one's. firstsubmark is that LaTeX reading,
+// for a head that wants it.
+//
+// A chapter clears the second stream before anything else on its opening page, so the
+// recto it opens on, and the recto of an opening before the first section, carries no
+// head rather than the last section of the chapter before.
+\def headline {\font lmroman 9 italic \iftwoside{\ifrecto{\hfil\the\headsubmark\hfil}{\hfil\the\firstmark\hfil}}{\hfil\the\firstmark\hfil}}
 
 // ---- Sectioning within a chapter -----------------------------------------------
 // A book numbers sections within the chapter, so a section reads 1.1 and a subsection

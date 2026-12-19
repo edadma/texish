@@ -2001,9 +2001,11 @@ abstract class Typesetter:
       "topmark"      -> "", // the last mark of the previous page
       "firstmark"    -> "", // the first mark on the page being shipped
       "botmark"      -> "", // the last mark on the page being shipped
-      "topsubmark"   -> "", // the same three, for the second stream \submark writes
+      "headmark"     -> "", // the mark in force at the page's top: one it opens with, else topmark (see PageMode)
+      "topsubmark"   -> "", // the same four, for the second stream \submark writes
       "firstsubmark" -> "",
       "botsubmark"   -> "",
+      "headsubmark"  -> "",
 
       // Knuth-Plass line breaking parameters
       "tolerance"       -> 200.0,  // max acceptable badness

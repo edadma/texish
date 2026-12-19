@@ -39,9 +39,11 @@ The `\geometry` primitive sets these as a group from margin/size options.
 | `topmark` | `""` | the last `\mark` of the previous page |
 | `firstmark` | `""` | the first `\mark` on the page being shipped |
 | `botmark` | `""` | the last `\mark` on the page being shipped |
+| `headmark` | `""` | the `\mark` in force at the page's top: the first one before the page's first legal break (a heading the page opens with), else `topmark` |
 | `topsubmark` | `""` | the last `\submark` of the previous page |
 | `firstsubmark` | `""` | the first `\submark` on the page being shipped |
 | `botsubmark` | `""` | the last `\submark` on the page being shipped |
+| `headsubmark` | `""` | the same as `headmark`, for `\submark` |
 
 A document supplies the header/footer content by defining `headline` / `footline` macros; `\the\pageno`
 inside them is always the shipping page's number. The mark variables drive running heads that track

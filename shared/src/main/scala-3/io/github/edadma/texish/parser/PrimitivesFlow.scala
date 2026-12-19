@@ -219,7 +219,8 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   )
 
   // mark - 1 arg: label this point in the document; as pages ship, topmark/firstmark/botmark track which
-  // labels each page covers, so a running header can show e.g. "\the\firstmark — \the\botmark"
+  // labels each page covers, so a running header can show e.g. "\the\firstmark — \the\botmark", and headmark
+  // the label in force at the page's top
   proc.registerPrimitive(
     "mark",
     new Primitive {

@@ -2,7 +2,8 @@ package io.github.edadma.texish
 
 /** A mark, as in TeX: an invisible labelled point in the vertical list. When a page ships, the page builder records
   * which marks landed on it — the topmark/firstmark/botmark variables — so shipout-time material like a running
-  * header can show, say, the range of reference points the page covers. A mark issued inside a paragraph migrates
+  * header can show, say, the range of reference points the page covers — and headmark, the mark in force at the
+  * page's top (the one a heading opening the page sets, else topmark), which is what a running head names. A mark issued inside a paragraph migrates
   * out to the vertical list after its line. Unlike glue and penalties, a mark is not discardable: one sitting at the
   * top of a new page survives the break and becomes that page's first mark. It does not, however, decide whether the
   * glue after it is a legal breakpoint: the breakers look through it to the material before it (see [[Breakpoint]]),

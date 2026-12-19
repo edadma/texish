@@ -760,9 +760,11 @@ margins, the blank leaves and the printed folios all agreeing.
 
 A running head can also name a different thing on each side of the opening, which is what the
 second mark stream is for: `\mark` records the division and `\submark` the subdivision, read
-back as `firstmark` and `firstsubmark`. The `book` format marks chapters with the one and
-sections with the other, so a two-sided book names the chapter on the verso and the current
-section on the recto.
+back as `firstmark` and `firstsubmark`, or as `headmark` and `headsubmark` for the one in
+force at the top of the page. The `book` format marks chapters with the one and sections with
+the other, so a two-sided book names the chapter on the verso and, on the recto, the section
+the page's top belongs to: the one a heading opens the page with, else the one running on from
+the page before. A section starting further down heads the next recto, not this one.
 
 ## Books
 
