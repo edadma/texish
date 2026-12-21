@@ -39,7 +39,7 @@ output = "/juicerdocs.js"
 minify = true
 
 [juicerdocs]
-version    = "v0.34.15"
+version    = "v0.34.16"
 getStarted = true
 
 # Indigo palette. Light mode.
