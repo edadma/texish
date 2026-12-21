@@ -203,12 +203,14 @@ object AnchorBox:
 
   /** A title as plain text, for a PDF outline item, which cannot set math: each formula is reduced to the characters
     * written in it — commands, braces and script markers dropped — so `Roots of $\sqrt{2}$` reads "Roots of 2", as
-    * the outline read before formulas were kept. */
+    * the outline read before formulas were kept. A tie is a plain space, there being no line for it to hold. */
   def plainTitle(title: String): String =
-    formula.replaceAllIn(
-      title,
-      m => scala.util.matching.Regex.quoteReplacement(m.matched.replaceAll("""\\[a-zA-Z]+|[${}^_\\]""", "").trim),
-    )
+    formula
+      .replaceAllIn(
+        title,
+        m => scala.util.matching.Regex.quoteReplacement(m.matched.replaceAll("""\\[a-zA-Z]+|[${}^_\\]""", "").trim),
+      )
+      .replace('\u00A0', ' ')
 
 /** An invisible point in the vertical list that binds a label name to the page it lands on. Like a [[MarkBox]] it
   * migrates out of a paragraph to the enclosing vertical list and draws nothing; when its page ships, the page

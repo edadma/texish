@@ -12,6 +12,11 @@ class SimplePrimitive(action: () => Any) extends Primitive:
 private[parser] def evalArg(proc: Processor, pos: CharReader): Value =
   proc.evalArgumentExpr(pos)
 
+/** Read an argument that is a heading's or caption's title, as the text to print again elsewhere: its ties stay ties
+  * (see [[Processor.evalTitleArgument]]). */
+private[parser] def titleArg(proc: Processor, pos: CharReader): String =
+  Value.display(proc.evalTitleArgument(pos))
+
 /** Hand back a value from a primitive: make it the result, and in document position typeset it — unless it is a
   * container, whose display is debug output rather than content.
   *

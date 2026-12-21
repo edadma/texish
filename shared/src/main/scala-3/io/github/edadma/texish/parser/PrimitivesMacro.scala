@@ -140,7 +140,8 @@ object SetPrimitive extends Primitive:
     // expression can't steal it
     val global = proc.handler.globalAssign
     proc.handler.globalAssign = false
-    val value = proc.evalArgumentExpr(pos)
+    // `currentlabelname` is the title a following \label records for \nameref, so its ties stay ties
+    val value = if name == "currentlabelname" then proc.evalTitleArgument(pos) else proc.evalArgumentExpr(pos)
     if global then proc.handler.setGlobal(name, value) else proc.handler.set(name, value)
 
 object IfPrimitive extends Primitive:

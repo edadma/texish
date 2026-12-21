@@ -225,7 +225,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     "mark",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        t.add(MarkBox(Value.display(evalArg(proc, pos))))
+        t.add(MarkBox(titleArg(proc, pos)))
     },
   )
 
@@ -238,7 +238,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
     "submark",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        t.add(MarkBox(Value.display(evalArg(proc, pos)), sub = true))
+        t.add(MarkBox(titleArg(proc, pos), sub = true))
     },
   )
 
@@ -348,7 +348,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
       def execute(proc: Processor, pos: CharReader): Unit =
         val opts  = proc.readOptionalParams(pos)
         val level = opts.get("level").flatMap(Value.number).map(_.toInt).getOrElse(0)
-        val title = Value.display(evalArg(proc, pos))
+        val title = titleArg(proc, pos)
 
         if inOutline(level) then t.add(new BookmarkBox(level, title))
     },
@@ -495,7 +495,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val list   = Value.display(evalArg(proc, pos))
         val level  = argInt(proc, pos)
         val number = Value.display(evalArg(proc, pos))
-        val title  = Value.display(evalArg(proc, pos))
+        val title  = titleArg(proc, pos)
 
         t.add(new TocMarkBox(list, level, number, title, list == "toc" && inOutline(level)))
     },
@@ -509,7 +509,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
       def execute(proc: Processor, pos: CharReader): Unit =
         val level  = argInt(proc, pos)
         val number = Value.display(evalArg(proc, pos))
-        val title  = Value.display(evalArg(proc, pos))
+        val title  = titleArg(proc, pos)
 
         t.add(new TocMarkBox("toc", level, number, title, inOutline(level)))
     },

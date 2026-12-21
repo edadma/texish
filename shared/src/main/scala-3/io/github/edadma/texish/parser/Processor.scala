@@ -1209,6 +1209,17 @@ class Processor(val handler: Handler):
   def evalArgumentExpr(pos: CharReader): Value =
     evalTokensExpr(stripOuterBraces(readArgument(pos)), pos)
 
+  /** Evaluate an argument that is a title — what a running head, `\nameref`, a contents line or a bookmark repeats
+    * from a heading or caption. It differs from any other value in its ties: a `~` in a value is the character, since
+    * the value may be a URL, a file name or a barcode's data, but in a title it is the tie the heading set. So a
+    * title holding one is run as content and is the text it sets, where a tie is a NO-BREAK SPACE — which is set as
+    * a tie again wherever the title is printed — and `\~` is still the character.
+    */
+  def evalTitleArgument(pos: CharReader): Value =
+    val tokens = stripOuterBraces(readArgument(pos))
+    if tokens.exists { case Token.Active('~', _) => true; case _ => false } then evalBodyExpr(tokens, pos)
+    else evalTokensExpr(tokens, pos)
+
   /** Evaluate an argument that is a quantity — a dimension, a number or glue — accepting TeX's optional signs
     * before it (TeXbook ch. 24, `<optional signs>`): `\kern-\w` is the negated value of `\w`. A run of `+` and `-`
     * standing alone before the argument applies to it, an odd count of minus signs negating it, so the sign works
