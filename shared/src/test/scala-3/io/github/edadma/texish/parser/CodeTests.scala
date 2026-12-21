@@ -471,7 +471,7 @@ class CodeTests extends AnyFreeSpec with Matchers:
       scopesOf(toks, "INTEGER") should contain("storage.type.fortran")
       scopesOf(toks, "DO") should contain("keyword.control.fortran")
       scopesOf(toks, "10") should contain("entity.name.label.fortran")
-      scopesOf(toks, "I") should contain("variable.other.fortran")
+      scopesOf(toks, "I") should contain("meta.variable.fortran")
       scopesOf(toks, ".EQ.") should contain("keyword.operator.word.fortran")
       scopesOf(toks, "GO TO") should contain("keyword.control.fortran")
       scopesOf(toks, "**") should contain("keyword.operator.fortran")
@@ -506,8 +506,8 @@ class CodeTests extends AnyFreeSpec with Matchers:
 
     "reads a keyword's word as a variable when it is assigned to" in {
       val toks = tokensOf("fortran", "      DO = 1\n      IF = DO\n      END IF")
-      scopesOf(toks, "DO") should contain("variable.other.fortran")
-      scopesOf(toks, "IF") should contain("variable.other.fortran")
+      scopesOf(toks, "DO") should contain("meta.variable.fortran")
+      scopesOf(toks, "IF") should contain("meta.variable.fortran")
       scopesOf(toks, "END IF") should contain("keyword.control.fortran")
     }
 
