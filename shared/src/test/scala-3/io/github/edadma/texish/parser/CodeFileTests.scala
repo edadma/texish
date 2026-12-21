@@ -134,9 +134,14 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
       CodeFile.languageFor("Makefile") shouldBe ""
     }
 
-    "maps Fortran's and Haskell's extensions to their grammars" in {
+    "maps the extensions of Fortran, Haskell, Standard ML, Smalltalk, Simula, ALGOL and BNF to their grammars" in {
       for ext <- Seq("f", "for", "f77", "f90", "f95", "f03", "f08") do CodeFile.languageFor(s"src/sum.$ext") shouldBe "fortran"
       CodeFile.languageFor("src/Main.hs") shouldBe "haskell"
+      for ext <- Seq("sml", "sig", "fun") do CodeFile.languageFor(s"src/tree.$ext") shouldBe "sml"
+      CodeFile.languageFor("src/Point.st") shouldBe "smalltalk"
+      CodeFile.languageFor("src/point.sim") shouldBe "simula"
+      for ext <- Seq("alg", "a60") do CodeFile.languageFor(s"src/jensen.$ext") shouldBe "algol"
+      CodeFile.languageFor("grammar/algol.bnf") shouldBe "bnf"
     }
 
     "maps Scheme's and Common Lisp's extensions to their grammars" in {

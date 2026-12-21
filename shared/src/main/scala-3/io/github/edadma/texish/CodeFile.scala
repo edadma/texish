@@ -169,6 +169,12 @@ object CodeFile:
     "f03" -> "fortran",
     "f08" -> "fortran",
     "hs"  -> "haskell",
+    "sig" -> "sml",
+    "fun" -> "sml",
+    "st"  -> "smalltalk",
+    "sim" -> "simula",
+    "alg" -> "algol",
+    "a60" -> "algol",
   )
 
   /** The language a file's extension suggests (`hello.avin` → `avin`, `x.py` → `python`), or "" if it has none. */

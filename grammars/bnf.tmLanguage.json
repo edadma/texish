@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Backus–Naur form as the ALGOL 60 report writes it: <name> ::= alternatives | separated | by bars. The name a rule",
+    "defines is coloured as a function's, every other <name> as a type, and quoted terminals as strings; a bare",
+    "terminal (a digit, a symbol, a bold word of the report) is left plain. A < that does not open a name, such as the",
+    "less-than sign among the report's relational operators, is a terminal too. There is no comment",
+    "syntax: in the report a semicolon is a terminal like any other. Written for texish; no upstream grammar is used."
+  ],
+  "name": "BNF",
+  "scopeName": "source.bnf",
+  "fileTypes": [
+    "bnf"
+  ],
+  "patterns": [
+    {
+      "include": "#rule"
+    },
+    {
+      "include": "#body"
+    }
+  ],
+  "repository": {
+    "rule": {
+      "comment": "<name> ::= at the start of a line opens a rule.",
+      "match": "^([ \\t]*)(<[A-Za-z][A-Za-z0-9 _'-]*>)([ \\t]*)(::=)",
+      "captures": {
+        "2": {
+          "name": "entity.name.function.bnf"
+        },
+        "4": {
+          "name": "keyword.operator.definition.bnf"
+        }
+      }
+    },
+    "body": {
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#nonterminal"
+        },
+        {
+          "name": "keyword.operator.definition.bnf",
+          "match": "::="
+        },
+        {
+          "name": "keyword.operator.alternative.bnf",
+          "match": "\\|"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.bnf",
+          "match": "\"[^\"\\n]*\""
+        },
+        {
+          "name": "string.quoted.single.bnf",
+          "match": "'[^'\\n]+'"
+        }
+      ]
+    },
+    "nonterminal": {
+      "name": "entity.name.type.bnf",
+      "match": "<[A-Za-z][A-Za-z0-9 _'-]*>"
+    }
+  }
+}

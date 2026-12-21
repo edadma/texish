@@ -1,0 +1,167 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "ALGOL 60, after the Revised Report (1963). The report sets its reserved words in bold, so a listing writes them",
+    "as plain words in either case or stropped in quotes ('begin'); both are read. Also: the two comment forms",
+    "(comment … ; and the words after end), strings in ‘ ’, ` ' or \" \", the report's symbols (≤ × ÷ ↑ ⏨ ¬ ∧ ∨ ⊃ ≡)",
+    "and their ASCII spellings, labels, and the procedures a program declares. Written for texish; no upstream",
+    "grammar is used."
+  ],
+  "name": "ALGOL 60",
+  "scopeName": "source.algol",
+  "fileTypes": ["alg", "a60"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#end" },
+    { "include": "#string" },
+    { "include": "#procedure" },
+    { "include": "#label" },
+    { "include": "#stropped" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#builtin" },
+    { "include": "#number" },
+    { "include": "#name" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "comment": "comment runs to the next semicolon.",
+      "name": "comment.block.algol",
+      "begin": "(?i)(?:(?<![A-Za-z0-9'])comment(?![A-Za-z0-9'])|'comment')",
+      "end": ";"
+    },
+    "end": {
+      "comment": "Whatever follows end, up to a semicolon or the next end or else, is a comment.",
+      "begin": "(?i)(?:(?<![A-Za-z0-9'])end(?![A-Za-z0-9'])|'end')",
+      "end": "(?i)(?=;|(?<![A-Za-z0-9'])(?:end|else)(?![A-Za-z0-9'])|'(?:end|else)')",
+      "beginCaptures": { "0": { "name": "keyword.other.algol" } },
+      "contentName": "comment.block.end.algol"
+    },
+    "string": {
+      "patterns": [
+        {
+          "comment": "The report's quotes nest: ‘a ‘b’ c’ is one string.",
+          "name": "string.quoted.other.algol",
+          "begin": "‘",
+          "end": "’",
+          "patterns": [ { "include": "#nested-string" } ]
+        },
+        {
+          "name": "string.quoted.other.algol",
+          "begin": "`",
+          "end": "'",
+          "patterns": [ { "include": "#nested-backquote" } ]
+        },
+        {
+          "name": "string.quoted.double.algol",
+          "begin": "\"",
+          "end": "\""
+        }
+      ]
+    },
+    "nested-string": {
+      "begin": "‘",
+      "end": "’",
+      "patterns": [ { "include": "#nested-string" } ]
+    },
+    "nested-backquote": {
+      "begin": "`",
+      "end": "'",
+      "patterns": [ { "include": "#nested-backquote" } ]
+    },
+    "procedure": {
+      "comment": "[type] procedure Name: the name is a function's.",
+      "match": "(?i)(?<![A-Za-z0-9])(procedure|'procedure')[ \\t]+([A-Za-z][A-Za-z0-9]*)",
+      "captures": {
+        "1": { "name": "storage.type.algol" },
+        "2": { "name": "entity.name.function.algol" }
+      }
+    },
+    "label": {
+      "comment": "A name and a colon at the start of a statement is a label (a colon followed by = assigns).",
+      "match": "(?:^|(?<=;)|(?<=\\bbegin)|(?<='begin'))([ \\t]*)([A-Za-z][A-Za-z0-9]*|[0-9]+)([ \\t]*)(:)(?!=)",
+      "captures": {
+        "2": { "name": "entity.name.label.algol" },
+        "4": { "name": "punctuation.separator.label.algol" }
+      }
+    },
+    "stropped": {
+      "comment": "'begin', 'BEGIN': a stropped reserved word, or an operator spelled in quotes ('and', 'div', 'le').",
+      "patterns": [
+        {
+          "name": "storage.type.algol",
+          "match": "(?i)'(?:own|integer|real|boolean|array|switch|procedure|label|string|value)'"
+        },
+        {
+          "name": "keyword.control.algol",
+          "match": "(?i)'(?:if|then|else|for|do|step|until|while|goto|go ?to)'"
+        },
+        {
+          "name": "keyword.other.algol",
+          "match": "(?i)'(?:begin|end)'"
+        },
+        {
+          "name": "constant.language.algol",
+          "match": "(?i)'(?:true|false)'"
+        },
+        {
+          "name": "keyword.operator.word.algol",
+          "match": "(?i)'(?:and|or|not|impl|imp|equiv|eqv|div|mod|power|lt|le|eq|ne|ge|gt|less|notgreater|equal|notless|greater|notequal)'"
+        },
+        {
+          "comment": "'10' is the exponent sign, the report's ⏨.",
+          "name": "constant.numeric.algol",
+          "match": "'10'[+-]?[0-9]+"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "storage.type.algol",
+          "match": "(?i)(?<![A-Za-z0-9'])(?:own|integer|real|boolean|array|switch|procedure|label|string|value)(?![A-Za-z0-9'])"
+        },
+        {
+          "name": "keyword.control.algol",
+          "match": "(?i)(?<![A-Za-z0-9'])(?:if|then|else|for|do|step|until|while|goto|go[ \\t]+to)(?![A-Za-z0-9'])"
+        },
+        {
+          "name": "keyword.other.algol",
+          "match": "(?i)(?<![A-Za-z0-9'])begin(?![A-Za-z0-9'])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.algol",
+      "match": "(?i)(?<![A-Za-z0-9'])(?:true|false)(?![A-Za-z0-9'])"
+    },
+    "builtin": {
+      "comment": "The standard functions of the report, section 3.2.4.",
+      "name": "support.function.algol",
+      "match": "(?<![A-Za-z0-9'])(?:abs|sign|sqrt|sin|cos|arctan|ln|exp|entier)(?![A-Za-z0-9'])"
+    },
+    "number": {
+      "comment": "12, 3.14, .5, 2⏨-3 (also written 2&-3, 2e-3 or 2E-3), ⏨6.",
+      "name": "constant.numeric.algol",
+      "match": "(?<![A-Za-z0-9])(?:[0-9]+(?:\\.[0-9]+)?(?:(?:⏨|&|[eE])[+-]?[0-9]+)?|\\.[0-9]+(?:(?:⏨|&|[eE])[+-]?[0-9]+)?|⏨[+-]?[0-9]+)(?![A-Za-z0-9])"
+    },
+    "name": {
+      "comment": "Any other name, taken whole, so a reserved word inside a longer name is not one.",
+      "match": "[A-Za-z][A-Za-z0-9]*"
+    },
+    "operator": {
+      "comment": "The report's symbols, then their ASCII spellings.",
+      "name": "keyword.operator.algol",
+      "match": ":=|<=|>=|<>|\\*\\*|//|[≤≥≠<>=¬∧∨⊃≡×÷↑+\\-*/^~&]"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.algol", "match": "[\\[\\]()]" },
+        { "name": "punctuation.separator.algol", "match": "[,:]" },
+        { "name": "punctuation.terminator.statement.algol", "match": ";" }
+      ]
+    }
+  }
+}

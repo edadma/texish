@@ -1,0 +1,165 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Smalltalk-80, as the Blue Book writes it and Pharo and Squeak still read it: double-quoted comments, single-quoted",
+    "strings, symbols, $-characters, radix numbers, keyword-message parts, block parameters and temporaries, the",
+    "pseudo-variables, and the bang-separated chunks of a file-out. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Smalltalk",
+  "scopeName": "source.smalltalk",
+  "fileTypes": ["st"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#symbol" },
+    { "include": "#character" },
+    { "include": "#literal-array" },
+    { "include": "#block-parameters" },
+    { "include": "#temporaries" },
+    { "include": "#pseudo-variable" },
+    { "include": "#number" },
+    { "include": "#keyword-part" },
+    { "include": "#class-name" },
+    { "include": "#name" },
+    { "include": "#assignment" },
+    { "include": "#return" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.block.smalltalk",
+      "begin": "\"",
+      "end": "\""
+    },
+    "string": {
+      "comment": "A quote inside a string is written twice.",
+      "name": "string.quoted.single.smalltalk",
+      "begin": "'",
+      "end": "'(?!')",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.smalltalk" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.smalltalk" } },
+      "patterns": [ { "name": "constant.character.escape.smalltalk", "match": "''" } ]
+    },
+    "symbol": {
+      "patterns": [
+        {
+          "comment": "#'a symbol with spaces'",
+          "name": "constant.other.symbol.smalltalk",
+          "begin": "#'",
+          "end": "'(?!')"
+        },
+        {
+          "comment": "#foo, #at:put:, #+.",
+          "name": "constant.other.symbol.smalltalk",
+          "match": "#(?:(?:[A-Za-z_][A-Za-z0-9_]*:)+|[A-Za-z_][A-Za-z0-9_]*|[-+*/\\\\~<>=@%|&?!,]+)"
+        }
+      ]
+    },
+    "character": {
+      "comment": "$a is the character a; $  is a space and $' a quote.",
+      "name": "string.quoted.single.smalltalk",
+      "match": "\\$(?:.|$)"
+    },
+    "literal-array": {
+      "comment": "#( … ) and #[ … ]: inside, a bare word is a symbol.",
+      "begin": "#[(\\[]",
+      "end": "[)\\]]",
+      "beginCaptures": { "0": { "name": "punctuation.section.array.begin.smalltalk" } },
+      "endCaptures": { "0": { "name": "punctuation.section.array.end.smalltalk" } },
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#symbol" },
+        { "include": "#character" },
+        { "include": "#number" },
+        { "include": "#pseudo-variable" },
+        { "include": "#literal-array-nested" },
+        { "name": "constant.other.symbol.smalltalk", "match": "(?:[A-Za-z_][A-Za-z0-9_]*:)+|[A-Za-z_][A-Za-z0-9_]*" }
+      ]
+    },
+    "literal-array-nested": {
+      "comment": "A nested ( … ) inside a literal array needs no second #.",
+      "begin": "[(\\[]",
+      "end": "[)\\]]",
+      "beginCaptures": { "0": { "name": "punctuation.section.array.begin.smalltalk" } },
+      "endCaptures": { "0": { "name": "punctuation.section.array.end.smalltalk" } },
+      "patterns": [
+        { "include": "#literal-array-nested" },
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#symbol" },
+        { "include": "#character" },
+        { "include": "#number" },
+        { "include": "#pseudo-variable" },
+        { "name": "constant.other.symbol.smalltalk", "match": "(?:[A-Za-z_][A-Za-z0-9_]*:)+|[A-Za-z_][A-Za-z0-9_]*" }
+      ]
+    },
+    "block-parameters": {
+      "comment": "[:x :y | … ]: the parameters, up to the bar that ends them.",
+      "match": "(?<=\\[)([ \\t]*(?::[ \\t]*[A-Za-z_][A-Za-z0-9_]*[ \\t]*)+)(\\|)?",
+      "captures": {
+        "1": {
+          "patterns": [
+            { "name": "variable.parameter.smalltalk", "match": ":[ \\t]*[A-Za-z_][A-Za-z0-9_]*" }
+          ]
+        },
+        "2": { "name": "punctuation.separator.parameters.smalltalk" }
+      }
+    },
+    "temporaries": {
+      "comment": "| a b | declares temporaries, at the start of a method or a block.",
+      "match": "(?:^|(?<=\\[)|(?<=\\|))([ \\t]*)(\\|)((?:[ \\t]*[A-Za-z_][A-Za-z0-9_]*)+[ \\t]*)(\\|)",
+      "captures": {
+        "2": { "name": "punctuation.separator.temporaries.smalltalk" },
+        "3": { "name": "variable.other.temporary.smalltalk" },
+        "4": { "name": "punctuation.separator.temporaries.smalltalk" }
+      }
+    },
+    "pseudo-variable": {
+      "patterns": [
+        { "name": "variable.language.smalltalk", "match": "(?<![A-Za-z0-9_])(?:self|super|thisContext)(?![A-Za-z0-9_:])" },
+        { "name": "constant.language.smalltalk", "match": "(?<![A-Za-z0-9_])(?:true|false|nil)(?![A-Za-z0-9_:])" }
+      ]
+    },
+    "number": {
+      "comment": "3, 3.14, 1e10, 2r1010, 16r1F, 1/2 is a message; 3s2 is a scaled decimal.",
+      "name": "constant.numeric.smalltalk",
+      "match": "(?<![A-Za-z0-9_])(?:[0-9]+r-?[0-9A-Z]+(?:\\.[0-9A-Z]+)?|[0-9]+(?:\\.[0-9]+)?)(?:[edq]-?[0-9]+|s[0-9]*)?(?![A-Za-z0-9_])"
+    },
+    "keyword-part": {
+      "comment": "at:, put:, ifTrue: — each part of a keyword message, or of a keyword method's pattern.",
+      "name": "entity.name.function.smalltalk",
+      "match": "[A-Za-z_][A-Za-z0-9_]*:(?!=)"
+    },
+    "class-name": {
+      "comment": "A capitalised name is a global: a class, Transcript, Smalltalk.",
+      "name": "entity.name.type.smalltalk",
+      "match": "(?<![A-Za-z0-9_])[A-Z][A-Za-z0-9_]*"
+    },
+    "name": {
+      "match": "[a-z_][A-Za-z0-9_]*"
+    },
+    "assignment": {
+      "name": "keyword.operator.assignment.smalltalk",
+      "match": ":=|_(?=[ \\t])|←"
+    },
+    "return": {
+      "name": "keyword.control.return.smalltalk",
+      "match": "\\^|↑"
+    },
+    "operator": {
+      "comment": "A binary selector: +, ->, ==, ~=, @, the cascade ;, and the chunk separator !.",
+      "name": "keyword.operator.smalltalk",
+      "match": "[-+*/\\\\~<>=@%|&?,]+"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.block.smalltalk", "match": "[\\[\\]]" },
+        { "name": "punctuation.section.brackets.smalltalk", "match": "[(){}]" },
+        { "name": "punctuation.separator.cascade.smalltalk", "match": ";" },
+        { "name": "punctuation.terminator.statement.smalltalk", "match": "\\.(?![0-9])|!" }
+      ]
+    }
+  }
+}

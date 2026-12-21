@@ -40,10 +40,14 @@ The MIT licence, under which the copyright holders above grant these files:
 
 ## Written for texish
 
-`avin`, `b`, `fortran`, `haskell`, `lisp`, `scala`, `scheme`, `sysl` and `texish` were written here. `scheme` follows R7RS with SICP's
+`algol`, `avin`, `b`, `bnf`, `fortran`, `haskell`, `lisp`, `scala`, `scheme`, `simula`, `smalltalk`, `sml`, `sysl` and `texish` were written here. `scheme` follows R7RS with SICP's
 forms and `lisp` is Common Lisp after the HyperSpec; in both a special form is a keyword only where it
 opens a list. `fortran` takes both the fixed form (FORTRAN II to 77: comment letters, labels, Hollerith
-constants) and the free form, and `haskell` follows the Haskell 2010 Report. `avin` is a copy of the avin
+constants) and the free form, and `haskell` follows the Haskell 2010 Report. `sml` follows the Definition of
+Standard ML (Revised); `smalltalk` is Smalltalk-80 as the Blue Book writes it; `simula` is Simula 67 in any
+letter case, with all three comment forms (the words after `END` among them); `algol` is the ALGOL 60
+Revised Report, its reserved words plain or stropped in quotes and its symbols in Unicode or ASCII; and `bnf`
+is the report's own `<name> ::= …` notation. `avin` is a copy of the avin
 repository's own `editors/vscode/syntaxes/avin.tmLanguage.json`. `b` is Thompson and Ritchie's B,
 after Ken Thompson's *Users' Reference to B* (1972) and Brian Kernighan's *A Tutorial
 Introduction to the Language B*: its character constants hold up to four characters in single

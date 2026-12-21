@@ -192,6 +192,12 @@ class CodeTests extends AnyFreeSpec with Matchers:
   private def scopesOf(tokens: Seq[HlToken], text: String): List[String] =
     tokens.find(_.text == text).getOrElse(fail(s"no token '$text' in ${tokens.map(_.text).mkString("|")}")).scopes
 
+  /** The scope stacks of the tokens that are `word` once trimmed: a plain name merges with the spaces beside it. */
+  private def wordScopes(tokens: Seq[HlToken], word: String): Seq[List[String]] =
+    tokens.filter(_.text.trim == word).map(_.scopes).toList match
+      case Nil => fail(s"no token '$word' in ${tokens.map(_.text).mkString("|")}")
+      case ss  => ss
+
   /** The grammar's load warnings other than an include of a grammar texish does not bundle: a regex the engine
     * could not compile, or an include naming an entry the grammar lacks. */
   private def ownLoadWarnings(lang: String): List[String] =
@@ -603,6 +609,260 @@ class CodeTests extends AnyFreeSpec with Matchers:
       val toks = tokensOf("haskell", "xs = [1..10] ++ [0x1F, 2.5e3]")
       for n <- Seq("1", "10", "0x1F", "2.5e3") do scopesOf(toks, n) should contain("constant.numeric.haskell")
       scopesOf(toks, "..") should contain("keyword.operator.haskell")
+    }
+  }
+
+  "sml" - {
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("sml")
+      ownLoadWarnings("sml") shouldBe empty
+    }
+
+    "scopes a clausal function and the type the system answers with" in {
+      val toks = tokensOf(
+        "sml",
+        "- fun map f [] = [] | map f (x::xs) = f x :: map f xs;\nval map = fn : ('a -> 'b) -> 'a list -> 'b list"
+      )
+      scopesOf(toks, "fun") should contain("keyword.other.sml")
+      toks.filter(_.text == "map").count(_.scopes.contains("entity.name.function.sml")) shouldBe 2
+      scopesOf(toks, "::") should contain("keyword.operator.sml")
+      scopesOf(toks, "val") should contain("keyword.other.sml")
+      scopesOf(toks, "fn") should contain("keyword.control.sml")
+      scopesOf(toks, "'a") should contain("variable.other.type.sml")
+      scopesOf(toks, "->") should contain("keyword.operator.sml")
+      wordScopes(toks, "list").flatten.filterNot(_ == "source.sml") shouldBe empty
+    }
+
+    "nests comments, and reads escapes and #\"c\" characters" in {
+      val toks = tokensOf("sml", "(* a (* b *) c *) val s = \"x\\n\\065\" ^ str #\"a\"")
+      toks.find(_.text.contains("c *)")).get.scopes should contain("comment.block.sml")
+      scopesOf(toks, "s") should contain("entity.name.function.sml")
+      scopesOf(toks, "\\n\\065") should contain("constant.character.escape.sml")
+      scopesOf(toks, "^") should contain("keyword.operator.sml")
+      toks.find(_.text.contains("a\"")).get.scopes should contain("string.quoted.single.sml")
+    }
+
+    "names the type a datatype declares, and a structure path" in {
+      val toks = tokensOf("sml", "datatype 'a tree = Leaf | Node of 'a tree * 'a * 'a tree\nstructure S = struct val m = List.map end")
+      scopesOf(toks, "datatype") should contain("keyword.other.sml")
+      scopesOf(toks, "tree") should contain("entity.name.type.sml")
+      scopesOf(toks, "of") should contain("keyword.control.sml")
+      scopesOf(toks, "S") should contain("entity.name.type.sml")
+      scopesOf(toks, "struct") should contain("keyword.other.sml")
+      scopesOf(toks, "List.") should contain("entity.name.type.sml")
+      scopesOf(toks, "end") should contain("keyword.control.sml")
+    }
+
+    "reads ~ as a sign, and leaves a keyword inside a longer name alone" in {
+      val toks = tokensOf("sml", "valid = ~1 + 0wx1F + 3.0e~2 + endx'")
+      for n <- Seq("~1", "0wx1F", "3.0e~2") do scopesOf(toks, n) should contain("constant.numeric.sml")
+      for n <- Seq("valid", "endx'") do wordScopes(toks, n).flatten.filterNot(_ == "source.sml") shouldBe empty
+    }
+  }
+
+  "smalltalk" - {
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("smalltalk")
+      ownLoadWarnings("smalltalk") shouldBe empty
+    }
+
+    "scopes a keyword message, a block and its parameter" in {
+      val toks = tokensOf("smalltalk", "3 + 4.\n#(1 2 3) do: [:x | Transcript show: x printString; cr]")
+      scopesOf(toks, "3") should contain("constant.numeric.smalltalk")
+      scopesOf(toks, "+") should contain("keyword.operator.smalltalk")
+      scopesOf(toks, "#(") should contain("punctuation.section.array.begin.smalltalk")
+      scopesOf(toks, "do:") should contain("entity.name.function.smalltalk")
+      scopesOf(toks, ":x") should contain("variable.parameter.smalltalk")
+      scopesOf(toks, "Transcript") should contain("entity.name.type.smalltalk")
+      scopesOf(toks, "show:") should contain("entity.name.function.smalltalk")
+      scopesOf(toks, ";") should contain("punctuation.separator.cascade.smalltalk")
+    }
+
+    "scopes a method's comment, temporaries, assignment and return" in {
+      val toks = tokensOf(
+        "smalltalk",
+        """max: other
+          |    "Answer the larger."
+          |    | result |
+          |    result := self > other ifTrue: [self] ifFalse: [other].
+          |    ^result""".stripMargin
+      )
+      scopesOf(toks, "max:") should contain("entity.name.function.smalltalk")
+      scopesOf(toks, "\"Answer the larger.\"") should contain("comment.block.smalltalk")
+      toks.find(_.text.trim == "result").get.scopes should contain("variable.other.temporary.smalltalk")
+      scopesOf(toks, ":=") should contain("keyword.operator.assignment.smalltalk")
+      scopesOf(toks, "self") should contain("variable.language.smalltalk")
+      scopesOf(toks, "ifTrue:") should contain("entity.name.function.smalltalk")
+      scopesOf(toks, "^") should contain("keyword.control.return.smalltalk")
+    }
+
+    "reads symbols, characters, doubled quotes, radix numbers and literal arrays" in {
+      val toks = tokensOf("smalltalk", "x := #foo -> #at:put: -> #+ -> $a -> 'it''s' -> 16r1F -> 2e10 -> #(foo #bar (1 nil))")
+      for s <- Seq("#foo", "#at:put:", "#+", "foo") do scopesOf(toks, s) should contain("constant.other.symbol.smalltalk")
+      scopesOf(toks, "$a") should contain("string.quoted.single.smalltalk")
+      scopesOf(toks, "''") should contain("constant.character.escape.smalltalk")
+      for n <- Seq("16r1F", "2e10", "1") do scopesOf(toks, n) should contain("constant.numeric.smalltalk")
+      scopesOf(toks, "nil") should contain("constant.language.smalltalk")
+    }
+  }
+
+  "simula" - {
+    val point =
+      """Begin
+        |   Class Point(x, y); Real x, y;
+        |   Begin
+        |      Real Procedure Dist;
+        |         Dist := Sqrt(x**2 + y**2);
+        |   End of class Point;
+        |   Ref(Point) p;
+        |   p :- New Point(3, 4);
+        |   OutFix(p.Dist, 2, 6); OutImage;
+        |End""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("simula")
+      ownLoadWarnings("simula") shouldBe empty
+    }
+
+    "scopes a class, its procedure and a reference to it" in {
+      val toks = tokensOf("simula", point)
+      scopesOf(toks, "Begin") should contain("keyword.other.simula")
+      scopesOf(toks, "Class") should contain("keyword.other.simula")
+      toks.filter(_.text == "Point").map(_.scopes) should have size 3
+      toks.filter(_.text == "Point").foreach(_.scopes should contain("entity.name.type.simula"))
+      scopesOf(toks, "Real") should contain("storage.type.simula")
+      scopesOf(toks, "Dist") should contain("entity.name.function.simula")
+      scopesOf(toks, "Sqrt") should contain("support.function.simula")
+      scopesOf(toks, "**") should contain("keyword.operator.simula")
+      scopesOf(toks, "Ref") should contain("storage.type.simula")
+      scopesOf(toks, ":-") should contain("keyword.operator.simula")
+      scopesOf(toks, "New") should contain("keyword.other.simula")
+      scopesOf(toks, "OutFix") should contain("support.function.simula")
+    }
+
+    "makes the words after End a comment, up to the semicolon" in {
+      val toks = tokensOf("simula", point)
+      scopesOf(toks, "End") should contain("keyword.other.simula")
+      scopesOf(toks, " of class Point") should contain("comment.block.end.simula")
+      toks.filter(_.text == "End").last.scopes should contain("keyword.other.simula")
+    }
+
+    "reads both comment forms, characters and doubled quotes" in {
+      val toks = tokensOf("simula", "! a remark; x := 1; comment another one; y := 'c'; t :- \"say \"\"hi\"\"\"")
+      scopesOf(toks, "! a remark;") should contain("comment.block.simula")
+      scopesOf(toks, "comment another one;") should contain("comment.block.simula")
+      scopesOf(toks, "'c'") should contain("string.quoted.single.simula")
+      scopesOf(toks, "\"\"") should contain("constant.character.escape.simula")
+    }
+
+    "takes keywords in any case, a prefixed class, & exponents, and no keyword inside a name" in {
+      val toks = tokensOf("simula", "Shape CLASS Circle; INTEGER i; integer endx; IF i = 1&5 THEN x := 16R1F")
+      scopesOf(toks, "Shape") should contain("entity.name.type.simula")
+      scopesOf(toks, "Circle") should contain("entity.name.type.simula")
+      scopesOf(toks, "INTEGER") should contain("storage.type.simula")
+      scopesOf(toks, "integer") should contain("storage.type.simula")
+      scopesOf(toks, "IF") should contain("keyword.control.simula")
+      wordScopes(toks, "endx").flatten.filterNot(_ == "source.simula") shouldBe empty
+      for n <- Seq("1&5", "16R1F") do scopesOf(toks, n) should contain("constant.numeric.simula")
+    }
+
+    "does not take a keyword after Is for a class" in {
+      val toks = tokensOf("simula", "Virtual: Procedure print Is Procedure print;;")
+      toks.filter(_.text == "Procedure").foreach(_.scopes should contain("storage.type.simula"))
+      toks.flatMap(_.scopes) should not contain "entity.name.type.simula"
+    }
+  }
+
+  "algol" - {
+    val jensen =
+      """real procedure Sum(k, l, u, ak);
+        |   value l, u; integer k, l, u; real ak;
+        |begin
+        |   real s;
+        |   s := 0;
+        |   for k := l step 1 until u do
+        |      s := s + ak;
+        |   Sum := s
+        |end;""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("algol")
+      ownLoadWarnings("algol") shouldBe empty
+    }
+
+    "scopes Jensen's device" in {
+      val toks = tokensOf("algol", jensen)
+      scopesOf(toks, "real") should contain("storage.type.algol")
+      scopesOf(toks, "procedure") should contain("storage.type.algol")
+      scopesOf(toks, "Sum") should contain("entity.name.function.algol")
+      scopesOf(toks, "value") should contain("storage.type.algol")
+      for k <- Seq("for", "step", "until", "do") do scopesOf(toks, k) should contain("keyword.control.algol")
+      scopesOf(toks, ":=") should contain("keyword.operator.algol")
+      scopesOf(toks, "begin") should contain("keyword.other.algol")
+      scopesOf(toks, "end") should contain("keyword.other.algol")
+    }
+
+    "reads stropped reserved words in either case" in {
+      val toks = tokensOf("algol", "'REAL' 'PROCEDURE' SUM(K, AK); 'BEGIN' 'COMMENT' JENSEN; S := 0 'END'")
+      scopesOf(toks, "'REAL'") should contain("storage.type.algol")
+      scopesOf(toks, "SUM") should contain("entity.name.function.algol")
+      scopesOf(toks, "'BEGIN'") should contain("keyword.other.algol")
+      scopesOf(toks, "'COMMENT' JENSEN;") should contain("comment.block.algol")
+      scopesOf(toks, "'END'") should contain("keyword.other.algol")
+    }
+
+    "reads the report's symbols, labels, nested strings and the comment after end" in {
+      val toks = tokensOf(
+        "algol",
+        "if x ≤ y ∧ ¬b then z := 2⏨-3 × y ↑ 2 else goto L1;\nL1: z := ‘a ‘b’ c’;\nbegin x := 1 end of block; x := 2"
+      )
+      for op <- Seq("≤", "∧", "¬", "×", "↑") do scopesOf(toks, op) should contain("keyword.operator.algol")
+      scopesOf(toks, "2⏨-3") should contain("constant.numeric.algol")
+      scopesOf(toks, "goto") should contain("keyword.control.algol")
+      scopesOf(toks, "L1") should contain("entity.name.label.algol")
+      toks.find(_.text.contains("c’")).get.scopes should contain("string.quoted.other.algol")
+      scopesOf(toks, " of block") should contain("comment.block.end.algol")
+      wordScopes(toks, "x").last should not contain "comment.block.end.algol"
+    }
+
+    "leaves a reserved word inside a longer name alone" in {
+      val toks = tokensOf("algol", "endx := beginning + format")
+      for n <- Seq("endx", "beginning", "format") do wordScopes(toks, n).flatten.filterNot(_ == "source.algol") shouldBe empty
+    }
+  }
+
+  "bnf" - {
+    val report =
+      """<unsigned integer> ::= <digit> | <unsigned integer> <digit>
+        |<digit> ::= 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+        |<relational operator> ::= < | ≤ | = | ≥ | > | ≠
+        |<if clause> ::= if <Boolean expression> then | "goto" """.stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("bnf")
+      ownLoadWarnings("bnf") shouldBe empty
+    }
+
+    "colours the name a rule defines apart from the names it uses" in {
+      val toks = tokensOf("bnf", report)
+      val ui   = toks.filter(_.text == "<unsigned integer>")
+      ui.head.scopes should contain("entity.name.function.bnf")
+      ui.last.scopes should contain("entity.name.type.bnf")
+      toks.filter(_.text == "<digit>").map(_.scopes).head should contain("entity.name.type.bnf")
+      toks.filter(_.text == "<digit>").map(_.scopes).last should contain("entity.name.function.bnf")
+      scopesOf(toks, "::=") should contain("keyword.operator.definition.bnf")
+      scopesOf(toks, "|") should contain("keyword.operator.alternative.bnf")
+      scopesOf(toks, "<Boolean expression>") should contain("entity.name.type.bnf")
+      toks.find(_.text.contains("goto")).get.scopes should contain("string.quoted.double.bnf")
+    }
+
+    "leaves a bare terminal plain, the less-than sign included" in {
+      val toks = tokensOf("bnf", report)
+      toks.filter(t => t.text.contains("<") && !t.text.contains("<r") && !t.text.matches("<[A-Za-z].*")).foreach { t =>
+        t.scopes.filterNot(_ == "source.bnf") shouldBe empty
+      }
+      toks.filter(_.text.contains("7")).foreach(_.scopes.filterNot(_ == "source.bnf") shouldBe empty)
+      toks.filter(_.text.contains("then")).foreach(_.scopes.filterNot(_ == "source.bnf") shouldBe empty)
     }
   }
 

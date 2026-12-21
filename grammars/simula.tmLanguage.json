@@ -1,0 +1,159 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Simula 67, after the Common Base Language (1970) and the 1986 standard, in any letter case: the three comment",
+    "forms (comment … ; and ! … ; and the words after END), strings and characters, & exponents, the classes and",
+    "procedures a program declares, the class a subclass is prefixed by, and the standard input and output",
+    "procedures. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Simula",
+  "scopeName": "source.simula",
+  "fileTypes": ["sim"],
+  "patterns": [
+    { "include": "#statements" }
+  ],
+  "repository": {
+    "statements": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#end" },
+        { "include": "#string" },
+        { "include": "#character" },
+        { "include": "#declaration" },
+        { "include": "#reference" },
+        { "include": "#keyword" },
+        { "include": "#constant" },
+        { "include": "#builtin" },
+        { "include": "#number" },
+        { "include": "#name" },
+        { "include": "#operator" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        {
+          "comment": "COMMENT and ! each run to the next semicolon, which ends the comment.",
+          "name": "comment.block.simula",
+          "begin": "(?i)(?:(?<![A-Za-z0-9_])comment(?![A-Za-z0-9_])|!)",
+          "end": ";"
+        }
+      ]
+    },
+    "end": {
+      "comment": "Whatever follows END, up to a semicolon or the next END, ELSE, WHEN or OTHERWISE, is a comment.",
+      "begin": "(?i)(?<![A-Za-z0-9_])end(?![A-Za-z0-9_])",
+      "end": "(?i)(?=;|(?<![A-Za-z0-9_])(?:end|else|when|otherwise)(?![A-Za-z0-9_]))",
+      "beginCaptures": { "0": { "name": "keyword.other.simula" } },
+      "contentName": "comment.block.end.simula"
+    },
+    "string": {
+      "comment": "A quote inside a string is written twice.",
+      "name": "string.quoted.double.simula",
+      "begin": "\"",
+      "end": "\"(?!\")",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.simula" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.simula" } },
+      "patterns": [
+        { "name": "constant.character.escape.simula", "match": "\"\"|![0-9]{1,3}!" }
+      ]
+    },
+    "character": {
+      "comment": "'a', and '!10!' for a character by its code.",
+      "name": "string.quoted.single.simula",
+      "match": "'(?:![0-9]{1,3}!|[^'\\n])'"
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "comment": "Prefix CLASS Name: both are classes.",
+          "match": "(?i)(?:(?<![A-Za-z0-9_])(?!(?:end|begin|then|else|do|virtual|hidden|protected|external|comment)[ \\t])([A-Za-z][A-Za-z0-9_]*)[ \\t]+)?(?<![A-Za-z0-9_])(class)[ \\t]+([A-Za-z][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "entity.name.type.simula" },
+            "2": { "name": "keyword.other.simula" },
+            "3": { "name": "entity.name.type.simula" }
+          }
+        },
+        {
+          "comment": "[Type] PROCEDURE Name.",
+          "match": "(?i)(?<![A-Za-z0-9_])(procedure)[ \\t]+([A-Za-z][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.simula" },
+            "2": { "name": "entity.name.function.simula" }
+          }
+        }
+      ]
+    },
+    "reference": {
+      "comment": "REF (Class) names a class; so do NEW Class and QUA Class and IS Class and IN Class.",
+      "patterns": [
+        {
+          "match": "(?i)(?<![A-Za-z0-9_])(ref)[ \\t]*(\\()[ \\t]*([A-Za-z][A-Za-z0-9_]*)[ \\t]*(\\))",
+          "captures": {
+            "1": { "name": "storage.type.simula" },
+            "2": { "name": "punctuation.section.parens.simula" },
+            "3": { "name": "entity.name.type.simula" },
+            "4": { "name": "punctuation.section.parens.simula" }
+          }
+        },
+        {
+          "match": "(?i)(?<![A-Za-z0-9_])(new|qua|is|in)[ \\t]+(?!(?:procedure|class|ref|integer|real|boolean|character|text|label|long|short|not|none)(?![A-Za-z0-9_]))([A-Za-z][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.simula" },
+            "2": { "name": "entity.name.type.simula" }
+          }
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "storage.type.simula",
+          "match": "(?i)(?<![A-Za-z0-9_])(?:boolean|character|integer|real|text|ref|long|short|label|switch|array|procedure)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "keyword.control.simula",
+          "match": "(?i)(?<![A-Za-z0-9_])(?:if|then|else|for|do|while|step|until|go|to|goto|inspect|when|otherwise|activate|reactivate|after|before|at|delay|prior|inner)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "keyword.other.simula",
+          "match": "(?i)(?<![A-Za-z0-9_])(?:begin|class|external|hidden|protected|virtual|value|name|new|this|qua|is|in)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "keyword.operator.word.simula",
+          "match": "(?i)(?<![A-Za-z0-9_])(?:and|or|not|imp|eqv|eq|ne|lt|le|gt|ge)(?![A-Za-z0-9_])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.simula",
+      "match": "(?i)(?<![A-Za-z0-9_])(?:true|false|none|notext)(?![A-Za-z0-9_])"
+    },
+    "builtin": {
+      "comment": "The standard procedures a listing is most likely to call: the output and input of the files Sysout and Sysin, and the text and simulation helpers.",
+      "name": "support.function.simula",
+      "match": "(?i)(?<![A-Za-z0-9_])(?:OutText|OutInt|OutFix|OutReal|OutFrac|OutChar|OutImage|OutRecord|InImage|InInt|InReal|InFrac|InChar|InText|LastItem|EndFile|Sysout|Sysin|Blanks|Copy|Upcase|Lowcase|Length|Hold|Passivate|Wait|Cancel|Time|Current|Sqrt|Abs|Sign|Entier|Mod|Rem|Max|Min|Random|Uniform|Normal|Draw|RandInt)(?![A-Za-z0-9_])"
+    },
+    "number": {
+      "comment": "12, 3.14, 1&5 and 1&&5 (a long real's exponent), 16R1F.",
+      "name": "constant.numeric.simula",
+      "match": "(?i)(?<![A-Za-z0-9_])(?:(?:2|4|8|16)R[0-9A-F]+|[0-9]+(?:\\.[0-9]+)?(?:&&?[+-]?[0-9]+)?|\\.[0-9]+(?:&&?[+-]?[0-9]+)?|&&?[+-]?[0-9]+)(?![A-Za-z0-9_])"
+    },
+    "name": {
+      "comment": "Any other name, taken whole, so a keyword inside a longer name is not one.",
+      "match": "[A-Za-z][A-Za-z0-9_]*"
+    },
+    "operator": {
+      "comment": ":= assigns a value, :- a reference; == and =/= compare references.",
+      "name": "keyword.operator.simula",
+      "match": ":=|:-|=/=|==|<>|<=|>=|\\*\\*|//|[-+*/<>=^]"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.parens.simula", "match": "[()]" },
+        { "name": "punctuation.separator.simula", "match": "[,:.]" },
+        { "name": "punctuation.terminator.statement.simula", "match": ";" }
+      ]
+    }
+  }
+}

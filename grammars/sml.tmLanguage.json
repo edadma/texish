@@ -1,0 +1,133 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Standard ML, after The Definition of Standard ML (Revised, 1997) and the Basis Library: nested comments, the",
+    "string and character escapes, type variables, the names a fun, val, datatype, structure or signature binds, and",
+    "the reserved words. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Standard ML",
+  "scopeName": "source.sml",
+  "fileTypes": ["sml", "sig", "fun"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#binding" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#type-variable" },
+    { "include": "#number" },
+    { "include": "#qualified" },
+    { "include": "#name" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "comment": "(* … *) nests.",
+      "name": "comment.block.sml",
+      "begin": "\\(\\*",
+      "end": "\\*\\)",
+      "patterns": [ { "include": "#comment" } ]
+    },
+    "string": {
+      "name": "string.quoted.double.sml",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.sml" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.sml" } },
+      "patterns": [ { "include": "#escape" } ]
+    },
+    "escape": {
+      "comment": "\\n, \\^C, \\065, \\u0041, and a gap of white space between two backslashes.",
+      "name": "constant.character.escape.sml",
+      "match": "\\\\(?:[abtnvfr\\\\\"]|\\^[@-_]|[0-9]{3}|u[0-9A-Fa-f]{4}|[ \\t]+\\\\|[ \\t]*$)"
+    },
+    "character": {
+      "comment": "#\"a\" is a character; a # before anything else is a record selector or an operator.",
+      "name": "string.quoted.single.sml",
+      "begin": "#\"",
+      "end": "\"",
+      "patterns": [ { "include": "#escape" } ]
+    },
+    "binding": {
+      "patterns": [
+        {
+          "comment": "fun f, and f (inside a fun), val f, val rec f: the name being bound is a function's or a value's.",
+          "match": "(?<![A-Za-z0-9_'])(fun|val(?:[ \\t]+rec)?)[ \\t]+(?:(op)[ \\t]+)?((?:'[A-Za-z0-9_']*[ \\t]+)*)([A-Za-z][A-Za-z0-9_']*)(?![A-Za-z0-9_'])",
+          "captures": {
+            "1": { "patterns": [ { "include": "#keyword" } ] },
+            "2": { "name": "keyword.other.sml" },
+            "3": { "name": "variable.other.type.sml" },
+            "4": { "name": "entity.name.function.sml" }
+          }
+        },
+        {
+          "comment": "datatype t, type t, eqtype t, abstype t, exception E, with its type variables.",
+          "match": "(?<![A-Za-z0-9_'])(datatype|type|eqtype|abstype|exception)[ \\t]+((?:'[A-Za-z0-9_']*[ \\t]+|\\((?:[ \\t]*'[A-Za-z0-9_']*[ \\t]*,?)+\\)[ \\t]*)*)([A-Za-z][A-Za-z0-9_']*)(?![A-Za-z0-9_'])",
+          "captures": {
+            "1": { "name": "keyword.other.sml" },
+            "2": { "patterns": [ { "include": "#type-variable" }, { "include": "#punctuation" } ] },
+            "3": { "name": "entity.name.type.sml" }
+          }
+        },
+        {
+          "comment": "structure S, signature SIG, functor F.",
+          "match": "(?<![A-Za-z0-9_'])(structure|signature|functor)[ \\t]+([A-Za-z][A-Za-z0-9_']*)(?![A-Za-z0-9_'])",
+          "captures": {
+            "1": { "name": "keyword.other.sml" },
+            "2": { "name": "entity.name.type.sml" }
+          }
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.sml",
+          "match": "(?<![A-Za-z0-9_'])(?:case|of|if|then|else|let|in|end|local|fn|handle|raise|while|do|andalso|orelse)(?![A-Za-z0-9_'])"
+        },
+        {
+          "name": "keyword.other.sml",
+          "match": "(?<![A-Za-z0-9_'])(?:abstype|and|as|datatype|eqtype|exception|fun|functor|include|infixr|infix|nonfix|op|open|rec|sharing|signature|sig|structure|struct|type|val|where|withtype|with)(?![A-Za-z0-9_'])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.sml",
+      "match": "(?<![A-Za-z0-9_'.])(?:true|false|nil|NONE|SOME)(?![A-Za-z0-9_'])"
+    },
+    "type-variable": {
+      "comment": "'a, ''a (an equality type).",
+      "name": "variable.other.type.sml",
+      "match": "(?<![A-Za-z0-9_])'[A-Za-z0-9_']*"
+    },
+    "number": {
+      "comment": "~ is the negation sign: ~1 is one literal. 0wx is a hexadecimal word.",
+      "name": "constant.numeric.sml",
+      "match": "(?<![A-Za-z0-9_'])~?(?:0w?x[0-9A-Fa-f]+|0w[0-9]+|[0-9]+(?:\\.[0-9]+)?(?:[eE]~?[0-9]+)?)(?![A-Za-z0-9_'])"
+    },
+    "qualified": {
+      "comment": "List.map, TextIO.print: the structure path is coloured as a type, the last name is left plain.",
+      "match": "((?:[A-Za-z][A-Za-z0-9_']*\\.)+)([A-Za-z][A-Za-z0-9_']*)",
+      "captures": {
+        "1": { "name": "entity.name.type.sml" }
+      }
+    },
+    "name": {
+      "comment": "Any other name, taken whole with its primes, so a keyword inside a longer name is not one.",
+      "match": "[A-Za-z][A-Za-z0-9_']*"
+    },
+    "operator": {
+      "comment": "A run of symbol characters is one operator: ->, =>, ::, :=, @, ^, the wildcard's neighbours.",
+      "name": "keyword.operator.sml",
+      "match": "[!%&$#+\\-/:<=>?@\\\\~`^|*]+"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.sml", "match": "[\\[\\](){}]" },
+        { "name": "punctuation.separator.sml", "match": "[,;]" }
+      ]
+    }
+  }
+}
