@@ -1,0 +1,215 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Fortran, both forms: the fixed form of FORTRAN II, IV and 77 (a comment letter in column 1, a statement label in",
+    "columns 1-5, a continuation mark in column 6, Hollerith constants) and the free form of Fortran 90 and later.",
+    "Names are matched in any case. Fortran reserves no words, so a keyword is one only where the statement calls for",
+    "it: `DO 10 I = 1, 10` is a loop, `DO = 1` an assignment. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Fortran",
+  "scopeName": "source.fortran",
+  "fileTypes": ["f", "for", "f77", "f90", "f95", "f03", "f08"],
+  "patterns": [
+    { "include": "#fixed-comment" },
+    { "include": "#label" },
+    { "include": "#continuation" },
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#hollerith" },
+    { "include": "#assignment" },
+    { "include": "#format" },
+    { "include": "#type" },
+    { "include": "#unit" },
+    { "include": "#do" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#number" },
+    { "include": "#operator" },
+    { "include": "#intrinsic" },
+    { "include": "#name" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "fixed-comment": {
+      "comment": "Fixed form: C or * in column 1. A free-form line may begin with a C-word (`call`, `count = 1`), so a C counts only before a space, a mark that opens no statement, or the end of the line; `C = 1` and `C(1) = 2` are assignments.",
+      "name": "comment.line.fixed.fortran",
+      "match": "^(?:\\*.*|[Cc](?:$|[-*!].*|[ \\t]+(?![ \\t=]).*|[ \\t]+))$"
+    },
+    "label": {
+      "name": "entity.name.label.fortran",
+      "match": "^[ ]{0,4}[0-9]{1,5}(?=[ \\t]|$)"
+    },
+    "continuation": {
+      "comment": "Fixed form: any mark but a blank or 0 in column 6 continues the line before it. A letter there is far more often an indented free-form statement, so only digits and signs are taken.",
+      "match": "^[ ]{5}([1-9&$+*.])(?=.)",
+      "captures": { "1": { "name": "keyword.operator.continuation.fortran" } }
+    },
+    "comment": {
+      "name": "comment.line.exclamation.fortran",
+      "match": "!.*$"
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.single.fortran",
+          "match": "'(?:[^'\\n]|'')*'"
+        },
+        {
+          "name": "string.quoted.double.fortran",
+          "match": "\"(?:[^\"\\n]|\"\")*\""
+        }
+      ]
+    },
+    "hollerith": {
+      "comment": "nH and the n characters after it. A pattern cannot count in general, so the lengths a listing is likely to use are written out; a longer one colours its count only.",
+      "patterns": [
+        {
+          "name": "string.unquoted.hollerith.fortran",
+          "match": "(?<![A-Za-z0-9_.])(?:1[Hh].|2[Hh].{2}|3[Hh].{3}|4[Hh].{4}|5[Hh].{5}|6[Hh].{6}|7[Hh].{7}|8[Hh].{8}|9[Hh].{9}|10[Hh].{10}|11[Hh].{11}|12[Hh].{12}|13[Hh].{13}|14[Hh].{14}|15[Hh].{15}|16[Hh].{16}|17[Hh].{17}|18[Hh].{18}|19[Hh].{19}|20[Hh].{20}|21[Hh].{21}|22[Hh].{22}|23[Hh].{23}|24[Hh].{24}|25[Hh].{25}|26[Hh].{26}|27[Hh].{27}|28[Hh].{28}|29[Hh].{29}|30[Hh].{30})"
+        },
+        {
+          "name": "string.unquoted.hollerith.fortran",
+          "match": "(?<![A-Za-z0-9_.])[1-9][0-9]*[Hh](?![A-Za-z0-9_]*\\s*=)"
+        }
+      ]
+    },
+    "assignment": {
+      "comment": "A statement that opens NAME = assigns to a variable, whatever its name spells.",
+      "match": "^([ \\t]*(?:[0-9]{1,5}[ \\t]+)?)([A-Za-z][A-Za-z0-9_]*)(?=[ \\t]*=(?!=))",
+      "captures": {
+        "1": { "name": "entity.name.label.fortran" },
+        "2": { "name": "variable.other.fortran" }
+      }
+    },
+    "format": {
+      "comment": "FORMAT (…): its edit descriptors (I5, F10.2, 1X, /) are a small language of their own.",
+      "begin": "\\b([Ff][Oo][Rr][Mm][Aa][Tt])[ \\t]*(\\()",
+      "end": "(\\))[ \\t]*$|$",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.io.fortran" },
+        "2": { "name": "punctuation.section.parens.begin.fortran" }
+      },
+      "endCaptures": { "1": { "name": "punctuation.section.parens.end.fortran" } },
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#hollerith" },
+        {
+          "name": "constant.other.format.fortran",
+          "match": "(?:[0-9]+[Pp])?[0-9]*(?:[Ee][NnSs]|[Bb][NnZz]|[Tt][LlRr]|[IiFfEeDdGgAaLlXxTtBbOoZz])(?:[0-9]+(?:\\.[0-9]+)?(?:[Ee][0-9]+)?)?"
+        },
+        { "include": "#number" },
+        { "name": "keyword.operator.format.fortran", "match": "[/:$]" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "type": {
+      "patterns": [
+        {
+          "comment": "REAL*8 and CHARACTER*20 carry a length. A type name before ( may be a conversion, REAL(N), and is coloured as the function by the intrinsic rule unless it opens the statement.",
+          "match": "(?i)(?<![A-Za-z0-9_%])(double[ \\t]+precision|double[ \\t]+complex|integer|real|complex|logical|character)(?:[ \\t]*(\\*)[ \\t]*([0-9]+))?(?![A-Za-z0-9_]|[ \\t]*[=(])",
+          "captures": {
+            "1": { "name": "storage.type.fortran" },
+            "2": { "name": "keyword.operator.fortran" },
+            "3": { "name": "constant.numeric.fortran" }
+          }
+        },
+        {
+          "match": "(?i)^[ \\t]*(integer|real|complex|logical|character|type|class)(?=[ \\t]*[(*])",
+          "captures": { "1": { "name": "storage.type.fortran" } }
+        },
+        {
+          "name": "storage.modifier.fortran",
+          "match": "(?i)(?<![A-Za-z0-9_%])(?:dimension|parameter|common|equivalence|external|intrinsic|save|data|implicit[ \\t]+none|implicit|allocatable|pointer|target|optional|intent|public|private|pure|elemental|recursive)(?![A-Za-z0-9_]|[ \\t]*=)"
+        }
+      ]
+    },
+    "unit": {
+      "patterns": [
+        {
+          "match": "(?i)(?<![A-Za-z0-9_%])(end[ \\t]*(?:program|subroutine|function|module|interface|type))\\b(?:[ \\t]+([A-Za-z][A-Za-z0-9_]*))?",
+          "captures": {
+            "1": { "name": "keyword.control.unit.fortran" },
+            "2": { "name": "entity.name.function.fortran" }
+          }
+        },
+        {
+          "match": "(?i)(?<![A-Za-z0-9_%])(program|subroutine|function|module[ \\t]+procedure|module|block[ \\t]+data|entry)[ \\t]+([A-Za-z][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.unit.fortran" },
+            "2": { "name": "entity.name.function.fortran" }
+          }
+        },
+        {
+          "match": "(?i)(?<![A-Za-z0-9_%])(call)[ \\t]+([A-Za-z][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.fortran" },
+            "2": { "name": "entity.name.function.fortran" }
+          }
+        }
+      ]
+    },
+    "do": {
+      "comment": "DO 10 I = 1, 10: the label the loop runs to, and its variable.",
+      "match": "(?i)(?<![A-Za-z0-9_%])(do)[ \\t]+([0-9]{1,5})(?:[ \\t]*,)?[ \\t]*(?:([A-Za-z][A-Za-z0-9_]*)(?=[ \\t]*=))?",
+      "captures": {
+        "1": { "name": "keyword.control.fortran" },
+        "2": { "name": "entity.name.label.fortran" },
+        "3": { "name": "variable.other.fortran" }
+      }
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "match": "(?i)(?<![A-Za-z0-9_%])(go[ \\t]*to)[ \\t]+([0-9]{1,5})",
+          "captures": {
+            "1": { "name": "keyword.control.fortran" },
+            "2": { "name": "entity.name.label.fortran" }
+          }
+        },
+        {
+          "name": "keyword.control.fortran",
+          "match": "(?i)(?<![A-Za-z0-9_%])(?:if|then|else[ \\t]*if|elseif|else|end[ \\t]*(?:if|do|select|where|associate|block)|end|do[ \\t]+while|do|while|continue|go[ \\t]*to|stop|pause|return|select[ \\t]+case|case|cycle|exit|where|assign|contains|use|only|result|interface|allocate|deallocate|nullify)(?![A-Za-z0-9_]|[ \\t]*=(?!=))"
+        },
+        {
+          "comment": "WRITE OUTPUT TAPE 6, 100 is FORTRAN II's way of writing to a unit.",
+          "name": "keyword.control.io.fortran",
+          "match": "(?i)(?<![A-Za-z0-9_%])(?:read[ \\t]+input[ \\t]+tape|write[ \\t]+output[ \\t]+tape|read|write|print|punch|format|open|close|inquire|rewind|backspace|end[ \\t]*file)(?![A-Za-z0-9_]|[ \\t]*=(?!=))"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.fortran",
+      "match": "(?i)\\.(?:true|false)\\."
+    },
+    "number": {
+      "comment": "The point of 1.EQ.2 belongs to the operator, not to the number.",
+      "name": "constant.numeric.fortran",
+      "match": "(?i)(?<![A-Za-z0-9_])(?:[0-9]+\\.(?![A-Za-z]{2,}\\.)[0-9]*|\\.[0-9]+|[0-9]+)(?:[ed][+-]?[0-9]+)?(?:_[A-Za-z0-9_]+)?(?![A-Za-z0-9_])"
+    },
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator.word.fortran",
+          "match": "(?i)\\.(?:eqv|neqv|eq|ne|lt|le|gt|ge|and|or|not)\\."
+        },
+        { "name": "keyword.operator.fortran", "match": "\\*\\*|//|==|/=|<=|>=|=>|::|[-+*/=<>%&]" }
+      ]
+    },
+    "intrinsic": {
+      "comment": "Functions of FORTRAN II to Fortran 90 a listing is likely to call, coloured only before their arguments.",
+      "name": "support.function.fortran",
+      "match": "(?i)(?<![A-Za-z0-9_%])(?:x?absf|x?intf|x?modf|floatf|xfixf|sqrtf|sinf|cosf|expf|logf|atanf|abs|iabs|dabs|sqrt|dsqrt|exp|dexp|log|alog|dlog|log10|alog10|sin|dsin|cos|dcos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|int|ifix|idint|real|float|sngl|dble|cmplx|conjg|aimag|nint|anint|aint|mod|amod|dmod|modulo|sign|isign|dim|max|max0|amax1|dmax1|min|min0|amin1|dmin1|char|ichar|index|len|len_trim|trim|adjustl|adjustr|sum|product|size|shape|matmul|dot_product|transpose|reshape|maxval|minval|allocated|present|associated|any|all|count|merge|floor|ceiling|huge|tiny|epsilon|iand|ior|ieor|ishft)(?=[ \\t]*\\()"
+    },
+    "name": {
+      "comment": "Any other name, taken whole so that no part of it is read as a keyword.",
+      "match": "[A-Za-z][A-Za-z0-9_]*"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.parens.begin.fortran", "match": "\\(" },
+        { "name": "punctuation.section.parens.end.fortran", "match": "\\)" },
+        { "name": "punctuation.separator.fortran", "match": "[,;:]" }
+      ]
+    }
+  }
+}

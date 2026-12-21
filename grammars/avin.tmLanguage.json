@@ -172,14 +172,16 @@
     },
     "holes": {
       "patterns": [
-        { "name": "constant.character.escape.dollar.avin", "match": "\\$\\$" },
+        { "name": "constant.character.escape.dollar.avin", "match": "\\$[$\"]" },
         {
+          "comment": "The hole's body is code: nested braces (a lambda, a block) do not close it, nested strings are strings, and a plain name is scoped so it does not read as string text.",
           "name": "meta.embedded.expression.avin",
+          "contentName": "meta.embedded.line.avin source.avin",
           "begin": "\\$\\{",
-          "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.avin" } },
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.avin" } },
           "end": "\\}",
-          "endCaptures": { "0": { "name": "punctuation.section.embedded.end.avin" } },
-          "patterns": [{ "include": "#braces" }, { "include": "#code" }]
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.avin" } },
+          "patterns": [{ "include": "#braces" }, { "include": "#code" }, { "include": "#holeName" }]
         },
         {
           "match": "(\\$)([A-Za-z_][A-Za-z0-9_]*)",
@@ -193,7 +195,12 @@
     "braces": {
       "begin": "\\{",
       "end": "\\}",
-      "patterns": [{ "include": "#braces" }, { "include": "#code" }]
+      "patterns": [{ "include": "#braces" }, { "include": "#code" }, { "include": "#holeName" }]
+    },
+    "holeName": {
+      "comment": "A name inside a hole that no other rule claims: a variable read.",
+      "name": "variable.other.readwrite.avin",
+      "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
     },
     "specifier": {
       "comment": "A format specifier directly after a hole: flags, width, precision, conversion.",
@@ -289,11 +296,18 @@
           }
         },
         {
-          "comment": "The name a binding defines; a constructor pattern's name, followed by `(` or `.`, is not one.",
-          "match": "\\b(val|var)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_]|\\s*[(.]))?",
+          "comment": "The names a binding defines, one or a comma list, which may be parenthesized; a constructor pattern's name, followed by `(` or `.`, is not one.",
+          "match": "\\b(val|var)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_]|\\s*[(.])|\\(\\s*[A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)*\\s*\\)))?",
           "captures": {
             "1": { "name": "keyword.declaration.avin" },
-            "2": { "name": "variable.other.definition.avin" }
+            "2": {
+              "patterns": [
+                { "name": "variable.language.placeholder.avin", "match": "\\b_\\b" },
+                { "name": "variable.other.definition.avin", "match": "[A-Za-z_][A-Za-z0-9_]*" },
+                { "name": "punctuation.separator.avin", "match": "," },
+                { "include": "#brackets" }
+              ]
+            }
           }
         },
         {
@@ -338,12 +352,9 @@
           "match": "\\b(if|then|elif|else|match|for|in|do|while|loop|return|break|continue|yield|defer|end)\\b"
         },
         {
-          "comment": "`not` is a keyword only directly after `is`; elsewhere it is an ordinary name.",
-          "match": "\\b(is)\\s+(not)\\b",
-          "captures": {
-            "1": { "name": "keyword.operator.word.avin" },
-            "2": { "name": "keyword.operator.word.avin" }
-          }
+          "comment": "The word operators: `and`, `or` and `not`, and `mod`, `rem` and `div`.",
+          "name": "keyword.operator.word.avin",
+          "match": "\\b(and|or|not|mod|rem|div)\\b"
         },
         { "name": "keyword.operator.word.avin", "match": "\\b(is|as|with)\\b" },
         {

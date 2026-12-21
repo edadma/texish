@@ -174,6 +174,13 @@ class CodeTests extends AnyFreeSpec with Matchers:
       second.find(_.text == "while").getOrElse(fail("no 'while'")).color shouldBe kw
       second.find(_.text == "match").getOrElse(fail("no 'match'")).color shouldBe kw
     }
+
+    "colours every name a binding defines, and the word operators" in {
+      val toks = tokensOf("avin", "var lo, hi = 0, 10\nval g, _ = f()\nif a and not b then x div y")
+      for n <- Seq("lo", "hi", "g") do scopesOf(toks, n) should contain("variable.other.definition.avin")
+      scopesOf(toks, "_") should contain("variable.language.placeholder.avin")
+      for w <- Seq("and", "not", "div") do scopesOf(toks, w) should contain("keyword.operator.word.avin")
+    }
   }
 
   /** Every token of `code` highlighted as `lang`, in source order across lines. */
@@ -436,6 +443,166 @@ class CodeTests extends AnyFreeSpec with Matchers:
       toks.filter(_.text.contains("tt")).flatMap(_.scopes).filter(_.startsWith("constant.")) shouldBe empty
       toks.filter(_.text.contains("x2")).flatMap(_.scopes).filter(_.startsWith("constant.")) shouldBe empty
       scopesOf(toks, "1-") should contain("support.function.lisp")
+    }
+  }
+
+  "fortran" - {
+    val fixed =
+      """C     SUM THE SQUARES FROM 1 TO N
+        |      INTEGER SUM
+        |      SUM = 0
+        |      DO 10 I = 1, 10
+        |      IF (I .EQ. 5) GO TO 10
+        |      SUM = SUM + I**2
+        |   10 CONTINUE
+        |      WRITE (6, 100) SUM
+        |  100 FORMAT (7H SUM = , I6)
+        |      STOP
+        |      END""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("fortran")
+      ownLoadWarnings("fortran") shouldBe empty
+    }
+
+    "scopes a fixed-form DO loop" in {
+      val toks = tokensOf("fortran", fixed)
+      toks.head.scopes should contain("comment.line.fixed.fortran")
+      scopesOf(toks, "INTEGER") should contain("storage.type.fortran")
+      scopesOf(toks, "DO") should contain("keyword.control.fortran")
+      scopesOf(toks, "10") should contain("entity.name.label.fortran")
+      scopesOf(toks, "I") should contain("variable.other.fortran")
+      scopesOf(toks, ".EQ.") should contain("keyword.operator.word.fortran")
+      scopesOf(toks, "GO TO") should contain("keyword.control.fortran")
+      scopesOf(toks, "**") should contain("keyword.operator.fortran")
+      scopesOf(toks, "CONTINUE") should contain("keyword.control.fortran")
+      scopesOf(toks, "WRITE") should contain("keyword.control.io.fortran")
+      scopesOf(toks, "7H SUM = ") should contain("string.unquoted.hollerith.fortran")
+      scopesOf(toks, "I6") should contain("constant.other.format.fortran")
+      scopesOf(toks, "END") should contain("keyword.control.fortran")
+    }
+
+    "scopes a loop built from jumps, its labels before statements that open with a name or IF" in {
+      val toks = tokensOf(
+        "fortran",
+        "      N = 27\n   10 IF (N .EQ. 1) GO TO 30\n      IF (MOD(N, 2) .EQ. 0) GO TO 20\n   20 N = N / 2\n   30 PRINT 20, I\n   40 FORMAT (I4, I6)",
+      )
+      for l <- Seq("10", "20", "30", "40") do
+        toks.find(_.text.trim == l).getOrElse(fail(s"no label $l")).scopes should contain("entity.name.label.fortran")
+      scopesOf(toks, "IF") should contain("keyword.control.fortran")
+      scopesOf(toks, "GO TO") should contain("keyword.control.fortran")
+      scopesOf(toks, "MOD") should contain("support.function.fortran")
+      scopesOf(toks, "PRINT") should contain("keyword.control.io.fortran")
+      scopesOf(toks, "I4") should contain("constant.other.format.fortran")
+    }
+
+    "tells a comment's C from a variable named C and from a word that opens with one" in {
+      val toks = tokensOf("fortran", "C\nC     A NOTE\nC = 1\nC(2) = 3\ncall f(c)\n* STAR")
+      scopesOf(toks, "C     A NOTE") should contain("comment.line.fixed.fortran")
+      scopesOf(toks, "* STAR") should contain("comment.line.fixed.fortran")
+      scopesOf(toks, "call") should contain("keyword.control.fortran")
+      toks.count(_.scopes.contains("comment.line.fixed.fortran")) shouldBe 3
+    }
+
+    "reads a keyword's word as a variable when it is assigned to" in {
+      val toks = tokensOf("fortran", "      DO = 1\n      IF = DO\n      END IF")
+      scopesOf(toks, "DO") should contain("variable.other.fortran")
+      scopesOf(toks, "IF") should contain("variable.other.fortran")
+      scopesOf(toks, "END IF") should contain("keyword.control.fortran")
+    }
+
+    "scopes FORTRAN II's input and output and its function names" in {
+      val toks = tokensOf("fortran", "      READ INPUT TAPE 5, 501, IA\n      S = SQRTF(X)\n      IF (N) 10, 20, 30")
+      scopesOf(toks, "READ INPUT TAPE") should contain("keyword.control.io.fortran")
+      scopesOf(toks, "SQRTF") should contain("support.function.fortran")
+    }
+
+    "scopes free form: units, declarations, strings and comments, in any case" in {
+      val toks = tokensOf(
+        "fortran",
+        "program squares ! a note\n  implicit none\n  integer :: i\n  Real(8) :: x\n  do i = 1, 10\n    print *, 'it''s', 1.5e-3, 1.eq.i\n  end do\nend program squares",
+      )
+      scopesOf(toks, "program") should contain("keyword.control.unit.fortran")
+      scopesOf(toks, "squares") should contain("entity.name.function.fortran")
+      scopesOf(toks, "! a note") should contain("comment.line.exclamation.fortran")
+      scopesOf(toks, "implicit none") should contain("storage.modifier.fortran")
+      scopesOf(toks, "Real") should contain("storage.type.fortran")
+      scopesOf(toks, "do") should contain("keyword.control.fortran")
+      scopesOf(toks, "'it''s'") should contain("string.quoted.single.fortran")
+      scopesOf(toks, "1.5e-3") should contain("constant.numeric.fortran")
+      scopesOf(toks, ".eq.") should contain("keyword.operator.word.fortran")
+      scopesOf(toks, "end do") should contain("keyword.control.fortran")
+      scopesOf(toks, "end program") should contain("keyword.control.unit.fortran")
+    }
+
+    "does not find a keyword inside a longer name" in {
+      val toks = tokensOf("fortran", "      X = DOT + ENDING + IFX + REALLY")
+      toks.flatMap(_.scopes).filter(s => s.startsWith("keyword.control") || s.startsWith("storage")) shouldBe empty
+    }
+  }
+
+  "haskell" - {
+    val quicksort =
+      """-- | Sort a list.
+        |quicksort :: Ord a => [a] -> [a]
+        |quicksort [] = []
+        |quicksort (p:xs) = quicksort [x | x <- xs, x < p] ++ [p] ++ rest'
+        |  where rest' = quicksort (filter (>= p) xs)""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("haskell")
+      ownLoadWarnings("haskell") shouldBe empty
+    }
+
+    "scopes a function with its signature" in {
+      val toks = tokensOf("haskell", quicksort)
+      scopesOf(toks, "-- | Sort a list.") should contain("comment.line.double-dash.haskell")
+      toks.filter(_.text == "quicksort").count(_.scopes.contains("entity.name.function.haskell")) shouldBe 3
+      scopesOf(toks, "::") should contain("keyword.operator.haskell")
+      scopesOf(toks, "Ord") should contain("entity.name.type.haskell")
+      scopesOf(toks, "=>") should contain("keyword.operator.haskell")
+      scopesOf(toks, "<-") should contain("keyword.operator.haskell")
+      scopesOf(toks, "where") should contain("keyword.control.haskell")
+    }
+
+    "keeps a prime in its name, and scopes characters, strings, escapes and backquotes" in {
+      val toks = tokensOf("haskell", "f x' = foldl' g 'a' '\\n' \"hi\\t\" `div` '\\''")
+      toks.filter(_.text.contains("foldl'")).flatMap(_.scopes).filter(_.startsWith("string")) shouldBe empty
+      scopesOf(toks, "'a'") should contain("string.quoted.single.haskell")
+      scopesOf(toks, "'\\n'") should contain("string.quoted.single.haskell")
+      scopesOf(toks, "'\\''") should contain("string.quoted.single.haskell")
+      scopesOf(toks, "hi") should contain("string.quoted.double.haskell")
+      scopesOf(toks, "\\t") should contain("constant.character.escape.haskell")
+      scopesOf(toks, "`div`") should contain("keyword.operator.function.haskell")
+    }
+
+    "tells a comment from an operator that holds dashes, and nests block comments" in {
+      val toks = tokensOf("haskell", "a --> b\n{- x {- y -} z -} let n = 1 --- end")
+      scopesOf(toks, "-->") should contain("keyword.operator.haskell")
+      toks.find(_.text.contains("z")).get.scopes should contain("comment.block.haskell")
+      scopesOf(toks, "let") should contain("keyword.control.haskell")
+      scopesOf(toks, "--- end") should contain("comment.line.double-dash.haskell")
+    }
+
+    "scopes declarations and imports, whose words are names elsewhere" in {
+      val toks = tokensOf(
+        "haskell",
+        "module Main where\nimport qualified Data.Map as M\ndata Tree a = Leaf | Node a deriving Show\nas = hiding",
+      )
+      scopesOf(toks, "module") should contain("keyword.other.haskell")
+      scopesOf(toks, "import") should contain("keyword.control.import.haskell")
+      scopesOf(toks, "qualified") should contain("keyword.control.import.haskell")
+      scopesOf(toks, "Data.Map") should contain("entity.name.type.haskell")
+      scopesOf(toks, "data") should contain("keyword.other.haskell")
+      scopesOf(toks, "deriving") should contain("keyword.other.haskell")
+      toks.filter(_.text.contains("hiding")).flatMap(_.scopes).filter(_.startsWith("keyword")) shouldBe empty
+      toks.filter(_.text == "as").last.scopes should contain("entity.name.function.haskell")
+    }
+
+    "reads a range as two numbers and an operator" in {
+      val toks = tokensOf("haskell", "xs = [1..10] ++ [0x1F, 2.5e3]")
+      for n <- Seq("1", "10", "0x1F", "2.5e3") do scopesOf(toks, n) should contain("constant.numeric.haskell")
+      scopesOf(toks, "..") should contain("keyword.operator.haskell")
     }
   }
 

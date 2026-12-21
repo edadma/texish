@@ -1,0 +1,158 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Haskell, after the Haskell 2010 Language Report, with the extensions a listing is likely to show (LambdaCase,",
+    "GADTs, type families, foreign imports). A capitalised name is coloured as a type wherever it stands, constructors",
+    "and modules included. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Haskell",
+  "scopeName": "source.haskell",
+  "fileTypes": ["hs"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#import" },
+    { "include": "#signature" },
+    { "include": "#definition" },
+    { "include": "#keyword" },
+    { "include": "#backquoted" },
+    { "include": "#number" },
+    { "include": "#type-name" },
+    { "include": "#name" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "keyword.other.pragma.haskell",
+          "begin": "\\{-#",
+          "end": "#-\\}"
+        },
+        { "include": "#block-comment" },
+        {
+          "comment": "Two or more dashes open a comment only when they are not part of a longer operator: --> and |-- are operators.",
+          "name": "comment.line.double-dash.haskell",
+          "match": "(?<![!#$%&*+./<=>?@\\\\^|~:-])--+(?![!#$%&*+./<=>?@\\\\^|~:-]).*$"
+        }
+      ]
+    },
+    "block-comment": {
+      "comment": "{- … -} nests.",
+      "name": "comment.block.haskell",
+      "begin": "\\{-(?!#)",
+      "end": "-\\}",
+      "patterns": [ { "include": "#block-comment" } ]
+    },
+    "string": {
+      "name": "string.quoted.double.haskell",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.haskell" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.haskell" } },
+      "patterns": [ { "include": "#escape" } ]
+    },
+    "escape": {
+      "name": "constant.character.escape.haskell",
+      "match": "\\\\(?:NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC[1-4]|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|SP|DEL|[abfnrtv\\\\\"'&]|\\^[A-Z@\\[\\]\\\\^_]|o[0-7]+|x[0-9A-Fa-f]+|[0-9]+)"
+    },
+    "character": {
+      "comment": "A prime inside a name (foldl', x'') is part of the name and opens no character.",
+      "match": "(?<![A-Za-z0-9_'])(')((?:\\\\(?:[A-Z]+[0-9]?|[abfnrtv\\\\\"'&]|\\^[A-Z@\\[\\]\\\\^_]|o[0-7]+|x[0-9A-Fa-f]+|[0-9]+))|[^'\\\\\\n])(')",
+      "name": "string.quoted.single.haskell"
+    },
+    "import": {
+      "patterns": [
+        {
+          "comment": "qualified, as and hiding are ordinary names outside an import.",
+          "begin": "^[ \\t]*(import)\\b",
+          "end": "$",
+          "beginCaptures": { "1": { "name": "keyword.control.import.haskell" } },
+          "patterns": [
+            { "include": "#comment" },
+            { "include": "#string" },
+            { "name": "keyword.control.import.haskell", "match": "\\b(?:qualified|as|hiding|safe)\\b" },
+            { "include": "#type-name" },
+            { "include": "#name" },
+            { "include": "#operator" },
+            { "include": "#punctuation" }
+          ]
+        }
+      ]
+    },
+    "signature": {
+      "comment": "name :: type, at the margin or in a where, let, class or record: the name is a function's (or a field's).",
+      "match": "(?:^|(?<=[{,(])|(?<=\\bwhere)|(?<=\\blet))([ \\t]*)([a-z_][A-Za-z0-9_']*(?:[ \\t]*,[ \\t]*[a-z_][A-Za-z0-9_']*)*)(?=[ \\t]*(?:::|∷)(?![!#$%&*+./<=>?@\\\\^|~:-]))",
+      "captures": {
+        "2": {
+          "patterns": [
+            { "name": "entity.name.function.haskell", "match": "[a-z_][A-Za-z0-9_']*" },
+            { "include": "#punctuation" }
+          ]
+        }
+      }
+    },
+    "definition": {
+      "comment": "A name at the margin opens a top-level equation. The words that open other declarations are left to the keyword rule.",
+      "name": "entity.name.function.haskell",
+      "match": "^(?!(?:module|import|where|data|newtype|type|class|instance|deriving|default|infix|infixl|infixr|foreign|let|in|if|then|else|case|of|do|mdo|forall)\\b(?!'))[a-z_][A-Za-z0-9_']*"
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "comment": "type family, data instance, deriving stock and the like: the second word is a keyword only here.",
+          "match": "(?<![A-Za-z0-9_'.])(type|data)[ \\t]+(family|instance)(?![A-Za-z0-9_'])",
+          "captures": {
+            "1": { "name": "keyword.other.haskell" },
+            "2": { "name": "keyword.other.haskell" }
+          }
+        },
+        {
+          "name": "keyword.other.haskell",
+          "match": "(?<![A-Za-z0-9_'.])(?:module|import|data|newtype|type|class|instance|deriving|default|infixl|infixr|infix|foreign)(?![A-Za-z0-9_'])"
+        },
+        {
+          "name": "keyword.control.haskell",
+          "match": "(?<![A-Za-z0-9_'.])(?:where|let|in|if|then|else|case|of|do|mdo)(?![A-Za-z0-9_'])"
+        },
+        {
+          "comment": "forall binds type variables when a dot follows them.",
+          "name": "keyword.other.haskell",
+          "match": "(?<![A-Za-z0-9_'.])forall(?=[^.\\n]*\\.)|∀"
+        }
+      ]
+    },
+    "backquoted": {
+      "comment": "`div` is a function written as an operator.",
+      "name": "keyword.operator.function.haskell",
+      "match": "`(?:[A-Z][A-Za-z0-9_']*\\.)*[A-Za-z_][A-Za-z0-9_']*`"
+    },
+    "number": {
+      "comment": "1..10 is a range: the point belongs to a number only before a digit.",
+      "name": "constant.numeric.haskell",
+      "match": "(?<![A-Za-z0-9_'])(?:0[xX][0-9A-Fa-f_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9][0-9_]*(?:\\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9]+)?)(?![A-Za-z0-9_'])"
+    },
+    "type-name": {
+      "comment": "Types, constructors, classes and modules, with their qualifiers: Int, Just, Data.Map.",
+      "name": "entity.name.type.haskell",
+      "match": "(?<![A-Za-z0-9_'])[A-Z][A-Za-z0-9_']*(?:\\.[A-Z][A-Za-z0-9_']*)*"
+    },
+    "name": {
+      "comment": "Any other name, taken whole with its primes.",
+      "match": "[a-z_][A-Za-z0-9_']*"
+    },
+    "operator": {
+      "comment": "A run of symbol characters is one operator: ->, <-, =>, ::, >>=, <$>, the lambda's backslash.",
+      "name": "keyword.operator.haskell",
+      "match": "[!#$%&*+./<=>?@\\\\^|~:-]+|[→←⇒∷]"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.haskell", "match": "[\\[\\](){}]" },
+        { "name": "punctuation.separator.haskell", "match": "[,;]" }
+      ]
+    }
+  }
+}

@@ -161,6 +161,14 @@ object CodeFile:
     "lsp" -> "lisp",
     "cl"  -> "lisp",
     "asd" -> "lisp",
+    "f"   -> "fortran",
+    "for" -> "fortran",
+    "f77" -> "fortran",
+    "f90" -> "fortran",
+    "f95" -> "fortran",
+    "f03" -> "fortran",
+    "f08" -> "fortran",
+    "hs"  -> "haskell",
   )
 
   /** The language a file's extension suggests (`hello.avin` → `avin`, `x.py` → `python`), or "" if it has none. */
