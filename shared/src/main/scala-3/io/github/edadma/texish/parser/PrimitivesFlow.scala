@@ -480,7 +480,7 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         val name = Value.display(evalArg(proc, pos))
         val text = t.references.refName(name).getOrElse("??")
 
-        proc.setResult(Value.Text(text))
+        proc.setResult(Value.Text(if proc.readingTitle then text else AnchorBox.titleValue(text)))
         refOut(name, text, titleOut)
     },
   )

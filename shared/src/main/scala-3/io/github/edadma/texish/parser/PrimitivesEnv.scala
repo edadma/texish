@@ -246,4 +246,4 @@ trait FixedText:
 class LiteralPrimitive(val literal: String) extends Primitive with FixedText:
   def text = literal
   def execute(proc: Processor, pos: CharReader): Unit =
-    proc.handler.text(literal)
+    proc.handler.text(if proc.handler.captureSink != null then proc.literalText(this) else literal)

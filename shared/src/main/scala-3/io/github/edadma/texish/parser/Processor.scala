@@ -2,7 +2,7 @@ package io.github.edadma.texish.parser
 
 import io.github.edadma.char_reader.CharReader
 import io.github.edadma.path.Path
-import io.github.edadma.texish.{Color, EmbeddedPackages, TexishException}
+import io.github.edadma.texish.{AnchorBox, Color, EmbeddedPackages, TexishException}
 import scala.collection.mutable
 
 /** The streaming processor/expander for parser.
@@ -407,8 +407,12 @@ class Processor(val handler: Handler):
         else
           outputValue(mapValue)
       case other =>
-        // It's a variable - output its value
-        outputValue(other)
+        // It's a variable - output its value; the recorded title of the current heading is set as a title is
+        handler match
+          case h: TypesetterHandler if name == "currentlabelname" && h.captureSink == null =>
+            setResult(other)
+            h.titleText(this, Value.display(other))
+          case _ => outputValue(other)
 
   private def handleActive(c: Char, pos: CharReader): Unit =
     // Check for registered active handler first
@@ -1005,9 +1009,10 @@ class Processor(val handler: Handler):
     * (`\nth`, `\seq`, `\calc`, `\if`, …) by the value it computes, while every other command — font and markup
     * commands such as `\ttfamily` and `\bold` — stays written as its name, its braces and arguments carried over
     * with whatever they contain expanded in turn. The result is source text: what it holds is read again by whatever
-    * consumes it, so a character such as `!` that an expansion produces is as live as one written plainly.
+    * consumes it, so a character such as `!` that an expansion produces is as live as one written plainly, while an
+    * escaped one (`\$`) stays escaped. With `math`, the tokens are a formula's.
     */
-  def expandToSource(tokens: Vector[Token], pos: CharReader): String =
+  def expandToSource(tokens: Vector[Token], pos: CharReader, math: Boolean = false): String =
     val out        = new StringBuilder
     var afterWord  = false // the last thing written is a command name that a letter would run into
 
@@ -1043,7 +1048,10 @@ class Processor(val handler: Handler):
               case Value.Macro(params, body, _) => expandMacro(name, params, body, csPos)
               case Value.Undefined =>
                 primitives.get(name) match
-                  case Some(l: FixedText) => emit(l.text)
+                  // in a formula the command is kept: `\{` and `\_` are not the syntax characters they print, and `\ldots`
+                  // has a form of its own in math
+                  case Some(_: FixedText) if math => keep()
+                  case Some(l: FixedText)         => emit(AnchorBox.escape(l.text))
                   case Some(prim) if valuePrimitives(name) =>
                     lastResult = None
                     prim.execute(this, csPos)
@@ -1213,12 +1221,23 @@ class Processor(val handler: Handler):
     * from a heading or caption. It differs from any other value in its ties: a `~` in a value is the character, since
     * the value may be a URL, a file name or a barcode's data, but in a title it is the tie the heading set. So a
     * title holding one is run as content and is the text it sets, where a tie is a NO-BREAK SPACE — which is set as
-    * a tie again wherever the title is printed — and `\~` is still the character.
+    * a tie again wherever the title is printed. The value is source: `\~` and `\$` stay escaped in it.
     */
   def evalTitleArgument(pos: CharReader): Value =
     val tokens = stripOuterBraces(readArgument(pos))
-    if tokens.exists { case Token.Active('~', _) => true; case _ => false } then evalBodyExpr(tokens, pos)
-    else evalTokensExpr(tokens, pos)
+    val saved  = readingTitle
+    readingTitle = true
+    try
+      if tokens.exists { case Token.Active('~', _) => true; case _ => false } then evalBodyExpr(tokens, pos)
+      else evalTokensExpr(tokens, pos)
+    finally readingTitle = saved
+
+  /** Whether a title is being read ([[evalTitleArgument]]). It is recorded as source, so a command that stands for a
+    * character which is syntax in source — `\$`, `\~`, `\{` — writes it escaped ([[AnchorBox.escape]]). */
+  private[parser] var readingTitle: Boolean = false
+
+  /** The text a fixed-text command contributes to a value: its own, or that text as source while a title is read. */
+  private[parser] def literalText(l: FixedText): String = if readingTitle then AnchorBox.escape(l.text) else l.text
 
   /** Evaluate an argument that is a quantity — a dimension, a number or glue — accepting TeX's optional signs
     * before it (TeXbook ch. 24, `<optional signs>`): `\kern-\w` is the negated value of `\w`. A run of `+` and `-`
@@ -1405,7 +1424,7 @@ class Processor(val handler: Handler):
                   if inlined.exists(_.isInstanceOf[Token.ControlSeq]) then None else Some(inlined)
                 case Value.Undefined =>
                   primitives.get(name) match
-                    case Some(l: FixedText) => Some(Vector(Token.Text(l.text, csPos)))
+                    case Some(l: FixedText) => Some(Vector(Token.Text(literalText(l), csPos)))
                     case Some(_)            => None
                     // a name nothing defines is an error in a value as it is in a document
                     case None =>
@@ -1439,7 +1458,7 @@ class Processor(val handler: Handler):
           case Value.Undefined =>
             // Try executing as primitive that sets a result
             primitives.get(name) match
-              case Some(l: FixedText) => Value.Text(l.text)
+              case Some(l: FixedText) => Value.Text(literalText(l))
               case Some(prim) =>
                 lastResult = None
                 val savedSuppress = handler.outputSuppressed

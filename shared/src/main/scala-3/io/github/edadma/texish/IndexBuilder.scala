@@ -61,6 +61,7 @@ object IndexBuilder:
       if c == '"' && !(i > 0 && s(i - 1) == '\\') then
         quote(i) = true
         i += 2
+      else if c == '\\' && i + 1 < s.length && "{}\\".contains(s(i + 1)) then i += 2 // an escaped brace groups nothing
       else
         if c == '{' then depth += 1
         else if c == '}' then depth = math.max(0, depth - 1)

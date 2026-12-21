@@ -160,7 +160,7 @@ The document is typeset twice over a shared label table, so forward references r
 | `\frenchspacing` `\nonfrenchspacing` | turn sentence spaces off (every typed space the ordinary interword space) and back on, for the rest of the group; on is the default |
 | `\space` | one interword space, set even straight after another space (a typed space right after it adds nothing) |
 | `\ ` (backslash space) | control space, as TeX's: an interword space that is always set — at the start of a paragraph too — and never widened to a sentence space, so `Mr.\ Smith` or `e.g.\ this` spaces like an ordinary word gap. A backslash ending a line is the same command |
-| `\$` `\&` `\#` `\%` `\{` `\}` `\\` `\~` | literal special characters (`$ & # % { } \ ~`). A bare `~` is a tie everywhere, in a title wherever it is repeated (the running head, `\nameref`, the contents) and in `\mono{…}` too (as in LaTeX's `\texttt`), so a path in monospace writes its tilde `\mono{\~/bin}`; `\verb`, `\code` and `\url` read raw and take `~` as it is |
+| `\$` `\&` `\#` `\%` `\{` `\}` `\\` `\~` | literal special characters (`$ & # % { } \ ~`), in a title wherever it is repeated too. A bare `~` is a tie everywhere, in a title wherever it is repeated (the running head, `\nameref`, the contents) and in `\mono{…}` too (as in LaTeX's `\texttt`), so a path in monospace writes its tilde `\mono{\~/bin}`; `\verb`, `\code` and `\url` read raw and take `~` as it is |
 
 ## Fonts and font shape
 

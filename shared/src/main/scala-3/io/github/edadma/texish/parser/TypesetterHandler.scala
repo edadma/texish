@@ -646,20 +646,20 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
       val delim = if display then "$$" else "$"
       val body  = proc.collectMathBody(display, pos)
 
-      captureSink.nn.append(delim).append(proc.expandToSource(body, pos)).append(delim)
+      captureSink.nn.append(delim).append(proc.expandToSource(body, pos, math = true)).append(delim)
       true
 
-  /** Set a captured title — what `\nameref` prints, and a running head's `\the\firstmark` — as the heading set it:
-    * the words as text, and each formula in it, kept as its `$…$` source by [[captureMath]], set as math (the
-    * contents lists, which replay their entries as source, need nothing of this). */
+  /** Set a recorded title — what `\nameref` prints, and a running head's `\the\firstmark` — as the heading set it:
+    * the words as text, its escaped characters as themselves, and each formula in it, kept as its `$…$` source by
+    * [[captureMath]], set as math (the contents lists, which replay their entries as source, need nothing of this).
+    * Read into another title, it stays the source it is. */
   def titleText(proc: Processor, title: String): Unit =
-    var at = 0
-
-    for m <- AnchorBox.formula.findAllMatchIn(title) do
-      if m.start > at then text(title.substring(at, m.start))
-      proc.processContent(m.matched)
-      at = m.end
-    if at < title.length then text(title.substring(at))
+    if capturing && proc.readingTitle then text(title)
+    else
+      AnchorBox.titlePieces(title).foreach {
+        case AnchorBox.TitlePiece.Formula(source) => proc.processContent(source)
+        case AnchorBox.TitlePiece.Words(words)    => text(words)
+      }
 
   /** Typeset a math sub-formula — a script field, a fraction numerator, a radicand — by running its tokens
     * through a nested [[MathMode]] at the given style (so it is set at the right smaller size), and return

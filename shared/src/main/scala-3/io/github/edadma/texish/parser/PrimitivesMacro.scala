@@ -1,6 +1,7 @@
 package io.github.edadma.texish.parser
 
 import io.github.edadma.char_reader.CharReader
+import io.github.edadma.texish.AnchorBox
 
 /** Read a macro/environment parameter list up to the body's opening brace: space-separated entries where a bare
   * identifier is a mandatory parameter and a bracketed `[name:default]` (or `[name]` for an empty default) is an
@@ -237,15 +238,19 @@ object ThePrimitive extends Primitive:
           case "wd" | "ht" | "dp" => proc.lookupPrimitive(name).get.execute(proc, pos)
           case _                  => proc.handler.error(s"\\the: '$name' is not a variable", pos)
       case value =>
-        proc.setResult(value)
         (name, proc.handler) match
-          // a mark is a heading's captured title, any formula in it kept as source: set it as the heading did
-          case (MarkNames(), h: TypesetterHandler) => h.titleText(proc, Value.display(value))
-          case _                                   => proc.handler.valueText(Value.display(value))
+          // a mark is a heading's recorded title, any formula in it kept as source: set it as the heading did
+          case (MarkNames(), h: TypesetterHandler) =>
+            val title = Value.display(value)
+            proc.setResult(if proc.readingTitle then value else Value.Text(AnchorBox.titleValue(title)))
+            h.titleText(proc, title)
+          case _ =>
+            proc.setResult(value)
+            proc.handler.valueText(Value.display(value))
 
   private object MarkNames:
     private val names =
-      Set("topmark", "firstmark", "botmark", "headmark", "topsubmark", "firstsubmark", "botsubmark", "headsubmark")
+      Set("currentlabelname", "topmark", "firstmark", "botmark", "headmark", "topsubmark", "firstsubmark", "botsubmark", "headsubmark")
     def unapply(name: String): Boolean = names(name)
 
 /** Strip the outer brace pair that readArgument preserves for scoping. Value

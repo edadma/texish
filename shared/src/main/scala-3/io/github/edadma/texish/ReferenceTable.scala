@@ -198,19 +198,68 @@ object AnchorBox:
   /** An outline item's text: the number, when there is one, before the title. */
   def outlineTitle(number: String, title: String): String = if number.isEmpty then title else s"$number $title"
 
-  /** A formula in a captured title: a heading's or caption's text keeps each formula as its `$…$` source. */
-  val formula: scala.util.matching.Regex = """\$\$.*?\$\$|\$.*?\$""".r
+  /** The characters that would be read as syntax where a recorded title is set again. */
+  private val specials = "$~{}\\"
+
+  /** Text a command such as `\$` stands for, as it is written in a recorded title. A title is recorded as source,
+    * since the contents lists replay it and its formulas are kept as `$…$`, so a character that is syntax there is
+    * written escaped: `Costs \$5` is recorded as it was typed, and never opens math when it is printed again. */
+  def escape(literal: String): String =
+    literal.flatMap(c => if specials.contains(c) then s"\\$c" else c.toString)
+
+  /** One stretch of a recorded title: a formula, as its `$…$` source, or text, its escapes read. */
+  enum TitlePiece:
+    case Formula(source: String)
+    case Words(text: String)
+
+  /** A recorded title read back as its text and its formulas. A `$` that nothing closes is the character. */
+  def titlePieces(title: String): Vector[TitlePiece] =
+    val out   = Vector.newBuilder[TitlePiece]
+    val words = new StringBuilder
+    var i     = 0
+
+    def closing(delim: String, from: Int): Int =
+      var j = from
+      while j < title.length && !title.startsWith(delim, j) do j += (if title(j) == '\\' then 2 else 1)
+      if j < title.length then j + delim.length else -1
+
+    while i < title.length do
+      val c = title(i)
+      if c == '\\' && i + 1 < title.length && specials.contains(title(i + 1)) then
+        words += title(i + 1)
+        i += 2
+      else
+        val end =
+          if c != '$' then -1
+          else
+            val display = if title.startsWith("$$", i) then closing("$$", i + 2) else -1
+            if display >= 0 then display else closing("$", i + 1)
+        if end >= 0 then
+          if words.nonEmpty then out += TitlePiece.Words(words.toString)
+          words.clear()
+          out += TitlePiece.Formula(title.substring(i, end))
+          i = end
+        else
+          words += c
+          i += 1
+    if words.nonEmpty then out += TitlePiece.Words(words.toString)
+    out.result()
+
+  /** A recorded title as a value — what `\set x {\the\firstmark}` stores: its characters, its formulas as source. */
+  def titleValue(title: String): String =
+    titlePieces(title).map {
+      case TitlePiece.Formula(source) => source
+      case TitlePiece.Words(text)     => text
+    }.mkString
 
   /** A title as plain text, for a PDF outline item, which cannot set math: each formula is reduced to the characters
     * written in it — commands, braces and script markers dropped — so `Roots of $\sqrt{2}$` reads "Roots of 2", as
     * the outline read before formulas were kept. A tie is a plain space, there being no line for it to hold. */
   def plainTitle(title: String): String =
-    formula
-      .replaceAllIn(
-        title,
-        m => scala.util.matching.Regex.quoteReplacement(m.matched.replaceAll("""\\[a-zA-Z]+|[${}^_\\]""", "").trim),
-      )
-      .replace('\u00A0', ' ')
+    titlePieces(title).map {
+      case TitlePiece.Formula(source) => source.replaceAll("""\\[a-zA-Z]+|[${}^_\\]""", "").trim
+      case TitlePiece.Words(text)     => text
+    }.mkString.replace('\u00A0', ' ')
 
 /** An invisible point in the vertical list that binds a label name to the page it lands on. Like a [[MarkBox]] it
   * migrates out of a paragraph to the enclosing vertical list and draws nothing; when its page ships, the page
