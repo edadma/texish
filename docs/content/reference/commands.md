@@ -583,7 +583,7 @@ penalties, and so on).
 |---------|--------|
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
-| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, and `.lsp` and `.cl` `lisp` |
+| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, `.lsp` and `.cl` `lisp`, `.f`, `.for`, `.f77` and `.f90` `fortran`, and `.hs` `haskell` |
 | `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — in the same `verbatim…` listing style, not `code…` — for a program's output |
 
 `\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
@@ -624,7 +624,7 @@ grey is light enough to break up on the press. The bold and italic are JetBrains
 an installation without the font tree has only the regular and bold cuts compiled in, and there a
 comment falls back to upright grey.
 
-texish bundles TextMate grammars for `avin`, `b`, `bash`, `c`, `java`, `json`, `lisp` (Common Lisp), `python`, `scala`,
+texish bundles TextMate grammars for `avin`, `b`, `bash`, `c`, `fortran`, `haskell`, `java`, `json`, `lisp` (Common Lisp), `python`, `scala`,
 `scheme`, `sysl` and
 `texish` — `b` being Thompson and Ritchie's language before C, with its `*n`-style escapes. Any other
 language is highlighted by putting its grammar, named `<language>.tmLanguage.json`, beside the
@@ -678,8 +678,8 @@ than `codekeeplines` is not broken at all.
 A decorated listing spans the measure, and the decorations combine (a tint with a bar, a frame with
 a tint). A listing breaks across pages between any two lines (subject to `codekeeplines`,
 `codeminlines` and the penalties above); each page's
-piece keeps its tint, side rules and bar, and is left **open** at the break — the frame's top edge
-and top padding belong to the first piece, its bottom edge and padding to the last. Colours in hex
+piece keeps its tint, side rules and bar and has `codepadding` above and below its text, but a frame
+is left **open** at the break — its top edge belongs to the first piece, its bottom edge to the last. Colours in hex
 are braced: `\set codebackground {#f2f2f2}`. A listing line wider than the measure (less the
 decoration's insets) is set as written and reported as `overfull listing line N`, as an overfull
 `\hbox` is; that warning is given whatever the style.

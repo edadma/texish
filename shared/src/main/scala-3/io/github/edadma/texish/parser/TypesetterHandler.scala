@@ -542,6 +542,7 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
           style.barWidth,
           first = i == 0,
           last = i == n - 1,
+          padding = style.padding,
         )
       else t add new HBox(content)
 

@@ -133,7 +133,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         val above = if !topskipDone || previousBox == null then 0.0 else lineskip
         t.getNumber("vsize") - shippedSize(boxes) - above
       case Some(i) =>
-        val carried = boxes.drop(i).dropWhile(_.isSpace)
+        val carried = ListingStrip.openCut(boxes.drop(i).dropWhile(_.isSpace).toVector)
         val first   = carried.find(b => !b.isSpace && !b.isInstanceOf[ControlBox])
         val pad     = first.fold(0.0)(b => (t.getGlue("topskip").naturalSize - b.ascent) max 0)
         val above   = if first.isEmpty then 0.0 else lineskip
@@ -227,9 +227,12 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
     chooseBreak() match
       case None =>
       case Some(i) =>
-        val carried = boxes.drop(i).toList
+        val carried = ListingStrip.openCut(boxes.drop(i).dropWhile(_.isSpace).toVector)
+        val kept    = boxes.take(i).toVector
 
+        // a listing cut by the break is padded on both sides of it
         dropRightInPlace(boxes.length - i)
+        for (b, j) <- ListingStrip.closeCut(kept).zipWithIndex if b ne kept(j) do boxes(j) = b
         newpage()
         // the break item and any discardables after it vanish at the page top; re-adding through add lets
         // material spanning several pages cascade into further breaks. The carried boxes already hold the
@@ -237,7 +240,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         // (that doubled the leading of the first carried line pair); preglued suppresses the second insertion.
         val saved = preglued
         preglued = true
-        try carried.dropWhile(_.isSpace).foreach(this.add)
+        try carried.foreach(this.add)
         finally preglued = saved
 
   /** Whether the page could break at item `i`: a penalty below [[Penalty.Inhibit]], or a glue that follows material. */
@@ -253,7 +256,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
 
     // sizes(i) is the shipped height of boxes(0 until i), i.e. the page if we break at item i — including the
     // footnote content of any inserts and the top floats in the prefix, by the same rule the overflow check in
-    // add uses
+    // add uses, and the padding the break would add at the foot of a listing it cuts
     val heights = boxes.scanLeft(0.0)(_ + measure(_))
 
     // notes(i) is the footnote-block height of boxes(0 until i): each note's content plus the interline glue that
@@ -270,7 +273,8 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       notes(i + 1) = noteAcc
 
     def sizes(i: Int): Double =
-      heights(i) + (if notes(i) > 0 then notes(i) + separatorSize else 0) + floatAreaSize(boxes.take(i))
+      heights(i) + (if notes(i) > 0 then notes(i) + separatorSize else 0) + floatAreaSize(boxes.take(i)) +
+        ListingStrip.cutPadding(boxes, i)
 
     // The break is chosen by cost, as in TeX, rather than by taking the latest legal break that happens to fit.
     // The cost of breaking at item i is the page's badness there plus the penalty at the break: badness measures

@@ -466,17 +466,23 @@ private[parser] def registerBoxPrimitives(proc: Processor, handler: TypesetterHa
                 var rest = material
 
                 // the notes a block carries take room at the foot of its page, and so from its columns: size the
-                // columns, count their notes against the page, and size them again, until the room stops shrinking
+                // columns, count their notes against the page, and size them again, until the room stops shrinking;
+                // a column that opens inside a listing cut by the one before it has padding above its first line,
+                // which raises the whole row's ascent and is counted the same way
                 def fitted[A](attempt: Double => Option[A], cols: A => Vector[Vector[Box]]): Option[A] =
                   val ascent = rest.head.ascent
                   var room   = page.roomBelowNextBaseline(ascent)
                   var result = attempt(room)
                   var tries  = 0
 
-                  while tries < 8 && result.exists(r =>
-                      notes(cols(r)).nonEmpty && page.roomBelowNextBaseline(ascent, notes(cols(r))) < room - 1e-6)
+                  def rowAscent(cols: Vector[Vector[Box]]): Double =
+                    cols.flatMap(_.headOption).collect { case s: ListingStrip if s.cutAbove => s.ascent }.foldLeft(ascent)(_ max _)
+
+                  def roomFor(cols: Vector[Vector[Box]]): Double = page.roomBelowNextBaseline(rowAscent(cols), notes(cols))
+
+                  while tries < 8 && result.exists(r => roomFor(cols(r)) < room - 1e-6)
                   do
-                    room = page.roomBelowNextBaseline(ascent, notes(cols(result.get)))
+                    room = roomFor(cols(result.get))
                     result = attempt(room)
                     tries += 1
 

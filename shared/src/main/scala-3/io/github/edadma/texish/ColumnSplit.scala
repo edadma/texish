@@ -9,7 +9,8 @@ package io.github.edadma.texish
   *
   * A column is measured by how far it reaches below its first baseline, which is the depth of the `\vtop` it is
   * set in. Every column is measured that way, a first column and a remainder alike, so stripping a remainder's
-  * leading space can never make the same lines measure differently in one column than in another.
+  * leading space can never make the same lines measure differently in one column than in another. A column that ends
+  * inside a decorated listing counts the padding the cut puts at its foot.
   */
 object ColumnSplit:
 
@@ -36,7 +37,7 @@ object ColumnSplit:
     val lastBox = new Array[Int](v.length + 1)
     for i <- v.indices do lastBox(i + 1) = if v(i).isSpace then lastBox(i) else i + 1
 
-    ((1 until v.length).filter(legal(v, _)) :+ v.length).map(i => (i, heights(lastBox(i)) - ascent)).toVector
+    ((1 until v.length).filter(legal(v, _)) :+ v.length).map(i => (i, heights(lastBox(i)) - ascent + ListingStrip.cutPadding(v, i))).toVector
 
   /** Fill up to `n` columns from the top of `v`, each to the latest break whose column reaches no deeper than
     * `depth` below its first baseline, and return them with what is left over. Filling stops early at a column
@@ -58,8 +59,8 @@ object ColumnSplit:
         case None if c == 0 => return None
         case None           => stop = true
         case Some((i, _))   =>
-          cols += trimEnd(rest.take(i))
-          rest = rest.drop(i).dropWhile(_.isSpace)
+          cols += ListingStrip.closeCut(trimEnd(rest.take(i)))
+          rest = ListingStrip.openCut(rest.drop(i).dropWhile(_.isSpace))
           c += 1
 
     Some((cols.result(), rest))

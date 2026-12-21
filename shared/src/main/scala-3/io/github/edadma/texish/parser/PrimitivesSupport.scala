@@ -451,7 +451,8 @@ private[parser] def typesetGroupBoxes(proc: Processor, t: Typesetter, pos: CharR
 // (PageMode.breakPage), and, if none fits, the latest legal break regardless of height. A break is legal at a
 // penalty below the inhibit threshold, or at breakable glue whose predecessor is not itself discardable. The
 // break item and any discardables that follow it vanish at the top of the remainder, so the lower piece never
-// begins with stray space. With no legal breakpoint at all the whole list is the top and the remainder is empty.
+// begins with stray space. A decorated listing the cut falls in is padded on both sides of it, and the padding above
+// counts against the target. With no legal breakpoint at all the whole list is the top and the remainder is empty.
 //
 // `minLines` above 1 also forbids a break that would leave fewer than that many lines on either side of it, where a
 // line is any item of the list with height that is not space or a penalty — a line of a paragraph, a display, a
@@ -483,9 +484,9 @@ private[parser] def splitVList(boxes: Seq[Box], target: Double, minLines: Int = 
   else
     val candidates = (v.length - 1) to 1 by -1
 
-    candidates.find(i => legal(i) && heights(i) <= target).orElse(candidates.find(legal)) match
+    candidates.find(i => legal(i) && heights(i) + ListingStrip.cutPadding(v, i) <= target).orElse(candidates.find(legal)) match
       case None    => (v, Vector.empty)
-      case Some(i) => (v.take(i), v.drop(i).dropWhile(_.isSpace))
+      case Some(i) => (ListingStrip.closeCut(v.take(i)), ListingStrip.openCut(v.drop(i).dropWhile(_.isSpace)))
 
 // Read the `name to:<height>` that follows \vsplit, split that vbox register, leave the remainder in the register
 // (emptied when nothing is left), and return the top piece as a \vbox. Shared by the \vsplit primitive and by
