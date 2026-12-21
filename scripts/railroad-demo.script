@@ -214,7 +214,7 @@ shades are derived automatically as darker Oklch tints of the one base colour.
 \set rrlinecolor {#5a3210}
 
 \railroad{
-  loop ::= "for" "(" init? ";" cond? ";" step? ")" body
+  loop ::= "while" "(" cond ")" body
 }
 
-The same grammar, the same package — only the knobs changed.
+The same notation, the same package — only the knobs changed.

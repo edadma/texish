@@ -124,3 +124,26 @@ class RailroadTests extends AnyFreeSpec with Matchers:
     val t = run("\\use{railroad}\\set hsize {400}\\railroad{ digit ::= [0-9]+ }")
     t.warnings.filter(_.startsWith("railroad:")) shouldBe empty
   }
+
+  "a quoted terminal that spells an operator is drawn as a terminal" in {
+    val t = run("\\use{railroad}\\railroad{ loop ::= \"for\" \"(\" init \")\" body }")
+    labels(t.pictures.head) shouldBe Vector("loop", "for", "(", "init", ")", "body")
+  }
+
+  "quoted parentheses may be the alternatives of a choice" in {
+    val t = run("\\use{railroad}\\railroad{ paren ::= \"(\" | \")\" }")
+    labels(t.pictures.head) should contain allOf ("(", ")")
+    labels(t.pictures.head) should not contain "|"
+  }
+
+  "every quoted operator character is a terminal, and the unquoted ones still act" in {
+    val t = run("\\use{railroad}\\railroad{ ops ::= \"|\" \"?\" \"*\" \"+\" \"::=\" ( a | b )? }")
+    t.pictures should have size 1
+    labels(t.pictures.head) should contain allOf ("|", "?", "*", "+", "::=", "a", "b")
+  }
+
+  "an optional choice of quoted operators keeps all three as terminals" in {
+    val t = run("\\use{railroad}\\railroad{ factor ::= primary ( \"?\" | \"*\" | \"+\" )? }")
+    labels(t.pictures.head) should contain allOf ("primary", "?", "*", "+")
+  }
+

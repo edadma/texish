@@ -188,12 +188,15 @@
 //   rrKind id -> kind   rrLabel id -> text (T/N)   rrCount id -> #children (S/C)
 //   rrChild id*1000+i -> child id   rrSub id -> child id (Q/R/P)
 
-// Load the current token into rrTk (text) and rrTt (type); empty past the end.
+// Load the current token into rrTk (text) and rrTt (type); empty past the end. rrOp is the
+// text only when the token is an operator, so a quoted terminal "(" or "|" is never read as
+// the operator it spells: every operator test reads rrOp, never rrTk.
 \def rrPeek {
   \if {\< {\rrP}{\rrN}}
     \global\set rrTk {\mapget rrTok {\rrP}}
     \global\set rrTt {\mapget rrTy {\rrP}}
-  \else\global\set rrTk {}\global\set rrTt {}\fi}
+  \else\global\set rrTk {}\global\set rrTt {}\fi
+  \if {\= {\rrTt}{op}}\global\set rrOp {\rrTk}\else\global\set rrOp {}\fi}
 \def rrNext {\global\set rrP {\calc{rrP + 1}}}
 
 // rrRS = 1 when the cursor sits on a rule start (an id immediately followed by ::=).
@@ -201,7 +204,9 @@
   \global\set rrRS {0}
   \if {\= {\rrTt}{id}}
     \if {\< {\calc{rrP + 1}}{\rrN}}
-      \if {\= {\mapget rrTok {\calc{rrP + 1}}}{::=}}\global\set rrRS {1}\fi
+      \if {\= {\mapget rrTok {\calc{rrP + 1}}}{::=}}
+        \if {\= {\mapget rrTy {\calc{rrP + 1}}}{op}}\global\set rrRS {1}\fi
+      \fi
     \fi
   \fi}
 
@@ -209,8 +214,8 @@
 \def rrFactorStart {
   \rrPeek\rrRuleStart
   \if {\< {\size{\rrTk}}{1}}\global\set rrFS {0}
-  \else\if {\= {\rrTk}{|}}\global\set rrFS {0}
-  \else\if {\= {\rrTk}{)}}\global\set rrFS {0}
+  \else\if {\= {\rrOp}{|}}\global\set rrFS {0}
+  \else\if {\= {\rrOp}{)}}\global\set rrFS {0}
   \else\if {\= {\rrRS}{1}}\global\set rrFS {0}
   \else\global\set rrFS {1}\fi\fi\fi\fi}
 
@@ -219,7 +224,7 @@
   \rrTerm
   \set first {\rrRet}
   \rrPeek
-  \if {\= {\rrTk}{|}}
+  \if {\= {\rrOp}{|}}
     \global\set rrId {\calc{rrId + 1}}\set cid {\rrId}
     \global\mapset rrKind {\cid}{C}
     \global\mapset rrChild {\calc{\cid * 1000}}{\first}
@@ -230,7 +235,7 @@
 }}
 \def rrChoiceLoop cid k {{
   \rrPeek
-  \if {\= {\rrTk}{|}}
+  \if {\= {\rrOp}{|}}
     \rrNext\rrTerm
     \global\mapset rrChild {\calc{\cid * 1000 + \k}}{\rrRet}
     \set nk {\calc{\k + 1}}
@@ -320,9 +325,9 @@
   \rrPrimary
   \set pid {\rrRet}
   \rrPeek
-  \if {\= {\rrTk}{?}}\rrNext\rrOptional{\pid}
-  \else\if {\= {\rrTk}{*}}\rrNext\rrWrap{R}{\pid}
-  \else\if {\= {\rrTk}{+}}\rrNext\rrWrap{P}{\pid}
+  \if {\= {\rrOp}{?}}\rrNext\rrOptional{\pid}
+  \else\if {\= {\rrOp}{*}}\rrNext\rrWrap{R}{\pid}
+  \else\if {\= {\rrOp}{+}}\rrNext\rrWrap{P}{\pid}
   \else\global\set rrRet {\pid}\fi\fi\fi
 }}
 \def rrWrap kind child {{
@@ -379,9 +384,9 @@
 // the inner expression's id with no node of its own.
 \def rrPrimary {{
   \rrPeek
-  \if {\= {\rrTk}{(}}
+  \if {\= {\rrOp}{(}}
     \rrNext\rrExpr\rrPeek
-    \if {\= {\rrTk}{)}}\rrNext\fi
+    \if {\= {\rrOp}{)}}\rrNext\fi
   \else
     \global\set rrId {\calc{rrId + 1}}\set lid {\rrId}
     \if {\= {\rrTt}{tm}}\global\mapset rrKind {\lid}{T}
@@ -883,7 +888,7 @@
   \if {\< {\rrP}{\rrN}}
     \set rname {\rrTk}
     \rrNext\rrPeek
-    \if {\= {\rrTk}{::=}}\rrNext\fi
+    \if {\= {\rrOp}{::=}}\rrNext\fi
     \rrExpr
     \set root {\rrRet}
     \rrRender{\rname}{\root}
