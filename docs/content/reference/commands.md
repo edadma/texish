@@ -583,7 +583,7 @@ penalties, and so on).
 |---------|--------|
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
-| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala` and `.h` `c` |
+| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, and `.lsp` and `.cl` `lisp` |
 | `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — in the same `verbatim…` listing style, not `code…` — for a program's output |
 
 `\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
@@ -624,7 +624,8 @@ grey is light enough to break up on the press. The bold and italic are JetBrains
 an installation without the font tree has only the regular and bold cuts compiled in, and there a
 comment falls back to upright grey.
 
-texish bundles TextMate grammars for `avin`, `b`, `bash`, `c`, `java`, `json`, `python`, `scala`, `sysl` and
+texish bundles TextMate grammars for `avin`, `b`, `bash`, `c`, `java`, `json`, `lisp` (Common Lisp), `python`, `scala`,
+`scheme`, `sysl` and
 `texish` — `b` being Thompson and Ritchie's language before C, with its `*n`-style escapes. Any other
 language is highlighted by putting its grammar, named `<language>.tmLanguage.json`, beside the
 document — or in a `grammars/` folder under the installation or `$TEXISHHOME`. A file found there

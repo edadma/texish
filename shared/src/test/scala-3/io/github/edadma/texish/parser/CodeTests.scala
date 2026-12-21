@@ -303,6 +303,142 @@ class CodeTests extends AnyFreeSpec with Matchers:
     }
   }
 
+  "scheme" - {
+    val gcd =
+      """(define (gcd a b)
+        |  (if (= b 0)
+        |      a
+        |      (gcd b (remainder a b))))""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("scheme")
+      ownLoadWarnings("scheme") shouldBe empty
+    }
+
+    "scopes SICP's gcd" in {
+      val toks = tokensOf("scheme", gcd)
+      scopesOf(toks, "define") should contain("keyword.control.definition.scheme")
+      toks.find(_.text == "gcd").get.scopes should contain("entity.name.function.scheme")
+      scopesOf(toks, "if") should contain("keyword.control.scheme")
+      scopesOf(toks, "0") should contain("constant.numeric.scheme")
+      scopesOf(toks, "remainder") should contain("support.function.scheme")
+      scopesOf(toks, "(") should contain("punctuation.section.list.begin.scheme")
+    }
+
+    "colours it in the theme: keyword, function name and number distinct" in {
+      val (t, proc) = fixture()
+      proc.process(s"\\code[scheme]{$gcd}")
+      val theme = io.github.edadma.highlighter.Theme.OneLight
+      val lines = lineBoxes(t).map(_.boxes.map(_.asInstanceOf[CharBox]))
+      lines.map(_.map(_.text).mkString) shouldBe gcd.linesIterator.toSeq
+      lines.head.find(_.text == "define").get.color shouldBe Color(theme.keyword)
+      lines.head.find(_.text == "gcd").get.color shouldBe Color(theme.function)
+      lines(1).find(_.text == "0").get.color shouldBe Color(theme.number)
+    }
+
+    "makes a form a keyword only where it opens a list" in {
+      val toks = tokensOf("scheme", "(map list do)")
+      scopesOf(toks, "map") should contain("support.function.scheme")
+      toks.filter(t => t.text.contains("list") || t.text.contains("do")).flatMap(_.scopes)
+        .filter(s => s.startsWith("keyword.") || s.startsWith("support.")) shouldBe empty
+    }
+
+    "keeps digits glued to a name in the name" in {
+      val toks = tokensOf("scheme", "(1+ x2 -1 1/2 #x1F 3.5e2)")
+      toks.filter(t => t.text.contains("1+") || t.text.contains("x2")).flatMap(_.scopes)
+        .filter(_.startsWith("constant.numeric")) shouldBe empty
+      for n <- Seq("-1", "1/2", "3.5e2") do scopesOf(toks, n) should contain("constant.numeric.scheme")
+      scopesOf(toks, "#x1F") should contain("constant.numeric.radix.scheme")
+    }
+
+    "scopes comments, strings, characters, booleans and quoted symbols" in {
+      val toks = tokensOf(
+        "scheme",
+        "; note\n#| a #| nested |# still |# (display \"hi\\n\") #\\space #\\a #t #false 'sym `(a ,b ,@c) #;(skip)",
+      )
+      scopesOf(toks, " note") should contain("comment.line.semicolon.scheme")
+      scopesOf(toks, " still ") should contain("comment.block.scheme")
+      scopesOf(toks, "display") should contain("support.function.scheme")
+      scopesOf(toks, "hi") should contain("string.quoted.double.scheme")
+      scopesOf(toks, "\\n") should (contain("constant.character.escape.scheme") and contain("string.quoted.double.scheme"))
+      scopesOf(toks, "#\\space") should contain("constant.character.scheme")
+      scopesOf(toks, "#\\a") should contain("constant.character.scheme")
+      scopesOf(toks, "#t") should contain("constant.language.boolean.scheme")
+      scopesOf(toks, "#false") should contain("constant.language.boolean.scheme")
+      scopesOf(toks, "sym") should contain("constant.other.symbol.scheme")
+      scopesOf(toks, ",@") should contain("keyword.operator.quote.scheme")
+      scopesOf(toks, "#;") should contain("comment.datum.scheme")
+    }
+
+    "names a variable bound by define without parentheses" in {
+      val toks = tokensOf("scheme", "(define tolerance 0.001)")
+      scopesOf(toks, "tolerance") should contain("variable.other.definition.scheme")
+      scopesOf(toks, "0.001") should contain("constant.numeric.scheme")
+    }
+  }
+
+  "lisp" - {
+    val gcd =
+      """(defun my-gcd (a b)
+        |  "Euclid's algorithm."
+        |  (if (zerop b)
+        |      a
+        |      (my-gcd b (mod a b))))""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("lisp")
+      ownLoadWarnings("lisp") shouldBe empty
+    }
+
+    "scopes a defun" in {
+      val toks = tokensOf("lisp", gcd)
+      scopesOf(toks, "defun") should contain("keyword.control.definition.lisp")
+      scopesOf(toks, "my-gcd") should contain("entity.name.function.lisp")
+      scopesOf(toks, "Euclid's algorithm.") should contain("string.quoted.double.lisp")
+      scopesOf(toks, "if") should contain("keyword.control.lisp")
+      scopesOf(toks, "zerop") should contain("support.function.lisp")
+      scopesOf(toks, "mod") should contain("support.function.lisp")
+    }
+
+    "matches operators and constants in any case, as the reader folds them" in {
+      val toks = tokensOf("lisp", "(DEFUN F () (IF NIL T (Car x)))")
+      scopesOf(toks, "DEFUN") should contain("keyword.control.definition.lisp")
+      scopesOf(toks, "IF") should contain("keyword.control.lisp")
+      scopesOf(toks, "NIL") should contain("constant.language.lisp")
+      scopesOf(toks, "T") should contain("constant.language.lisp")
+      scopesOf(toks, "Car") should contain("support.function.lisp")
+    }
+
+    "scopes keyword symbols, function quotes, characters, comments and format directives" in {
+      val toks = tokensOf(
+        "lisp",
+        "; note\n#| a #| b |# c |# (mapcar #'1+ '(1 2)) (make-array 3 :initial-element #\\Space) (format t \"~a~%\" x)",
+      )
+      scopesOf(toks, " note") should contain("comment.line.semicolon.lisp")
+      scopesOf(toks, " c ") should contain("comment.block.lisp")
+      scopesOf(toks, "#'") should contain("keyword.operator.quote.function.lisp")
+      scopesOf(toks, "1+") should contain("entity.name.function.lisp")
+      scopesOf(toks, ":initial-element") should contain("constant.other.keyword.lisp")
+      scopesOf(toks, "#\\Space") should contain("constant.character.lisp")
+      scopesOf(toks, "~a~%") should contain("constant.other.placeholder.lisp") // adjacent equal scopes merge
+      scopesOf(toks, "t") should contain("constant.language.lisp")
+    }
+
+    "names the variable of a defvar and the type of a defstruct" in {
+      val toks = tokensOf("lisp", "(defvar *count* 0) (defstruct (point (:conc-name p-)) x y)")
+      scopesOf(toks, "*count*") should contain("variable.other.definition.lisp")
+      scopesOf(toks, "point") should contain("entity.name.type.lisp")
+    }
+
+    "does not take t inside a name, or a number glued to a name" in {
+      val toks = tokensOf("lisp", "(let ((tt 1) (x2 t)) (1- tt))")
+      scopesOf(toks, "1") should contain("constant.numeric.lisp")
+      toks.filter(_.text.contains("tt")).flatMap(_.scopes).filter(_.startsWith("constant.")) shouldBe empty
+      toks.filter(_.text.contains("x2")).flatMap(_.scopes).filter(_.startsWith("constant.")) shouldBe empty
+      scopesOf(toks, "1-") should contain("support.function.lisp")
+    }
+  }
+
   "the print theme" - {
     val source = "val s = \"hi\" // note"
 

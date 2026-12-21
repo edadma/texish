@@ -1,0 +1,162 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Common Lisp, after ANSI X3.226-1994 as the Common Lisp HyperSpec presents it. Symbols are case-insensitive, so",
+    "every operator matches in any case. A special operator or macro is a keyword only where it opens a list.",
+    "Written for texish; no upstream grammar is used."
+  ],
+  "name": "Common Lisp",
+  "scopeName": "source.lisp",
+  "fileTypes": ["lisp", "lsp", "cl", "asd"],
+  "patterns": [
+    { "include": "#expression" }
+  ],
+  "repository": {
+    "expression": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#character" },
+        { "include": "#function-quote" },
+        { "include": "#keyword-symbol" },
+        { "include": "#constant" },
+        { "include": "#number" },
+        { "include": "#quote" },
+        { "include": "#definition" },
+        { "include": "#special-form" },
+        { "include": "#builtin" },
+        { "include": "#bar-symbol" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.semicolon.lisp",
+          "begin": ";",
+          "end": "$",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.lisp" } }
+        },
+        { "include": "#block-comment" }
+      ]
+    },
+    "block-comment": {
+      "comment": "#| … |# nests.",
+      "name": "comment.block.lisp",
+      "begin": "#\\|",
+      "end": "\\|#",
+      "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.lisp" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.comment.end.lisp" } },
+      "patterns": [ { "include": "#block-comment" } ]
+    },
+    "string": {
+      "name": "string.quoted.double.lisp",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.lisp" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.lisp" } },
+      "patterns": [
+        { "name": "constant.character.escape.lisp", "match": "\\\\." },
+        { "name": "constant.other.placeholder.lisp", "match": "~[0-9,'#:@vV]*[A-Za-z%&|~^*?()\\[\\]{}<>;/$]" }
+      ]
+    },
+    "character": {
+      "name": "constant.character.lisp",
+      "match": "#\\\\(?:[A-Za-z][A-Za-z0-9_-]*|.)(?=[\\s()\";]|$)"
+    },
+    "function-quote": {
+      "comment": "#'name names a function.",
+      "match": "(#')([^\\s()\"';`,|#][^\\s()\"';`,|]*)",
+      "captures": {
+        "1": { "name": "keyword.operator.quote.function.lisp" },
+        "2": { "name": "entity.name.function.lisp" }
+      }
+    },
+    "keyword-symbol": {
+      "comment": ":name, and ::name; a keyword symbol evaluates to itself.",
+      "name": "constant.other.keyword.lisp",
+      "match": "(?<![^\\s()'`,@#])::?[^\\s()\"';`,|]+"
+    },
+    "constant": {
+      "name": "constant.language.lisp",
+      "match": "(?<![^\\s()'`,@])(?i:nil|t)(?=[\\s()\";]|$)"
+    },
+    "number": {
+      "comment": "A number is a whole token: digits glued to a name (1+, x2) are part of the name.",
+      "patterns": [
+        {
+          "name": "constant.numeric.radix.lisp",
+          "match": "(?<![^\\s()'`,@])#(?:[xX][+-]?[0-9A-Fa-f]+|[bB][+-]?[01]+|[oO][+-]?[0-7]+|[0-9]+[rR][+-]?[0-9A-Za-z]+)(?=[\\s()\";]|$)"
+        },
+        {
+          "name": "constant.numeric.lisp",
+          "match": "(?<![^\\s()'`,@])[+-]?(?:[0-9]+/[0-9]+|[0-9]+\\.?[0-9]*(?:[eEsSfFdDlL][+-]?[0-9]+)?|\\.[0-9]+(?:[eEsSfFdDlL][+-]?[0-9]+)?)(?=[\\s()\";]|$)"
+        }
+      ]
+    },
+    "quote": {
+      "patterns": [
+        {
+          "comment": "A quoted name is a symbol.",
+          "match": "(')([^\\s()\"';`,|#:][^\\s()\"';`,|]*)",
+          "captures": {
+            "1": { "name": "keyword.operator.quote.lisp" },
+            "2": { "name": "constant.other.symbol.lisp" }
+          }
+        },
+        { "name": "keyword.operator.quote.lisp", "match": ",@|['`,]" }
+      ]
+    },
+    "definition": {
+      "patterns": [
+        {
+          "comment": "(defun name …), (defmacro name …) and the like name a function.",
+          "match": "(?<=\\()((?i:defun|defmacro|defgeneric|defmethod|define-compiler-macro|define-modify-macro|define-setf-expander|deftype))\\s+([^\\s()\"';`,|]+)",
+          "captures": {
+            "1": { "name": "keyword.control.definition.lisp" },
+            "2": { "name": "entity.name.function.lisp" }
+          }
+        },
+        {
+          "comment": "(defclass name …), (defstruct name …) and (define-condition name …) name a type.",
+          "match": "(?<=\\()((?i:defclass|defstruct|define-condition))\\s+\\(?\\s*([^\\s()\"';`,|]+)",
+          "captures": {
+            "1": { "name": "keyword.control.definition.lisp" },
+            "2": { "name": "entity.name.type.lisp" }
+          }
+        },
+        {
+          "comment": "(defvar *name* …), (defparameter …), (defconstant …) name a variable.",
+          "match": "(?<=\\()((?i:defvar|defparameter|defconstant))\\s+([^\\s()\"';`,|]+)",
+          "captures": {
+            "1": { "name": "keyword.control.definition.lisp" },
+            "2": { "name": "variable.other.definition.lisp" }
+          }
+        }
+      ]
+    },
+    "special-form": {
+      "name": "keyword.control.lisp",
+      "match": "(?<=\\()(?i:defun|defmacro|defgeneric|defmethod|defvar|defparameter|defconstant|defclass|defstruct|define-condition|deftype|defpackage|define-compiler-macro|define-modify-macro|define-setf-expander|in-package|lambda|let\\*|let|flet|labels|macrolet|symbol-macrolet|if|cond|case|ccase|ecase|typecase|ctypecase|etypecase|when|unless|and|or|progn|prog1|prog2|prog\\*|prog|block|return-from|return|tagbody|go|catch|throw|loop|do\\*|do|dolist|dotimes|do-symbols|setf|setq|psetf|psetq|incf|decf|push|pop|pushnew|quote|function|multiple-value-bind|multiple-value-call|multiple-value-prog1|multiple-value-list|destructuring-bind|handler-case|handler-bind|restart-case|ignore-errors|unwind-protect|eval-when|declare|declaim|proclaim|locally|the|load-time-value|with-open-file|with-output-to-string|with-input-from-string|with-slots|with-accessors)(?=[\\s()\";]|$)"
+    },
+    "builtin": {
+      "comment": "Functions of the standard a listing is likely to call, coloured only where they open a list.",
+      "name": "support.function.lisp",
+      "match": "(?<=\\()(?i:car|cdr|cons|list|list\\*|append|reverse|nreverse|length|mapcar|mapc|mapcan|maplist|reduce|remove|remove-if|remove-if-not|find|find-if|position|member|assoc|apply|funcall|null|not|atom|consp|listp|numberp|symbolp|stringp|functionp|eq|eql|equal|equalp|zerop|plusp|minusp|oddp|evenp|first|second|third|rest|last|nth|nthcdr|elt|aref|gethash|make-hash-table|make-array|vector|mod|rem|floor|ceiling|round|truncate|abs|min|max|gcd|lcm|expt|exp|log|sqrt|1\\+|1-|format|print|princ|prin1|terpri|write|read|error|signal|values|identity|concatenate|subseq|sort|copy-list|string|intern|symbol-name|coerce|make-instance|slot-value)(?=[\\s()\";]|$)"
+    },
+    "bar-symbol": {
+      "name": "constant.other.symbol.lisp",
+      "begin": "\\|",
+      "end": "\\|",
+      "patterns": [ { "name": "constant.character.escape.lisp", "match": "\\\\." } ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.vector.begin.lisp", "match": "#\\(" },
+        { "name": "punctuation.section.list.begin.lisp", "match": "\\(" },
+        { "name": "punctuation.section.list.end.lisp", "match": "\\)" },
+        { "name": "punctuation.separator.cons.lisp", "match": "(?<=\\s)\\.(?=\\s)" }
+      ]
+    }
+  }
+}

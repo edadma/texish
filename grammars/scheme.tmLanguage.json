@@ -1,0 +1,143 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Scheme, after the Revised^7 Report on the Algorithmic Language Scheme (R7RS small, 2013), with the special forms",
+    "of R5RS and SICP. A special form is a keyword only where it opens a list, so a variable named list or do is not",
+    "coloured as one. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Scheme",
+  "scopeName": "source.scheme",
+  "fileTypes": ["scm", "ss", "sld", "sls", "sps"],
+  "patterns": [
+    { "include": "#expression" }
+  ],
+  "repository": {
+    "expression": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#character" },
+        { "include": "#constant" },
+        { "include": "#number" },
+        { "include": "#quote" },
+        { "include": "#definition" },
+        { "include": "#special-form" },
+        { "include": "#builtin" },
+        { "include": "#bar-symbol" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.semicolon.scheme",
+          "begin": ";",
+          "end": "$",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.scheme" } }
+        },
+        { "include": "#block-comment" },
+        {
+          "comment": "#; comments out the datum after it; the marker is scoped, the datum is not followed.",
+          "name": "comment.datum.scheme",
+          "match": "#;"
+        }
+      ]
+    },
+    "block-comment": {
+      "comment": "#| … |# nests, as R7RS requires.",
+      "name": "comment.block.scheme",
+      "begin": "#\\|",
+      "end": "\\|#",
+      "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.scheme" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.comment.end.scheme" } },
+      "patterns": [ { "include": "#block-comment" } ]
+    },
+    "string": {
+      "name": "string.quoted.double.scheme",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.scheme" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.scheme" } },
+      "patterns": [
+        { "name": "constant.character.escape.scheme", "match": "\\\\(?:x[0-9A-Fa-f]+;|[abtnr\"\\\\|]|[ \\t]*$)" }
+      ]
+    },
+    "character": {
+      "name": "constant.character.scheme",
+      "match": "#\\\\(?:x[0-9A-Fa-f]+|alarm|backspace|delete|escape|newline|null|return|space|tab|.)(?=[\\s()\\[\\]\";]|$)"
+    },
+    "constant": {
+      "name": "constant.language.boolean.scheme",
+      "match": "#(?:true|false|t|f)(?=[\\s()\\[\\]\";]|$)"
+    },
+    "number": {
+      "comment": "A number is a whole datum: digits glued to a name (1+, x2) are part of the name.",
+      "patterns": [
+        {
+          "name": "constant.numeric.radix.scheme",
+          "match": "(?<![^\\s()\\[\\]'`,@])(?:#[eiEI])?#(?:[xX][0-9A-Fa-f]+|[bB][01]+|[oO][0-7]+|[dD][0-9]+)(?=[\\s()\\[\\]\";]|$)"
+        },
+        {
+          "name": "constant.numeric.scheme",
+          "match": "(?<![^\\s()\\[\\]'`,@])(?:#[eiEI])?[+-]?(?:[0-9]+/[0-9]+|[0-9]+\\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\\.[0-9]+(?:[eE][+-]?[0-9]+)?)(?=[\\s()\\[\\]\";]|$)"
+        }
+      ]
+    },
+    "quote": {
+      "patterns": [
+        {
+          "comment": "A quoted name is a symbol.",
+          "match": "(')([^\\s()\\[\\]\"';`,|#][^\\s()\\[\\]\"';`,|]*)",
+          "captures": {
+            "1": { "name": "keyword.operator.quote.scheme" },
+            "2": { "name": "constant.other.symbol.scheme" }
+          }
+        },
+        { "name": "keyword.operator.quote.scheme", "match": ",@|['`,]" }
+      ]
+    },
+    "definition": {
+      "patterns": [
+        {
+          "comment": "(define (name args…) …) names a procedure.",
+          "match": "(?<=[(\\[])(define|define-syntax|define-values|define-record-type|define-library)\\s+\\(\\s*([^\\s()\\[\\]\"';`,|]+)",
+          "captures": {
+            "1": { "name": "keyword.control.definition.scheme" },
+            "2": { "name": "entity.name.function.scheme" }
+          }
+        },
+        {
+          "comment": "(define name …): a name bound to a lambda is still only a variable here; the grammar cannot see the value.",
+          "match": "(?<=[(\\[])(define|define-syntax|define-values|define-record-type)\\s+([^\\s()\\[\\]\"';`,|]+)",
+          "captures": {
+            "1": { "name": "keyword.control.definition.scheme" },
+            "2": { "name": "variable.other.definition.scheme" }
+          }
+        }
+      ]
+    },
+    "special-form": {
+      "name": "keyword.control.scheme",
+      "match": "(?<=[(\\[])(?:define-library|define-record-type|define-syntax|define-values|define|lambda|case-lambda|named-lambda|let\\*-values|let-values|letrec\\*|letrec-syntax|letrec|let-syntax|let\\*|let|if|cond|case|and|or|when|unless|do|begin|set!|quote|quasiquote|unquote-splicing|unquote|delay-force|delay|make-promise|parameterize|guard|syntax-rules|syntax-case|import|export|include-ci|include|cond-expand|else|=>)(?=[\\s()\\[\\]\";]|$)"
+    },
+    "builtin": {
+      "comment": "Procedures of the R7RS base library that a listing is likely to call, coloured only where they open a list.",
+      "name": "support.function.scheme",
+      "match": "(?<=[(\\[])(?:car|cdr|cons|list|append|reverse|length|map|for-each|apply|null\\?|pair\\?|list\\?|eq\\?|eqv\\?|equal\\?|not|zero\\?|positive\\?|negative\\?|odd\\?|even\\?|number\\?|symbol\\?|string\\?|procedure\\?|boolean\\?|remainder|quotient|modulo|abs|min|max|gcd|lcm|expt|exp|log|sqrt|exact|inexact|floor|ceiling|round|truncate|caar|cadr|cdar|cddr|caddr|cdddr|cadddr|vector|vector-ref|vector-set!|make-vector|vector-length|string-append|string-length|string-ref|substring|number->string|string->number|symbol->string|string->symbol|display|newline|write|read|error|assq|assv|assoc|memq|memv|member|call-with-current-continuation|call/cc|values|call-with-values|dynamic-wind|force|eval)(?=[\\s()\\[\\]\";]|$)"
+    },
+    "bar-symbol": {
+      "name": "constant.other.symbol.scheme",
+      "begin": "\\|",
+      "end": "\\|",
+      "patterns": [ { "name": "constant.character.escape.scheme", "match": "\\\\(?:x[0-9A-Fa-f]+;|.)" } ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.vector.begin.scheme", "match": "#u8\\(|#\\(" },
+        { "name": "punctuation.section.list.begin.scheme", "match": "[(\\[]" },
+        { "name": "punctuation.section.list.end.scheme", "match": "[)\\]]" },
+        { "name": "punctuation.separator.cons.scheme", "match": "(?<=\\s)\\.(?=\\s)" }
+      ]
+    }
+  }
+}

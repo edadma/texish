@@ -133,6 +133,11 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
       CodeFile.languageFor("a/b.py") shouldBe "python"
       CodeFile.languageFor("Makefile") shouldBe ""
     }
+
+    "maps Scheme's and Common Lisp's extensions to their grammars" in {
+      for ext <- Seq("scm", "ss", "sld", "sls", "sps") do CodeFile.languageFor(s"sicp/gcd.$ext") shouldBe "scheme"
+      for ext <- Seq("lisp", "lsp", "cl", "asd") do CodeFile.languageFor(s"src/gcd.$ext") shouldBe "lisp"
+    }
   }
 
   // ---- the primitives ----

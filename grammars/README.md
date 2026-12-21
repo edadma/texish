@@ -40,7 +40,9 @@ The MIT licence, under which the copyright holders above grant these files:
 
 ## Written for texish
 
-`avin`, `b`, `scala`, `sysl` and `texish` were written here. `b` is Thompson and Ritchie's B,
+`avin`, `b`, `lisp`, `scala`, `scheme`, `sysl` and `texish` were written here. `scheme` follows R7RS with SICP's
+forms and `lisp` is Common Lisp after the HyperSpec; in both a special form is a keyword only where it
+opens a list. `b` is Thompson and Ritchie's B,
 after Ken Thompson's *Users' Reference to B* (1972) and Brian Kernighan's *A Tutorial
 Introduction to the Language B*: its character constants hold up to four characters in single
 quotes, and both they and strings take B's `*` escapes (`*n *t *0 *e *( *) ** *' *"`).
