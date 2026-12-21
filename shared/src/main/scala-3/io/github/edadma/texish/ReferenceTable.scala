@@ -71,12 +71,27 @@ class ReferenceTable:
       sb ++= s"\\newlabel{$name}{${e.text}}{${e.kind}}{${e.name}}{${e.folio.getOrElse("")}}\n"
     sb.toString
 
+  // Where each label was declared this pass: the source positions of its \label and of the tokens naming it.
+  private val pendingSites = mutable.HashMap[String, Vector[AnyRef]]()
+
+  /** Whether this pass already declared the label somewhere else than `site` — two `\label`s of one name, of which
+    * every reference can print only one. A site is compared by identity, position for position, so the same `\label`
+    * run twice in a pass (material measured and then set) is one site. An empty site is not known, and matches none.
+    */
+  def declaredElsewhere(name: String, site: Vector[AnyRef]): Boolean =
+    pendingSites.get(name).exists(prior => prior.isEmpty || site.isEmpty || !prior.corresponds(site)(_ eq _))
+
+  /** The reference text this pass declared for the label, if it declared it. */
+  def declaredText(name: String): Option[String] = pendingRefs.get(name).map(_.text)
+
   /** Record a label's reference text — and, when a sectioning or caption command supplies them, the display word
-    * `\autoref` prefixes and the title `\nameref` prints — the moment the label is declared. Its page is unknown
+    * `\autoref` prefixes and the title `\nameref` prints — the moment the label is declared, at `site` (see
+    * [[declaredElsewhere]]). Its page is unknown
     * until the page ships, so it starts at zero and is filled in by [[setPage]]; a backward `\ref` in the same pass
     * already sees the text here.
     */
-  def declare(name: String, text: String, kind: String = "", refName: String = ""): Unit =
+  def declare(name: String, text: String, kind: String = "", refName: String = "", site: Vector[AnyRef] = Vector.empty): Unit =
+    pendingSites(name) = site
     val prior = pendingRefs.get(name)
     pendingRefs(name) = RefEntry(text, prior.map(_.page).getOrElse(0), kind, refName, prior.flatMap(_.folio))
 
@@ -168,6 +183,7 @@ class ReferenceTable:
     resolvedLists = newLists
     pendingRefs.clear()
     pendingLists.clear()
+    pendingSites.clear()
     changed
 
 /** An invisible point that is also a destination: when it draws, it marks a named destination (see

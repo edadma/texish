@@ -79,6 +79,20 @@ class LinkTests extends AnyFreeSpec with Matchers:
     link.uri shouldBe "https://example.org/~bob/100%off"
   }
 
+  "a URL written inside another command's argument is still read verbatim" in {
+    firstLink("\\hbox{\\url{https://example.org/~bob/100%off}}").uri shouldBe "https://example.org/~bob/100%off"
+    firstLink("\\def wrap x {\\hbox{\\x}}\n\\wrap{\\href{https://example.org/a}{site}}").uri shouldBe "https://example.org/a"
+  }
+
+  "a URL inside an argument keeps a // whose line holds no closing brace" in {
+    firstLink("\\hbox{\\url{https://example.org/a\n}}").uri.trim shouldBe "https://example.org/a"
+  }
+
+  "a URL built from a macro parameter is refused rather than read as the parameter's name" in {
+    val e = intercept[Exception](firstLink("\\def link u {\\url{\\u}}\n\\link{https://example.org}"))
+    e.getMessage should include("written out in the source")
+  }
+
   "the LinkBox has the same metrics as the body it wraps" in {
     val link = firstLink("\\href{https://example.org}{site}")
     link.width shouldBe link.box.width

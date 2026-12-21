@@ -249,6 +249,11 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
   // "Section") and `currentlabelname` (the title \nameref prints) are captured the same way, each empty when no
   // surrounding command set it. The page is unknown until shipout, so an invisible LabelBox rides the vertical list
   // to the page the label lands on (see ReferenceTable / PageMode).
+  //
+  // A name labelled in two places in one pass is warned of, as LaTeX warns "Label multiply defined"; the later
+  // declaration replaces the earlier, and every reference prints it. The place is where the \label and its name were
+  // written, so one \label run twice — in a caption measured and then set, in a title captured and then set — is
+  // one place, and a \label in a macro body is a different place for each name it is handed.
   proc.registerPrimitive(
     "label",
     new Primitive {
@@ -257,9 +262,23 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
           case Some(v) => Value.display(v)
           case None    => ""
 
-        val name = Value.display(evalArg(proc, pos))
+        val arg     = proc.readArgument(pos)
+        val name    = Value.display(proc.evalTokensExpr(stripOuterBraces(arg), pos))
+        val site    = (pos +: arg.map(Token.pos)).filter(_ != null).toVector
+        val text    = varText("currentlabel")
+        val kind    = varText("currentlabeltype")
+        val refName = varText("currentlabelname")
 
-        t.references.declare(name, varText("currentlabel"), varText("currentlabeltype"), varText("currentlabelname"))
+        if t.references.declaredElsewhere(name, site) then
+          def shown(e: String) = if e.isEmpty then "nothing" else s"'$e'"
+          val first = shown(t.references.declaredText(name).getOrElse(""))
+          t.warnAt(
+            s"label '$name' is defined more than once, first as $first and again as ${shown(text)}; " +
+              "every reference to it uses the last",
+            null,
+          )
+
+        t.references.declare(name, text, kind, refName, site)
         t.add(new LabelBox(name))
     },
   )

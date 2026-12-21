@@ -905,6 +905,9 @@
   \set ph {\calc{\up + \dn + 2 * rrmargin + \titleh}}
   \set ry {\calc{rrmargin + \dn}}
   \set yt {\calc{rrmargin + \dn + \up + \titleh / 2}}
+  \if {\> {\pw} {\calc{hsize + 0.5}}}
+    \warning{railroad: the diagram of '\rname' is \calc{round(\pw)}pt wide, wider than the \calc{round(hsize)}pt measure, so it runs past the margin; split the rule into smaller rules, or set rrfont, rrhgap and rrpadx smaller}
+  \fi
   \picture width:{\pw} height:{\ph} {
     \at anchor:west {\rrmargin \yt}{{\font {\rrface} {\rrtitlefont} {bold}\rname}}
     \set xa {\calc{rrmargin + rrah}}

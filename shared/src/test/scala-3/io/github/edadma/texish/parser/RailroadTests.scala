@@ -15,6 +15,8 @@ class RailroadTests extends AnyFreeSpec with Matchers:
 
   private class Capture extends HeadlessTypesetter:
     val pictures = ArrayBuffer[PictureBox]()
+    val warnings = ArrayBuffer[String]()
+    warningSink = msg => warnings += msg
     override infix def add(box: Box): Typesetter =
       box match
         case pb: PictureBox => pictures += pb
@@ -81,4 +83,44 @@ class RailroadTests extends AnyFreeSpec with Matchers:
     val t = run("\\use{railroad}\\railroad{ factor ::= primary ( \"?\" | \"*\" | \"+\" )? }")
     t.pictures should have size 1
     t.pictures.head.displayList should not be empty
+  }
+
+  "a diagram inside another command's argument reads its grammar verbatim" in {
+    val t = run("\\use{document}\\use{railroad}\\centerline{\\railroad{ money ::= \"$\" digits \"~\" \"%\" }}")
+    t.pictures should have size 1
+    labels(t.pictures.head) should contain allOf ("$", "~", "%", "digits")
+  }
+
+  "a diagram in a figure with a caption lays out" in {
+    val t = run(
+      "\\use{document}\\use{railroad}\n\\figure{\\centerline{\\railroad{ sign ::= \"+\" | \"-\" }}\\caption{Signs}}\nText.\n"
+    )
+    t.pictures should have size 1
+    labels(t.pictures.head) should contain allOf ("+", "-")
+  }
+
+  "a diagram handed on through a macro argument lays out" in {
+    val t = run("\\use{railroad}\\def framed x {\\hbox{\\x}}\\framed{\\railroad{ a ::= \"x\" b? }}")
+    t.pictures should have size 1
+  }
+
+  "a grammar built from a macro parameter is refused, not drawn from the parameter's name" in {
+    val e = intercept[Exception](run("\\use{railroad}\\def rr g {\\railroad{\\g}}\\rr{ a ::= \"x\" }"))
+    e.getMessage should include("written out in the source")
+  }
+
+  "a diagram wider than the measure is warned of, naming the rule" in {
+    val t = run(
+      "\\use{railroad}\\set hsize {120}\\railroad{ statement ::= \"if\" \"(\" condition \")\" statement \"else\" statement }"
+    )
+    t.pictures should have size 1
+    val w = t.warnings.filter(_.startsWith("railroad:"))
+    w should have size 1
+    w.head should include("'statement'")
+    w.head should include("wider than the 120pt measure")
+  }
+
+  "a diagram that fits the measure gives no warning" in {
+    val t = run("\\use{railroad}\\set hsize {400}\\railroad{ digit ::= [0-9]+ }")
+    t.warnings.filter(_.startsWith("railroad:")) shouldBe empty
   }

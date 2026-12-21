@@ -16,7 +16,10 @@ Load it with:
 `\railroad` takes its grammar **verbatim** (like `\verb` or `\url`), so the EBNF specials —
 `::=`, `|`, `?`, `*`, `+`, `(`, `)`, `"`, `'` — pass through untouched. Each rule becomes its
 own self-contained diagram, complete with a bold rule-name title, so it needs no surrounding
-spacing or paragraph commands:
+spacing or paragraph commands. The grammar may sit inside another command's argument —
+`\centerline{\railroad{…}}` centres a diagram, and a `\figure` around it gives it a caption — but
+it must be written out there, not handed in through a macro's parameter. A diagram wider than the
+measure is warned of, naming its rule:
 
 ```texish
 \railroad{

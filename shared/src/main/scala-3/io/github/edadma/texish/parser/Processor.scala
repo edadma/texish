@@ -551,15 +551,91 @@ class Processor(val handler: Handler):
 
   /** Read a brace-delimited argument verbatim — the literal characters, with no comment, escape, active-char or
     * macro processing. For URL-like arguments that must survive `//` (otherwise a comment) and other specials.
-    * Works only over live top-level input; inside a macro expansion the text was already tokenized, so this
-    * errors rather than returning a corrupted string. */
+    * Over live input the characters are read directly. Inside a macro expansion (`\figure{\railroad{…}}`) the text
+    * was already tokenized, so it is recovered from the source the group was written in — see [[recoverRawGroup]];
+    * when it cannot be, this errors rather than returning a corrupted string. */
   def readRawArgument(pos: CharReader): String =
     skipSpaces()
     if !hasMoreTokens then handler.error("Unexpected end of input while reading a verbatim argument", pos)
-    tokenSources.top.readRawGroup() match
+    tokenSources.top.readRawGroup().orElse(recoverRawGroup()) match
       case Some(s) => s
       case None =>
-        handler.error("expected a verbatim {…} argument (a URL must be given directly, not through a macro)", pos)
+        handler.error(
+          "expected a verbatim {…} argument, written out in the source (it cannot be built by a macro, or follow a // comment on its line)",
+          pos,
+        )
+
+  /** The verbatim text of a brace group that arrives already tokenized — an argument handed on through a macro
+    * parameter or written in a macro body. Every token remembers where it was read, so the characters between the
+    * group's braces are read again from that source, counting braces as a live raw read does. The text is taken
+    * only if that count closes the group exactly where the group's own closing token was read: a group whose braces
+    * were made by a macro, or whose text was cut short when it was first tokenized (by a `//` comment, or an
+    * escaped `\}`), has no faithful source, and the tokens are put back. */
+  private def recoverRawGroup(): Option[String] =
+    peekToken() match
+      case open @ Token.BeginGroup(openPos) if openPos != null && !openPos.eoi && openPos.ch == '{' =>
+        nextToken()
+        val inner = readBalancedGroupWithClose()
+        val close = inner.last
+
+        val text  = new StringBuilder
+        var r     = openPos.next
+        var depth = 1
+        while depth > 0 && !r.eoi do
+          r.ch match
+            case '{' => depth += 1; text += '{'
+            case '}' => depth -= 1; if depth > 0 then text += '}'
+            case c   => text += c
+          if depth > 0 then r = r.next
+
+        val closePos = Token.pos(close)
+        val faithful =
+          depth == 0 && closePos != null && closePos.line == r.line && closePos.col == r.col &&
+            sameTokens(open +: inner, Tokenizer(s"{$text}", activeChars))
+
+        if faithful then Some(text.toString)
+        else
+          pushBack(open +: inner)
+          None
+      case _ => None
+
+  /** Whether `tokens` are what `fresh` reads from the source again: the same words, commands, braces and active
+    * characters in order, white space counting only as a separator. The text is read again inside its braces, as it
+    * was first read, since whether `//` opens a comment depends on a group closing on its line. A macro parameter
+    * substituted into a group
+    * (`\url{\x}` in a body) leaves different tokens behind than the group's source text reads as, so its source is
+    * not the argument. */
+  private def sameTokens(tokens: Vector[Token], fresh: Tokenizer): Boolean =
+    def shape(ts: Iterator[Token]): Vector[Any] =
+      ts.map {
+        case Token.Text(s, _)                   => s
+        case Token.ControlSeq(n, _)             => ("cs", n)
+        case Token.BeginGroup(_)                => "{"
+        case Token.EndGroup(_)                  => "}"
+        case Token.Active(c, _)                 => ("active", c)
+        case Token.Space(_, _) | Token.Newline(_) => " "
+        case Token.EOF(_)                       => ""
+      }.filter(_ != "")
+        .foldLeft(Vector.empty[Any])((acc, t) => if t == " " && acc.lastOption.contains(" ") then acc else acc :+ t)
+
+    val again = Iterator.continually(fresh).takeWhile(!_.atEnd).map(_.next())
+    def trimmed(v: Vector[Any]) = v.dropWhile(_ == " ").reverse.dropWhile(_ == " ").reverse
+    trimmed(shape(tokens.iterator)) == trimmed(shape(again))
+
+  /** The tokens of a group whose opening brace was just read, through its closing brace, which is kept. */
+  private def readBalancedGroupWithClose(): Vector[Token] =
+    val tokens = Vector.newBuilder[Token]
+    var depth  = 1
+    while depth > 0 && hasMoreTokens do
+      val t = nextToken()
+      t match
+        case Token.BeginGroup(_) => depth += 1
+        case Token.EndGroup(_)   => depth -= 1
+        case Token.EOF(pos)      => handler.error("Unexpected end of input in group", pos)
+        case _                   =>
+      tokens += t
+    if depth > 0 then handler.error("Unexpected end of input in group", null)
+    tokens.result()
 
   /** Read a `\verb`-style inline verbatim argument — the delimiter character, then the literal text up to its
     * next occurrence. Like a raw brace argument, this works only over live top-level input; through a macro the

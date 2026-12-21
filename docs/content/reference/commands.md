@@ -123,7 +123,7 @@ The document is typeset twice over a shared label table, so forward references r
 
 | Command | Effect |
 |---------|--------|
-| `\label{name}` | bind a name to the current section/figure number, kind, title and page |
+| `\label{name}` | bind a name to the current section/figure number, kind, title and page; a name labelled in two places is warned of, and every reference uses the last |
 | `\ref{name}` | print that number (`??` until resolved) |
 | `\pageref{name}` | print the page the label landed on, as that page's folio prints it — the `\thepage` it shipped with |
 | `\thepage` | the page as printed: `pageno` in arabic by default. Redefine it to number pages otherwise — `\def thepage {\roman{\the\pageno}}` for front matter, `\def thepage {\secno-\the\pageno}` for a manual numbered by section — and every `\pageref`, contents line and index entry records it, expanded when its page ships, as LaTeX's `\thepage` |
@@ -583,7 +583,7 @@ penalties, and so on).
 |---------|--------|
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
-| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, `.lsp` and `.cl` `lisp`, `.f`, `.for`, `.f77` and `.f90` `fortran`, and `.hs` `haskell` |
+| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, `.lsp` and `.cl` `lisp`, `.f`, `.for`, `.f77` and `.f90` `fortran`, `.hs` `haskell`, `.sml`, `.sig` and `.fun` `sml`, `.st` `smalltalk`, `.sim` `simula`, `.alg` and `.a60` `algol`, and `.bnf` `bnf` |
 | `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — in the same `verbatim…` listing style, not `code…` — for a program's output |
 
 `\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
@@ -624,8 +624,8 @@ grey is light enough to break up on the press. The bold and italic are JetBrains
 an installation without the font tree has only the regular and bold cuts compiled in, and there a
 comment falls back to upright grey.
 
-texish bundles TextMate grammars for `avin`, `b`, `bash`, `c`, `fortran`, `haskell`, `java`, `json`, `lisp` (Common Lisp), `python`, `scala`,
-`scheme`, `sysl` and
+texish bundles TextMate grammars for `algol` (ALGOL 60), `avin`, `b`, `bash`, `bnf` (Backus–Naur form, as the ALGOL 60 report writes it), `c`, `fortran`, `haskell`, `java`, `json`, `lisp` (Common Lisp), `python`, `scala`,
+`scheme`, `simula`, `smalltalk`, `sml` (Standard ML), `sysl` and
 `texish` — `b` being Thompson and Ritchie's language before C, with its `*n`-style escapes. Any other
 language is highlighted by putting its grammar, named `<language>.tmLanguage.json`, beside the
 document — or in a `grammars/` folder under the installation or `$TEXISHHOME`. A file found there
@@ -1067,7 +1067,7 @@ linework and the run-time overlay cannot drift out of register.
 
 | Command | Effect |
 |---------|--------|
-| `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument). At the call site an optional arg is given by name — `\f name:value`, `\f name:{two words}`, any order, where the first optional parameter falls — or positionally as `[…]` |
+| `\def name args {body}` | define a macro (`[name:default]` optional args, `<name>` a verbatim argument — read as written in the source, also inside another command's argument, but never built by a macro: `\railroad{\g}` in a body is refused). At the call site an optional arg is given by name — `\f name:value`, `\f name:{two words}`, any order, where the first optional parameter falls — or positionally as `[…]` |
 | `\newenvironment name {begin}{end}` | define a `\begin`/`\end` environment; `\end` breaks the body's last paragraph, then runs the end-code |
 | `\newenvironment name endinpar:1 {begin}{end}` | the end-code runs while the body's last paragraph is still open (to set something on its last line), and the paragraph is broken after it |
 | `\newrawenvironment name {code}` | define an environment whose body is not processed: `\begin{name}` reads the source literally to `\end{name}`, puts it in `rawbody` as text and the directory of the file it was written in in `rawdir`, and runs `code` in a group — to keep a body for later (as `solution` does) |
