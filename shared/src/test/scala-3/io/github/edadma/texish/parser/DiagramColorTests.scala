@@ -1,7 +1,7 @@
 package io.github.edadma.texish.parser
 
 import io.github.edadma.path.Path
-import io.github.edadma.texish.{Box, CharBox, Color, DocumentMode, HBox, HeadlessTypesetter, Typesetter, VBox}
+import io.github.edadma.texish.{Box, CharBox, Color, DocumentMode, GlyphBox, HBox, HeadlessTypesetter, Typesetter, VBox}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -57,6 +57,7 @@ class DiagramColorTests extends AnyFreeSpec with Matchers:
 
     def chars(b: Box): List[String] = b match
       case c: CharBox => List(c.text)
+      case g: GlyphBox => List(Character.toString(g.glyph)) // a headless glyph is its codepoint
       case h: HBox    => h.boxes.toList.flatMap(chars)
       case v: VBox    => v.boxes.toList.flatMap(chars)
       case _          => Nil
@@ -109,6 +110,31 @@ class DiagramColorTests extends AnyFreeSpec with Matchers:
     )
 
     out shouldBe "30,40"
+  }
+
+  // A node's name is a coordinate, not a command: \node{in} used to \global-set a variable `in`, so every later
+  // \in in the document printed the node's centre, "(48.96, 27)", instead of ∈.
+  "a node named like a command does not replace the command" in {
+    val out = run(
+      "\\use{diagram}\\def sum {SUM}\\def to {TO}\\picture width:200 height:100 {\\node{sum}{at 30 40}{S}\\node{to}{at 0.68in 0.375in}{T}}[\\sum|\\to]",
+    )
+
+    out should endWith("[SUM|TO]")
+  }
+
+  "a node named in leaves \\in a math symbol for the rest of the document" in {
+    val out = run("\\use{diagram}\\picture width:200 height:100 {\\node{in}{at 0.68in 0.375in}{standard input}}Then: $n \\in S$")
+
+    out should not include "48.96"
+    out should include("∈")
+  }
+
+  "a node named like a command still works as its coordinate" in {
+    val out = run(
+      "\\use{diagram}\\picture width:200 height:100 {\\node{in}{at 30 40}{I}\\node{sum}{below in}{S}}\\set q {\\xof{(in)}}\\the\\q",
+    )
+
+    out should endWith("30")
   }
 
   "a colour the document sets explicitly wins over both" in {

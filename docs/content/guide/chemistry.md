@@ -56,14 +56,14 @@ sulfate SO\dn{4}\up{$2-$}
 
 Over the [vector-graphics](/guide/graphics/) layer, `chem` draws skeletal structures from
 named coordinates: `\atom{name}{x y}{label}` places and labels an atom, and `\bond`,
-`\dbond`, `\tbond` draw single, double, and triple bonds between two named atoms, shortened
+`\dbond`, `\tbond` draw single, double, and triple bonds between two atoms, each given as `(name)`, shortened
 at each end so the labels stay clear.
 
 ```texish
 \picture {
   \atom{c}{0.4in 0.5in}{C}
   \atom{o}{1.4in 0.5in}{O}
-  \dbond{c}{o}
+  \dbond{(c)}{(o)}
 }
 ```
 

@@ -182,6 +182,20 @@ class CoordTests extends AnyFreeSpec with Matchers:
       e.getMessage should include("unknown coordinate 'B'")
     }
 
+    "a coordinate and a variable of the same name are apart; (name) prefers the coordinate" in {
+      centre("\\set p {\\point{(7,8)}} \\coordinate{p}{(1,2)} \\circle{(p) 1}") shouldBe (1.0, 2.0)
+      centre("\\set p {\\point{(7,8)}} \\coordinate{p}{(1,2)} \\circle{\\p 1}") shouldBe (7.0, 8.0)
+    }
+
+    // chem's \\dbond keeps its offset in a local `o`, which sent the bond of an atom named o to the offset instead.
+    "a macro's working variable does not hide a coordinate of its name" in {
+      centre("\\coordinate{o}{(3,4)} {\\set o {\\point{(9,9)}} \\circle{(o) 1}}") shouldBe (3.0, 4.0)
+    }
+
+    "a global coordinate does not replace a command or variable of its name" in {
+      centre("\\set x {5} {\\global\\coordinate{x}{(3,4)}} \\circle{(\\x, 0) 1}") shouldBe (5.0, 0.0)
+    }
+
     "a group-local coordinate shadows a global one only inside the group" in {
       centre("\\coordinate{A}{(1,1)} {\\coordinate{A}{(9,9)}} \\circle{(A) 1}") shouldBe (1.0, 1.0)
     }

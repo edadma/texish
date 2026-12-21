@@ -44,8 +44,8 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
   )
 
   // \coordinate{name}{coord} - name a point for later reference as (name). Stored as a Value.Point in the document
-  // scope, so it reads back through the same variable machinery everything else uses and \the prints it as "(x, y)".
-  // Like \set it is local to the enclosing group, and a \global prefix makes it outlive that group — which is how a
+  // scope under coordinateKey(name), which no control sequence can spell, so a node or pin named `in`, `to` or `sum`
+  // never shadows the command of that name. Like \set it is local to the enclosing group, and a \global prefix makes it outlive that group — which is how a
   // package macro that does its work inside {{ }} publishes a point (a node's centre, a component's pin) to the
   // picture it is drawing in. The flag is taken before the arguments are evaluated, so an assignment nested in them
   // cannot consume it.
@@ -59,7 +59,8 @@ def registerPictureGraphicsPrimitives(proc: Processor, handler: TypesetterHandle
       val name = Value.display(proc.evalArgumentExpr(p))
       val c    = readNumbers(proc, p)
       if c.length < 2 then handler.error(s"\\coordinate '$name' expects a point", p)
-      if global then t.setGlobal(name, Value.Point(c(0), c(1))) else t.set(name, Value.Point(c(0), c(1))),
+      val key = coordinateKey(name)
+      if global then t.setGlobal(key, Value.Point(c(0), c(1))) else t.set(key, Value.Point(c(0), c(1))),
   )
 
   // \point{coord} - evaluate a coordinate to a first-class point value (for \set, and for \xof / \yof). Unlike
@@ -611,9 +612,18 @@ private[parser] def coordText(tokens: Vector[Token]): String =
 private[parser] def varResolver(proc: Processor): String => Option[Double] = name =>
   Value.number(proc.handler.get(name))
 
-// Resolve a `(name)` reference to a point stored by \coordinate or \point. A two-element numeric sequence is still
-// accepted so points stored the old way keep resolving.
+// The variable a \coordinate is stored under. A control sequence is letters only, so a name in parentheses can never
+// be one: the namespace of named coordinates is apart from the commands' and the variables'.
+private[parser] def coordinateKey(name: String): String = s"($name)"
+
+// Resolve a `(name)` reference to a point named by \coordinate, else to a point variable (`\set m {\point{…}}`). A
+// two-element numeric sequence is still accepted so points stored the old way keep resolving.
 private[parser] def namedResolver(proc: Processor): String => Option[(Double, Double)] = name =>
+  proc.handler.get(coordinateKey(name)) match
+    case Value.Point(x, y) => Some((x, y))
+    case _                 => pointVariable(proc, name)
+
+private def pointVariable(proc: Processor, name: String): Option[(Double, Double)] =
   proc.handler.get(name) match
     case Value.Point(x, y)                             => Some((x, y))
     case Value.Seq(Vector(Value.Num(x), Value.Num(y))) => Some((x, y))

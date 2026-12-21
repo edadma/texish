@@ -55,7 +55,7 @@ class CircuitTests extends AnyFreeSpec with Matchers:
     def allPoints: Vector[(Double, Double)] = strokes.flatMap(_.points)
     def label(text: String): Label          = labels.find(_.text == text).getOrElse(fail(s"no label '$text' in $labels"))
     def pin(name: String): (Double, Double) =
-      t.get(name) match
+      t.get(coordinateKey(name)) match
         case Some(Value.Point(x, y)) => (x, y)
         case other                   => fail(s"pin '$name' is not a published point: $other")
 
