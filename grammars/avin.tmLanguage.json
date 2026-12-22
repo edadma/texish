@@ -174,14 +174,14 @@
       "patterns": [
         { "name": "constant.character.escape.dollar.avin", "match": "\\$[$\"]" },
         {
-          "comment": "The hole's body is code: nested braces (a lambda, a block) do not close it, nested strings are strings, and a plain name is scoped so it does not read as string text.",
+          "comment": "The hole's body is code: nested braces (a lambda, a block) do not close it, nested strings are strings, and a plain name is plain, because the meta.embedded scope ends the string's colour.",
           "name": "meta.embedded.expression.avin",
           "contentName": "meta.embedded.line.avin source.avin",
           "begin": "\\$\\{",
           "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.avin" } },
           "end": "\\}",
           "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.avin" } },
-          "patterns": [{ "include": "#braces" }, { "include": "#code" }, { "include": "#holeName" }]
+          "patterns": [{ "include": "#braces" }, { "include": "#code" }]
         },
         {
           "match": "(\\$)([A-Za-z_][A-Za-z0-9_]*)",
@@ -195,12 +195,7 @@
     "braces": {
       "begin": "\\{",
       "end": "\\}",
-      "patterns": [{ "include": "#braces" }, { "include": "#code" }, { "include": "#holeName" }]
-    },
-    "holeName": {
-      "comment": "A name inside a hole that no other rule claims: a variable read.",
-      "name": "variable.other.readwrite.avin",
-      "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+      "patterns": [{ "include": "#braces" }, { "include": "#code" }]
     },
     "specifier": {
       "comment": "A format specifier directly after a hole: flags, width, precision, conversion.",

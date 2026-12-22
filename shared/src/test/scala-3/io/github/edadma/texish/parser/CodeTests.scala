@@ -151,6 +151,15 @@ class CodeTests extends AnyFreeSpec with Matchers:
       val hello  = lines(1).boxes.map(_.asInstanceOf[CharBox]).find(_.text.contains("hello"))
       hello.getOrElse(fail("no 'hello' run")).color shouldBe string
     }
+
+    "colours a name in a ${…} hole as code, not as the string around it" in {
+      val Right(hl) = CodeHighlight.forLanguage("sysl"): @unchecked
+      val toks      = hl.tokens("val s = f\"sum ${total + 1}%5d\"").flatten
+      def cat(word: String) = toks.filter(_.text.trim.split("\\s+").contains(word)).map(hl.categoryOf).distinct
+      cat("total") shouldBe Seq("")
+      cat("1") shouldBe Seq("number")
+      cat("sum") shouldBe Seq("string")
+    }
   }
 
   "avin" - {
@@ -180,6 +189,52 @@ class CodeTests extends AnyFreeSpec with Matchers:
       for n <- Seq("lo", "hi", "g") do scopesOf(toks, n) should contain("variable.other.definition.avin")
       scopesOf(toks, "_") should contain("variable.language.placeholder.avin")
       for w <- Seq("and", "not", "div") do scopesOf(toks, w) should contain("keyword.operator.word.avin")
+    }
+
+    "code in a ${…} hole is coloured as code, not as a variable or as the string" - {
+      val Right(hl) = CodeHighlight.forLanguage("avin"): @unchecked
+      val toks      = hl.tokens("val s = f\"total ${\"#\" repeat n} of ${count + 1}\"").flatten
+      def cat(word: String): Seq[String] =
+        toks.filter(_.text.trim.split("\\s+").contains(word)).map(hl.categoryOf).distinct
+
+      "a plain name in a hole is plain, as it is outside one" in {
+        cat("repeat") shouldBe Seq("")
+        cat("n") shouldBe Seq("")
+        cat("count") shouldBe Seq("")
+      }
+
+      "a string, a number and an operator in a hole keep their own categories" in {
+        cat("#") shouldBe Seq("string")
+        toks.filter(_.text == "\"").map(hl.categoryOf).distinct shouldBe List("string")
+        cat("1") shouldBe Seq("number")
+        cat("+") should not be Seq("string")
+      }
+
+      "the string's own text and the hole's braces are unchanged" in {
+        cat("total") shouldBe Seq("string")
+        cat("of") shouldBe Seq("string")
+        toks.filter(_.text == "${").map(hl.categoryOf).distinct shouldBe List("punctuation")
+      }
+
+      "a name in braces nested in a hole is plain too" in {
+        val nested = hl.tokens("val s = f\"${xs.map({ x => x + 1 })}\"").flatten
+        nested.filter(_.text.trim == "x").map(hl.categoryOf).distinct shouldBe List("")
+      }
+
+      "the $name short form is still a variable" in {
+        val short = hl.tokens("val s = f\"a $name b\"").flatten
+        short.filter(_.text == "name").map(hl.categoryOf) shouldBe List("variable")
+      }
+
+      "the rendered name in a hole takes the theme's default ink, not the variable red" in {
+        val (t, proc) = fixture()
+        proc.process("\\code[avin]{val s = f\"${\"#\" repeat n}\"}")
+        val theme  = io.github.edadma.highlighter.Theme.OneLight
+        val repeat = lineBoxes(t).head.boxes.map(_.asInstanceOf[CharBox]).find(_.text.contains("repeat"))
+        val ink    = repeat.getOrElse(fail("no 'repeat' run")).color
+        ink shouldBe Color(theme.default)
+        ink should not be Color(theme.variable)
+      }
     }
   }
 
