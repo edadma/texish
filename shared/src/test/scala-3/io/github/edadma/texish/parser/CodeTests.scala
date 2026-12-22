@@ -310,6 +310,77 @@ class CodeTests extends AnyFreeSpec with Matchers:
       }
     }
 
+    "members, and words that are keywords in one place only" - {
+      /** The scopes of each occurrence of `word`, in order; plain names beside each other share a token. */
+      def scopesOf(code: String, word: String): Seq[List[String]] =
+        val found = tokensOf("avin", code).flatMap(tok => tok.text.split("\\W+").toSeq.filter(_ == word).map(_ => tok.scopes.toList))
+        withClue(s"$word in $code: ") { found should not be empty }
+        found
+      val function = "entity.name.function.avin"
+
+      "a member without a parameter list is named as one, whatever its result and wherever its body" in {
+        val ring =
+          """class Ring[T](limit: int)
+            |  size -> int = count
+            |
+            |  first -> T
+            |    require size > 0, "the ring is empty"
+            |    self(0)
+            |  private last -> Option[T] // the newest
+            |    None
+            |  area -> real
+            |    2.0
+            |  pair -> (T, T)
+            |    (first, first)
+            |""".stripMargin
+        for w <- Seq("size", "last", "area", "pair") do
+          withClue(w) { scopesOf(ring, w).head should contain(function) }
+        scopesOf(ring, "first").map(_.contains(function)) shouldBe Seq(true, false, false)
+        scopesOf(ring, "Ring").head should contain("entity.name.type.avin")
+        scopesOf(ring, "class").head should contain("keyword.declaration.avin")
+        scopesOf(ring, "private").head should contain("storage.modifier.avin")
+      }
+
+      "so it is in a trait, an object, a data type and an impl, and after a header over several lines" in {
+        for head <- Seq("trait Seq[T]", "private object Main", "data Tree[T]", "impl Show for Tree", "impl[T] Show for List[T]", "open class A(\n  x: int\n)") do
+          withClue(head) { scopesOf(s"$head\n  first -> T\n    x", "first").head should contain(function) }
+      }
+
+      "a match arm is no member" in {
+        val member = "class A\n  name(x: T) -> T = x match\n    other -> None\n  size -> int = 1"
+        scopesOf(member, "other").head should not contain function
+        scopesOf(member, "size").head should contain(function)
+        val top = "class A\n  size -> int = 1\n\nname(x: T) -> T = x match\n  other -> None"
+        scopesOf(top, "other").head should not contain function
+      }
+
+      "in is a keyword between a loop's names and what they range over" in {
+        for code <- Seq("for x in xs", "for (a, b) in pairs do f(a)", "for x in [1, 2]", "for i in -1 ..< n", "  row in 0..<3", "for all x in xs: x > 0", "for c in \"abc\"") do
+          withClue(code) { scopesOf(code, "in").head should contain("keyword.control.avin") }
+        scopesOf("for x in in.rest", "in").map(_.contains("keyword.control.avin")) shouldBe Seq(true, false)
+      }
+
+      "in is an ordinary name anywhere else" in {
+        for code <- Seq("in.skip(at)", "f(in, x)", "val in = 1", "parse(in: Input) -> int = 1", "x + in", "return in", "if in then 1", "in(3)") do
+          withClue(code) { scopesOf(code, "in").head.filter(_.startsWith("keyword")) shouldBe Nil }
+      }
+
+      "end is a keyword only where it closes a block by name" in {
+        for code <- Seq("  end while", "end choose", "  end match // the end") do
+          withClue(code) { scopesOf(code, "end").head should contain("keyword.control.avin") }
+        for code <- Seq("val end: Parser[unit]", "  end = live", "  end -= 1", "  end.close()", "  end()", "  end", "s.slice(at, end)", "x end") do
+          withClue(code) { scopesOf(code, "end").head.filter(_.startsWith("keyword")) shouldBe Nil }
+      }
+
+      "with is a keyword only before the fields a copy changes" in {
+        for code <- Seq("p with {x = 3}", "p with{x = 3}") do
+          withClue(code) { scopesOf(code, "with").head should contain("keyword.operator.word.avin") }
+        for code <- Seq("m.with(b -> f(b))", "h.with", "val with = 1", "f(i, with, c)", "class H(val with: int)") do
+          withClue(code) { scopesOf(code, "with").head.filter(_.startsWith("keyword")) shouldBe Nil }
+        scopesOf("class C[T]\n  with(y: T) -> C[T] = self", "with").head should contain(function)
+      }
+    }
+
     "actors and state machines" - {
       /** Whether each occurrence of `word` in `code`, in order, is coloured as a keyword. */
       def keywords(code: String, word: String): Seq[Boolean] =

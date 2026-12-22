@@ -234,8 +234,8 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         val kept    = boxes.take(i).toVector
 
         // a listing cut by the break is padded on both sides of it
-        dropRightInPlace(boxes.length - i)
-        for (b, j) <- ListingStrip.closeCut(kept).zipWithIndex if b ne kept(j) do boxes(j) = b
+        dropRightInPlace(boxes.length)
+        boxes ++= ListingStrip.closeCut(kept)
         newpage()
         // the break item and any discardables after it vanish at the page top; re-adding through add lets
         // material spanning several pages cascade into further breaks. The carried boxes already hold the

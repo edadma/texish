@@ -192,3 +192,82 @@ class ListingPageSplitTests extends AnyFreeSpec with Matchers:
     registerTypesettingPrimitives(proc, handler)
     proc.process("\\set codeframe black\n\\set codepadding 6\n" + (1 to 10).map(i => s"q$i").mkString("\\code{", "\n", "}"))
     added.toSeq.collect { case s: ListingStrip => s }.flatMap(s => Seq(s, Glue(0))).dropRight(1)
+
+  // ---- empty lines beside a cut ----
+
+  /** The vertical list of a tinted listing with 6pt of padding, its lines as given, a zero glue between each two. */
+  private def tinted(lines: String*): Vector[Box] =
+    val added = ArrayBuffer[Box]()
+    val t = new HeadlessTypesetter:
+      override infix def add(box: Box): Typesetter = { added += box; super.add(box) }
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
+    registerTypesettingPrimitives(proc, handler)
+    proc.process("\\set codebackground {#f2f2f2}\n\\set codepadding 6\n" + lines.mkString("\\code{", "\n", "}"))
+    added.toVector.collect { case s: ListingStrip => s }.flatMap(s => Seq(s, Glue(0))).dropRight(1)
+
+  private def strips(v: Seq[Box]): Seq[ListingStrip] = v.collect { case s: ListingStrip => s }
+
+  /** Cut `v` after its first `n` strips, at the glue there. */
+  private def cutAfter(v: Vector[Box], n: Int): (Seq[ListingStrip], Seq[ListingStrip], Double) =
+    val i = 2 * n - 1
+    val top = ListingStrip.closeCut(v.take(i))
+    // what the break was reckoned to cost is what the piece above came to
+    top.map(_.height).sum shouldBe v.take(i).map(_.height).sum + ListingStrip.cutPadding(v, i) +- 1e-9
+    (strips(top), strips(ListingStrip.openCut(v.drop(i).dropWhile(_.isSpace))), ListingStrip.cutPadding(v, i))
+
+  "empty lines beside a cut are dropped, wherever among them it falls" in {
+    val v = tinted("a", "b", "", "  ", "c", "d")
+    v.count(_.isInstanceOf[ListingStrip]) shouldBe 6
+    for n <- 2 to 4 do
+      withClue(s"cut after line $n: ") {
+        val (top, rest, _) = cutAfter(v, n)
+        top.map(_.blank) shouldBe Seq(false, false)
+        rest.map(_.blank) shouldBe Seq(false, false)
+        (top.last.cutBelow, rest.head.cutAbove) shouldBe (true, true)
+      }
+  }
+
+  "an empty line away from the cut is kept" in {
+    val (top, rest, padding) = cutAfter(tinted("a", "", "b", "c", "", "d"), 3)
+    top.map(_.blank) shouldBe Seq(false, true, false)
+    rest.map(_.blank) shouldBe Seq(false, true, false)
+    padding shouldBe 6.0
+  }
+
+  "a listing's own first and last lines are kept though they are empty" in {
+    // the edges of its frame are drawn by them
+    val v = strips(tinted("a", "b", "c")).toVector
+    def as(s: ListingStrip, first: Boolean, last: Boolean): ListingStrip =
+      new ListingStrip(new HBox(Nil), s.width, s.inset, 7, 3, 0, 0, null, Color("black"), 0.4, null, 0, first, last, true, 6)
+    val led = Vector[Box](as(v(0), true, false), Glue(0), v(1), Glue(0), v(2))
+    strips(ListingStrip.closeCut(led.take(1))).map(_.first) shouldBe Seq(true)
+    val trailed = Vector[Box](as(v(0), false, false), Glue(0), as(v(2), false, true))
+    strips(ListingStrip.openCut(trailed)).map(_.last) shouldBe Seq(false, true)
+  }
+
+  "columns and split boxes drop the empty lines at a cut too" in {
+    val v       = tinted("a", "b", "", "c", "d")
+    val (t, r)  = splitVList(v, v.take(5).map(_.height).sum + 6.5)
+    strips(t).map(_.blank) shouldBe Seq(false, false)
+    strips(r).map(_.blank) shouldBe Seq(false, false)
+    val Some((cols, _)) = ColumnSplit.fill(v, 2, v.take(3).map(_.height).sum + 6.5, force = false): @unchecked
+    cols.map(c => strips(c).map(_.blank)) shouldBe Vector(Seq(false, false), Seq(false, false))
+  }
+
+  "on the page, a tinted listing with an empty line at the break ends and begins with code" in {
+    // every page's tint is as deep as its code asks: no strip of tint without a line on it at either end
+    val Seq((top0, foot0, ys0)) = painted(0, 3, identity, ""): @unchecked
+    val (above, below)          = (ys0.head - top0, foot0 - ys0.last)
+    var broken                  = 0
+    for filler <- 400 to 640 by 6 do
+      val ps = painted(filler, 12, _.replace("\n", "\n\n"), "")
+      withClue(s"after ${filler}pt of filler, pages paint $ps: ") {
+        ps.map(_._3.size).sum shouldBe 12
+        for (t, f, ys) <- ps do
+          ys.head - t shouldBe above +- 1e-6
+          f - ys.last shouldBe below +- 1e-6
+      }
+      if ps.size > 1 then broken += 1
+    broken should be > 0
+  }

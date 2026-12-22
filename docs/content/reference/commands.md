@@ -680,6 +680,9 @@ against a page's badness, so on a ragged-bottom page give `topskip` some stretch
 \set codeblankpenalty -100
 ```
 
+In a decorated listing (one with a tint, a frame or a bar), empty lines beside the break are dropped, as
+the space at a page break is, so neither piece begins or ends with an empty strip.
+
 With those values a page gives up as much as about 75pt (six lines at 12pt leading) to end at a blank line. Lines inside
 the `codeminlines` margins stay unbreakable whatever the penalties; those margins count only non-blank
 lines, so the blank-line bonus can never leave a lone first or last line of code. A listing no longer

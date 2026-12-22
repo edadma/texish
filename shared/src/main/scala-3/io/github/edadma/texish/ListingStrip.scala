@@ -29,6 +29,8 @@ class ListingStrip(
     /** Whether this strip opens (closes) its listing — the strip that draws the frame's top (bottom) edge. */
     val first: Boolean,
     val last: Boolean,
+    /** Whether the line is empty, or nothing but spaces: a break beside it drops it (see [[ListingStrip.closeCut]]). */
+    val blank: Boolean,
     /** The space between the decoration and the text, which a cut puts on both of its sides. */
     val padding: Double,
     /** Whether a break falls directly above (below) this strip, inside its listing. */
@@ -44,7 +46,7 @@ class ListingStrip(
   private def cut(above: Boolean, below: Boolean): ListingStrip =
     new ListingStrip(
       inner, width, inset, lineAscent, lineDescent, topExtra, bottomExtra, background, frame, frameWidth, bar, barWidth,
-      first, last, padding, above, below,
+      first, last, blank, padding, above, below,
     )
 
   def draw(t: Typesetter, x: Double, y: Double): Unit =
@@ -85,15 +87,46 @@ object ListingStrip:
         case s: ListingStrip if !s.last && !s.cutBelow => Some((j, s))
         case _                                         => None
 
-  /** The height a break at item `i` of `v` adds to the piece above it: the padding, if the break cuts a listing. */
-  def cutPadding(v: collection.IndexedSeq[Box], i: Int): Double = cutAt(v, i).fold(0.0)(_._2.padding)
+  /** The nearest line of code to the strip at `j`, itself included, going by `step` through the same listing, or `j` when
+    * the listing has none that way: its own first or last strip is never passed, so a listing keeps its edges. */
+  private def codeFrom(v: collection.IndexedSeq[Box], j: Int, step: Int): Int =
+    @scala.annotation.tailrec
+    def loop(k: Int): Int =
+      if k < 0 || k >= v.length then j
+      else
+        v(k) match
+          case s: ListingStrip if !s.blank                                => k
+          case s: ListingStrip if (if step < 0 then s.first else s.last) => j
+          case b if b.isInstanceOf[ListingStrip] || b.isSpace || Breakpoint.bookkeeping(b) => loop(k + step)
+          case _                                                          => j
+    loop(j)
 
-  /** The piece above a break, padded at its foot if the break cut a listing. */
+  /** What a break drops with the empty lines beside it: those lines and the space between, but nothing that only keeps
+    * the books (a mark, an anchor), which has its effect wherever it lands. */
+  private def droppable(b: Box): Boolean = b.isInstanceOf[ListingStrip] || b.isSpace
+
+  /** The height a break at item `i` of `v` adds to the piece above it when it cuts a listing: the padding, less the
+    * empty lines at the foot of the piece, which are dropped. */
+  def cutPadding(v: collection.IndexedSeq[Box], i: Int): Double =
+    cutAt(v, i).fold(0.0) { (j, s) =>
+      s.padding - (codeFrom(v, j, -1) + 1 to j).iterator.map(v).filter(droppable).map(_.height).sum
+    }
+
+  /** The piece above a break. If the break cut a listing, the empty lines at its foot are dropped, as the space at a
+    * break is, and the last line of code is padded. */
   def closeCut(piece: Vector[Box]): Vector[Box] =
-    cutAt(piece, piece.length).fold(piece)((j, s) => piece.updated(j, s.cut(s.cutAbove, true)))
+    cutAt(piece, piece.length).fold(piece) { (j, _) =>
+      val k = codeFrom(piece, j, -1)
+      val s = piece(k).asInstanceOf[ListingStrip]
+      (piece.take(k) :+ s.cut(s.cutAbove, true)) ++ piece.slice(k + 1, j + 1).filterNot(droppable) ++ piece.drop(j + 1)
+    }
 
-  /** The piece below a break, its leading discardables already dropped, padded at its head if the break cut a listing. */
+  /** The piece below a break, its leading discardables already dropped. If the break cut a listing, the empty lines at
+    * its head are dropped too, and the first line of code is padded. */
   def openCut(piece: Vector[Box]): Vector[Box] =
     piece.headOption match
-      case Some(s: ListingStrip) if !s.first && !s.cutAbove => piece.updated(0, s.cut(true, s.cutBelow))
-      case _                                                => piece
+      case Some(s: ListingStrip) if !s.first && !s.cutAbove =>
+        val k    = codeFrom(piece, 0, 1)
+        val head = piece(k).asInstanceOf[ListingStrip]
+        piece.take(k).filterNot(droppable) ++ (head.cut(true, head.cutBelow) +: piece.drop(k + 1))
+      case _ => piece

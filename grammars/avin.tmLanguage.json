@@ -3,7 +3,7 @@
   "name": "Avin",
   "scopeName": "source.avin",
   "fileTypes": ["avin"],
-  "patterns": [{ "include": "#shebang" }, { "include": "#header" }, { "include": "#code" }],
+  "patterns": [{ "include": "#shebang" }, { "include": "#header" }, { "include": "#members" }, { "include": "#code" }],
   "repository": {
     "shebang": {
       "comment": "A first line beginning `#!` names the program that runs the file, and is not Avin.",
@@ -402,6 +402,22 @@
         { "include": "#code" }
       ]
     },
+    "members": {
+      "comment": "The body of a class, trait, object, data type or impl at column 0, down to the next line at column 0 that does not close its header. A name one level in, before `->`, declares a member with no parameter list there, whatever its result and wherever its body: `first -> T`. Anywhere else such a line may be a match arm.",
+      "begin": "^(?:(?:private|open|abstract)\\s+)*(?:class|trait|object|data|impl)(?=\\s+[A-Za-z_(@]|\\[).*$",
+      "beginCaptures": { "0": { "patterns": [{ "include": "#code" }] } },
+      "end": "^(?![\\s)]|$)",
+      "patterns": [
+        {
+          "match": "^( {2}(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var|case|private|override|static)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*->\\s*\\S)",
+          "captures": {
+            "1": { "patterns": [{ "include": "#modifier" }] },
+            "2": { "name": "entity.name.function.avin" }
+          }
+        },
+        { "include": "#code" }
+      ]
+    },
     "actorWord": {
       "comment": "The words of an actor's or a machine's declaration, each an ordinary name in any other position: `receives` after the header; `state` before a state's name; `receive`, `enter`, `leave` and `stopping` alone on a line, over their block; `stay` as an arm's value.",
       "patterns": [
@@ -436,7 +452,22 @@
         { "include": "#modifier" },
         {
           "name": "keyword.control.avin",
-          "match": "\\b(if|then|elif|else|match|for|in|do|while|loop|return|break|continue|yield|defer|end)\\b"
+          "match": "\\b(if|then|elif|else|match|for|do|while|loop|return|break|continue|yield|defer)\\b"
+        },
+        {
+          "comment": "`in` is a keyword between a loop's or a quantifier's names and what they range over; elsewhere it is an ordinary name, as in `in.skip(at)`, `f(in, x)` and `val in = 1`.",
+          "name": "keyword.control.avin",
+          "match": "(?<=[A-Za-z0-9_)\\]]\\s)in(?=\\s+(?:-[A-Za-z0-9_(]|(?!(?:and|or|is|as|mod|rem|div|match|then|else|do|with|in)\\b)[A-Za-z0-9_\"'(\\[{]))"
+        },
+        {
+          "comment": "`end` closes a block where it begins a line and the name of what it closes is all that follows, `end while`; elsewhere it is an ordinary name.",
+          "match": "^\\s*(end)(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*(?:$|//))",
+          "captures": { "1": { "name": "keyword.control.avin" } }
+        },
+        {
+          "comment": "`with` is a keyword before the fields a copy changes, `p with {x = 3}`; elsewhere it is an ordinary name, as in `m.with(f)`.",
+          "name": "keyword.operator.word.avin",
+          "match": "(?<![A-Za-z0-9_.])with(?=\\s*\\{)"
         },
         {
           "comment": "`select` is a keyword only where it ends its line, opening a select block.",
@@ -448,7 +479,7 @@
           "name": "keyword.operator.word.avin",
           "match": "\\b(and|or|not|mod|rem|div)\\b"
         },
-        { "name": "keyword.operator.word.avin", "match": "\\b(is|as|with)\\b" },
+        { "name": "keyword.operator.word.avin", "match": "\\b(is|as)\\b" },
         {
           "comment": "`_` alone is a placeholder: a lambda parameter in a call's argument, or a wildcard in a pattern.",
           "name": "variable.language.placeholder.avin",
