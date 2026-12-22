@@ -94,4 +94,39 @@ abstract class VerticalMode extends ListBoxBuilder:
       super.add(skip)
     end if
 
-    super.add(box)
+    super.add(if preglued then box else align(box))
+
+  /** A box contributed between paragraphs, moved to where `\leftskip` and `\rightskip` would put a line of its width —
+    * so a picture, a `\railroad` diagram or an `\hbox` in `center` is centred, and in `flushright` set to the right,
+    * as a line of text there is. Only when `\leftskip` stretches infinitely, which is what those environments set:
+    * everywhere else a box between paragraphs sits at the left edge as it always has. The room left over is shared
+    * between the two skips as a line's would be, in proportion to their stretch of the higher order. A box as wide as
+    * the measure — every line of a paragraph — is left alone, as is a rule, which spans the measure by design.
+    *
+    * Only the page's own galley aligns ([[alignsBoxes]]): the list inside a `\vbox` is the box's business, and
+    * aligning its rows against `\hsize` would widen the box and then misplace it as a whole.
+    */
+  protected def alignsBoxes: Boolean = false
+
+  protected def align(box: Box): Box =
+    box match
+      case _ if !alignsBoxes                          => box
+      case _: ControlBox | _: RuleBox | _: AlignedBox => box // a control item includes a float or an insert
+      case _ if box.isSpace || box.width <= 0         => box
+      case _ =>
+        val ls = t.getGlue("leftskip")
+        if ls.stretchOrder < 1 then box
+        else
+          val rs    = t.getGlue("rightskip")
+          val extra = t.getNumber("hsize") - ls.naturalSize - rs.naturalSize - box.width
+          if extra <= 0.001 then box
+          else
+            val order = math.max(ls.stretchOrder, rs.stretchOrder)
+            val left  = if ls.stretchOrder == order then ls.stretch else 0.0
+            val right = if rs.stretchOrder == order then rs.stretch else 0.0
+            val shift = ls.naturalSize + (if left + right > 0 then extra * left / (left + right) else 0.0)
+            if shift <= 0.001 then box
+            else
+              box match
+                case _: NoGlueBox => AlignedNoGlueBox(box, shift)
+                case _            => AlignedBox(box, shift)

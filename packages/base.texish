@@ -113,6 +113,8 @@
 // broken in its own shape, and endparenv last, so text that carries straight on after
 // the \end continues the surrounding paragraph flush, while text after a blank line is a
 // new paragraph, indented.
+// The engine reads the same leftskip a line is set with to place a box that stands between
+// paragraphs, so a picture or a railroad diagram here is centred too.
 \newenvironment center {
   \par
   \set leftskip {0 plus 1fil}

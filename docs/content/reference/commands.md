@@ -23,6 +23,7 @@ are in [Parameters and Variables](../parameters/), and the `\picture` drawing co
 | `\begin{description}` `\item[Term]` | terms with hanging definitions: the term starts at the enclosing margin, the definition's run-over lines one `listindent` in |
 | `\set listtopsep {8pt plus 2pt minus 4pt}` `\set listitemsep {4pt plus 2pt minus 1pt}` `\set sublisttopsep {…}` `\set sublistitemsep {…}` | the space above and below a list and between its items (LaTeX's `\topsep` / `\itemsep`); the `sub` pair for a list nested in an item (4pt and 2pt by default) |
 | *(after a list)* | as in LaTeX, text that carries straight on after `\end{…}` of a list continues the interrupted paragraph and starts flush, and text after a blank line is a new paragraph, indented. The list environments end with `\endparenv` |
+| `\begin{center}` `\begin{flushleft}` `\begin{flushright}` | centred, ragged-right and ragged-left text. A box standing on its own between paragraphs — a `\picture`, a `\railroad` diagram, an `\hbox` — is centred in `center` and set to the right in `flushright`, as a line of text is (inside a `\vbox` the rows keep their places, and the vbox is placed whole) |
 | `\begin{quote}` `\begin{quotation}` | indented quotation blocks. Like `center`, `flushleft` and `flushright`, they begin with `\par` and end with `\endparenv`, as a list does: text straight after `\end{…}` continues flush, text after a blank line is a new paragraph, indented |
 | `\footnote{…}` | a numbered footnote |
 | `\marginpar{…}` | a note in the margin beside the line, taking no room in the text |

@@ -18,6 +18,9 @@ import scala.collection.mutable.ListBuffer
   */
 class PageMode(t: Typesetter) extends VBoxBuilder(t):
 
+  // a box between paragraphs on the page takes the alignment of a `center` or `flushright` around it
+  override protected def alignsBoxes: Boolean = true
+
   private val FootnoteRuleHeight = 0.4
   private val FootnoteRuleWidth  = 2 * t.in
   private val FootnoteRuleGap    = 2.6 // breathing room between the rule and the first footnote, as in TeX
