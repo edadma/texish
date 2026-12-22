@@ -119,6 +119,12 @@ language and are not decoration: English asks for three after, which is why `com
 by the patterns and appears in no English book. Reading the minima from the file is what makes each
 language set the way its own typographers set it, rather than the way some default does.
 
+**What a word is.** As in TeX, a word ends at any character that is not a letter of the language. What
+follows is another word, with the minima to itself. The English patterns have no apostrophe, so
+`didn't` is `didn` and `t` and is never broken, and `Appian's` breaks only where `Appian` does; a dash
+or a slash ends a word in the same way. French, Italian, Ukrainian and others have the apostrophe in
+their patterns, and there it is a letter, whether the text has `'` or `’`.
+
 ## A pattern file of your own
 
 `\loadhyphenation` reads a pattern file from a path, under whatever name you give it:

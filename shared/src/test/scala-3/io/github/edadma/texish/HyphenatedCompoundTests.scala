@@ -62,3 +62,8 @@ class HyphenatedCompoundTests extends AnyFreeSpec with Matchers:
     firstTexts shouldBe List("hy", "phen-") // the last piece and its hyphen are one run
     lines.flatten.collect { case c: CharBox => c.text }.mkString.replace("-", "") shouldBe "hyphenation"
   }
+
+  "a contraction is one box, with no break before its tail" in {
+    for w <- Seq("didn't", "didn\u2019t", "couldn\u2019t.") do points(w, "en-us") shouldBe Seq(w.replace('\'', '\u2019'))
+    points("Appian\u2019s", "en-us").last should endWith("ian\u2019s")
+  }

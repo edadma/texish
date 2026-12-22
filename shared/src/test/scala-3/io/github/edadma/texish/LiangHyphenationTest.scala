@@ -257,3 +257,72 @@ class LiangHyphenationTest extends AnyFlatSpec with Matchers:
         case None => fail(s"Expected hyphenation points for '$word'")
     }
   }
+
+  /** `word` cut at every point offered, joined by `|`. */
+  private def cut(h: LiangHyphenation, word: String): String =
+    h.hyphenate(word).reverse.foldLeft(word)((w, i) => w.substring(0, i + 1) + "|" + w.substring(i + 1))
+
+  private val apostrophes = Seq("'", "\u2019", "\u02bc")
+
+  "an English apostrophe" should "end the word, so a contraction's tail is not a syllable" in {
+    for
+      a    <- apostrophes
+      word <- Seq("didn't", "doesn't", "couldn't", "wouldn't", "shouldn't", "haven't", "isn't",
+        "they're", "we've", "couldn't've", "o'clock", "rock'n'roll")
+    do
+      val w = word.replace("'", a)
+      cut(englishHyphenator, w) shouldBe w
+  }
+
+  it should "leave a possessive the breaks of its noun, and the minima to the noun alone" in {
+    for a <- apostrophes do
+      cut(englishHyphenator, s"Appian${a}s") shouldBe cut(englishHyphenator, "Appian") + s"${a}s"
+      cut(englishHyphenator, s"computer${a}s") shouldBe cut(englishHyphenator, "computer") + s"${a}s"
+      cut(englishHyphenator, s"(computer${a}s)") shouldBe "(" + cut(englishHyphenator, "computer") + s"${a}s)"
+      cut(englishHyphenator, "computer") should include("|")
+  }
+
+  it should "not stop an exception from being found, the word's own or its noun's" in {
+    val h = LiangHyphenation.fromString("\\patterns{1zz}\n\\hyphenation{ta-bles would-n't}")
+    for a <- apostrophes do
+      cut(h, s"tables${a}s") shouldBe s"ta|bles${a}s"
+      cut(h, s"wouldn${a}t") shouldBe s"would|n${a}t"
+  }
+
+  "a dash, a slash or a digit" should "end the word too, each part breaking as it would alone" in {
+    val computer = cut(englishHyphenator, "computer")
+    for c <- Seq("\u2014", "\u2013", "/", "2", "\u2026", ".") do
+      withClue(s"$c: ") {
+        cut(englishHyphenator, s"computer${c}computer") shouldBe computer + c + computer
+        cut(englishHyphenator, s"didn${c}t") shouldBe s"didn${c}t"
+        cut(englishHyphenator, s"computer${c}no") shouldBe computer + c + "no"
+      }
+  }
+
+  "a language with the apostrophe in its patterns" should "keep it as a letter, typewriter's or typeset" in {
+    for
+      (file, words) <- Seq(
+        "fr" -> Seq("l'inattendu", "l'informatique", "d'inaction", "aujourd'hui"),
+        "it" -> Seq("dell'universo", "quest'argomento"),
+        "uk" -> Seq("комп'ютер", "об'єднання"),
+      )
+      h = LiangHyphenation.fromFile(s"hyphenation/hyph-$file.tex")
+      w <- words
+    do
+      val straight = cut(h, w)
+      withClue(s"$file $straight: ") {
+        straight should include("|")
+        straight should not include "|'"
+        for a <- apostrophes do cut(h, w.replace("'", a)) shouldBe straight.replace("'", a)
+      }
+    val fr = LiangHyphenation.fromFile("hyphenation/hyph-fr.tex")
+    cut(fr, "l\u2019inattendu") should startWith("l\u2019in|")
+  }
+
+  "a mark or a joiner" should "not end the word it is in" in {
+    val hi = LiangHyphenation.fromFile("hyphenation/hyph-hi.tex")
+    cut(hi, "\u0935\u093f\u0926\u094d\u092f\u093e\u0932\u092f") should include("|")
+    val h = LiangHyphenation.fromPatterns("n1t")
+    cut(h, "aan\u0301t\u200dbb") shouldBe "aan\u0301t\u200dbb"
+    cut(h, "aa\u0301nt\u200dbb") shouldBe "aa\u0301n|t\u200dbb"
+  }

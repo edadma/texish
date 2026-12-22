@@ -29,9 +29,49 @@ class LiangHyphenation private (
     val core = word.substring(first, word.lastIndexWhere(_.isLetter) + 1)
     if core.length < minLeft + minRight then return IndexedSeq.empty
 
-    exceptions.get(core.toLowerCase) match
-      case Some(points) => points.filter(permitted(_, core.length)).map(_ + first)
-      case None         => fromPatterns(core).filter(permitted(_, core.length)).map(_ + first)
+    known(core) match
+      case Some(points) => points.map(_ + first)
+      case None =>
+        // As in TeX, a character that is no letter of the language ends the word: `didn't` is `didn` and `t` in English,
+        // so its tail never passes as three letters, and `and/or` is two words. Each stretch of letters is a word
+        // of its own, with the minima to itself.
+        val points = IndexedSeq.newBuilder[Int]
+        var start  = 0
+        while start < core.length do
+          var end = start
+          while end < core.length && inWord(core.charAt(end)) do end += 1
+          if end - start >= minLeft + minRight then
+            val part = core.substring(start, end)
+            points ++= known(part).getOrElse(fromPatterns(part).filter(permitted(_, part.length))).map(_ + first + start)
+          start = end + 1
+        points.result()
+
+  // The characters the patterns are written in, letters or not: French, Italian, Ukrainian and others have the
+  // apostrophe among theirs. A `.` in a pattern is the edge of a word.
+  private val alphabet: Set[Char] = patterns.keysIterator.flatten.toSet - '.'
+
+  /** Whether `c` belongs to a word: a letter, a mark, a joiner or the like, or anything the patterns know. */
+  private def inWord(c: Char): Boolean =
+    // `ʼ` is a letter to Unicode, but to a language only if the apostrophe is.
+    if c == '\u02bc' then alphabet(plainApostrophe(c))
+    else c.isLetter || c.isSurrogate || alphabet(plainApostrophe(c)) || (Character.getType(c).toByte match
+      case Character.NON_SPACING_MARK | Character.COMBINING_SPACING_MARK | Character.ENCLOSING_MARK | Character.FORMAT =>
+        true
+      case _ => false
+    )
+
+  /** The apostrophe the patterns are written with, for one a text is: most files have only the typewriter's `'`,
+    * where a typeset text has `’`, or `ʼ` as Ukrainian may. A form the patterns do have stands as it is. */
+  private def plainApostrophe(c: Char): Char =
+    if (c == '\u2019' || c == '\u02bc') && !alphabet(c) then '\'' else c
+
+  /** What the exception list says of `word`, if it is there. */
+  private def known(word: String): Option[IndexedSeq[Int]] =
+    val lower = word.toLowerCase
+    exceptions
+      .get(lower)
+      .orElse(exceptions.get(lower.map(plainApostrophe)))
+      .map(_.filter(permitted(_, word.length)))
 
   /** The minima bind the exception list as well as the patterns: a word written `ta-ble` in a `\hyphenation`
     * list still may not break where the language forbids a break, which is what stops an exception from
@@ -40,7 +80,7 @@ class LiangHyphenation private (
     point >= minLeft - 1 && point < length - minRight
 
   private def fromPatterns(core: String): IndexedSeq[Int] =
-    val marked = s".${core.toLowerCase}."
+    val marked = s".${core.toLowerCase.map(plainApostrophe)}."
     val values = Array.fill(marked.length + 1)(0)
 
     // Find all matching patterns and overlay values (take max)
