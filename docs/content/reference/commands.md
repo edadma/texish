@@ -604,7 +604,10 @@ appear in the listing, and leading and trailing blank lines are dropped. Every o
 kept: a whole file is set byte for byte, leading spaces included, as LaTeX's `\verbatiminput` and
 `\lstinputlisting` set it — program output whose every line begins with spaces keeps them. Only a
 `\codefile` excerpt, `lines:` or `region:`, has the indentation common to its lines stripped, so a
-region cut from inside a function sits at the margin; `\verbatimfile` never strips. A missing file,
+region cut from inside a function sits at the margin; `\verbatimfile` never strips. An excerpt is
+coloured as its lines stand in the whole file, so one that starts inside a block comment, a multi-line
+string or a class body is coloured as it is there. The exception is a `lang:` other than the file's own
+language, for a program quoted inside some other kind of file: the excerpt is then read alone. A missing file,
 an unknown or unclosed region, an empty range, and `lines:` with `region:` together are errors.
 
 In every listing — `\code`, the `code` and `verbatim` environments, `\codefile` and

@@ -299,21 +299,39 @@ class TypesetterHandler(val typesetter: Typesetter) extends Handler:
     * asking), else the bundled one — and the current code theme (`codetheme`, defaulting to a light theme that
     * reads on a white page); with an empty `lang` it is set plain. An unknown language is an error. */
   def placeCode(lang: String, body: String, pos: CharReader, from: String = "."): Unit =
+    if !suppressed then placeLines(codeFace, styledCode(lang, verbatimLines(body), pos, from))
+
+  /** Typeset the lines `\codefile` took from a file, as [[placeCode]] sets a body. With `inContext` they are coloured
+    * as they stand in the file, so an excerpt that starts inside a block comment, a multi-line string or a
+    * declaration's body is coloured as it is there; without it, as if they were the whole of the source. */
+  def placeCodeFile(
+      lang: String,
+      taken: CodeFile.Excerpt,
+      inContext: Boolean,
+      pos: CharReader,
+      from: String = ".",
+  ): Unit =
     if !suppressed then
-      val lines = verbatimLines(body)
-      val styled: Seq[Seq[CodeRun]] =
-        if lang.isEmpty then lines.map(line => Seq(plainRun(line)))
-        else
-          CodeHighlight.forLanguage(lang, from) match
-            case Right(hl) =>
-              val themeName = varString("codetheme")
-              val theme     = CodeHighlight.themes.getOrElse(
-                if themeName.isEmpty then CodeHighlight.defaultTheme else themeName,
-                CodeHighlight.themes(CodeHighlight.defaultTheme),
-              )
-              CodeHighlight.styledLines(hl, theme, lines.mkString("\n"))
-            case Left(msg) => error(msg, pos)
-      placeLines(codeFace, styled)
+      placeLines(
+        codeFace,
+        if inContext then taken.runs(styledCode(lang, taken.context, pos, from))
+        else styledCode(lang, taken.lines, pos, from),
+      )
+
+  /** Source lines as styled runs, line for line: coloured by the grammar of `lang` under the current code theme, or
+    * plain where `lang` is empty. */
+  private def styledCode(lang: String, lines: Seq[String], pos: CharReader, from: String): Seq[Seq[CodeRun]] =
+    if lang.isEmpty then lines.map(line => Seq(plainRun(line)))
+    else
+      CodeHighlight.forLanguage(lang, from) match
+        case Right(hl) =>
+          val themeName = varString("codetheme")
+          val theme     = CodeHighlight.themes.getOrElse(
+            if themeName.isEmpty then CodeHighlight.defaultTheme else themeName,
+            CodeHighlight.themes(CodeHighlight.defaultTheme),
+          )
+          CodeHighlight.styledLines(hl, theme, lines.mkString("\n"))
+        case Left(msg) => error(msg, pos)
 
   /** Set lines exactly as the `verbatim` environment sets its body: the typewriter role of the current family, one
     * uncoloured run per line, in the `verbatim…` listing style (not `code…` — a program's output is styled apart from

@@ -250,8 +250,11 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   // `// end::R[]` comment lines (see CodeFile); marker lines never appear. A whole file keeps every leading space; a
   // \codefile region or line range has its common indentation stripped; \verbatimfile never strips. \codefile
   // highlights it as \code[L] does, the language defaulting to the file's extension when a grammar of that name
-  // exists (else plain); \verbatimfile sets it plain, as the verbatim environment does.
-  def readListing(cmd: String, allowed: Set[String], pos: CharReader): (Map[String, String], String, Seq[String]) =
+  // exists (else plain); \verbatimfile sets it plain, as the verbatim environment does. An excerpt is coloured as its
+  // lines stand in the whole file, so one that starts inside a block comment, a multi-line string or a declaration's
+  // body is coloured as it is there — unless `lang:` names a language other than the file's own, a program inside a
+  // document, say: the file around it is then not in that language, and the excerpt is read alone.
+  def readListing(cmd: String, allowed: Set[String], pos: CharReader): (Map[String, String], String, CodeFile.Excerpt) =
     val dir  = proc.sourceDir // before the arguments are read, while the command's own file is still on the stack
     val opts = proc.readOptionalParams(pos).map { (k, v) =>
       if !allowed(k) then
@@ -272,22 +275,22 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
     // A whole file is set exactly; only a \codefile excerpt (a region or line range from inside a function) is
     // dedented. Program output (\verbatimfile) is always set byte for byte, as LaTeX's \verbatiminput sets it.
     val excerpt = cmd == "codefile" && (opts.contains("lines") || opts.contains("region"))
-    CodeFile.select(text, opts.get("lines"), opts.get("region"), dedent = excerpt) match
-      case Right(lines) => (opts, path, lines)
+    CodeFile.excerpt(text, opts.get("lines"), opts.get("region"), dedent = excerpt) match
+      case Right(taken) => (opts, path, taken)
       case Left(msg)    => handler.error(s"\\$cmd{$path}: $msg", pos)
 
   proc.registerPrimitive(
     "codefile",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val (opts, path, lines) = readListing("codefile", Set("lang", "lines", "region"), pos)
+        val (opts, path, taken) = readListing("codefile", Set("lang", "lines", "region"), pos)
+        val guess = CodeFile.languageFor(path)
         val lang = opts.getOrElse(
           "lang", {
-            val guess = CodeFile.languageFor(path)
             if guess.nonEmpty && CodeHighlight.forLanguage(guess, proc.currentDir).isRight then guess else ""
           },
         )
-        handler.placeCode(lang, lines.mkString("\n"), pos, proc.currentDir)
+        handler.placeCodeFile(lang, taken, inContext = lang == guess, pos, proc.currentDir)
     },
   )
 
@@ -295,8 +298,8 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
     "verbatimfile",
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val (_, _, lines) = readListing("verbatimfile", Set("lines", "region"), pos)
-        handler.placeVerbatim(lines)
+        val (_, _, taken) = readListing("verbatimfile", Set("lines", "region"), pos)
+        handler.placeVerbatim(taken.lines)
     },
   )
 

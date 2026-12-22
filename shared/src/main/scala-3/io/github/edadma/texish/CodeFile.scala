@@ -70,20 +70,59 @@ object CodeFile:
               case (Some(x), Some(y)) => Right((x, Some(y)))
               case _                  => bad
 
+  /** The lines a listing takes from a file, and the file they stand in. `source` is the file's lines without its
+    * marker lines; `taken` the indices in it of the lines chosen, in order; `dedented` whether the leading whitespace
+    * common to them is stripped. Keeping the file is what lets an excerpt that starts inside something — a block
+    * comment, a multi-line string, a declaration's body — be coloured as it is there. */
+  final case class Excerpt(source: IndexedSeq[String], taken: IndexedSeq[Int], dedented: Boolean):
+    private val indent: Int = if dedented then commonIndent(taken.map(source)) else 0
+
+    /** The chosen lines as text. */
+    def lines: Seq[String] =
+      val ls = taken.map(source)
+      if dedented then dedent(ls) else ls
+
+    /** The file as far as the last line chosen: all that can bear on how the chosen lines are coloured. */
+    def context: Seq[String] = source.take(taken.last + 1)
+
+    /** The chosen lines out of `styled`, the runs of [[context]] line by line, with the same whitespace stripped as
+      * [[lines]] strips: the texts of a line's runs join to that line of [[lines]]. */
+    def runs(styled: Seq[Seq[CodeRun]]): Seq[Seq[CodeRun]] =
+      val all = styled.toIndexedSeq
+      taken.map { i =>
+        if dedented && source(i).trim.isEmpty then Nil else dropChars(all(i).toList, indent)
+      }
+
+    private def dropChars(runs: List[CodeRun], n: Int): List[CodeRun] =
+      runs match
+        case run :: rest if n > 0 =>
+          if run.text.length <= n then dropChars(rest, n - run.text.length)
+          else run.copy(text = run.text.substring(n)) :: rest
+        case _ => runs
+
+  /** Select from a file's text, as [[excerpt]] does, and answer the lines alone. */
+  def select(
+      text: String,
+      range: Option[String],
+      region: Option[String],
+      dedent: Boolean = false,
+  ): Either[String, Seq[String]] = excerpt(text, range, region, dedent).map(_.lines)
+
   /** Select from a file's text. `range` (a `lines:` spec) and `region` (a tag name) are both optional and may not be
     * given together; with neither the whole file is taken. Line numbers count every line of the file, markers
     * included, so they match what an editor shows. The result has marker lines removed and leading and trailing blank
     * lines trimmed; every other character is kept, leading spaces included, as LaTeX's `\verbatiminput` and
     * `\lstinputlisting` keep them. Only with `dedent` — `\codefile`'s excerpts, a region or a line range cut from
     * inside a function — is the common leading whitespace of the non-blank lines stripped. */
-  def select(
+  def excerpt(
       text: String,
       range: Option[String],
       region: Option[String],
       dedent: Boolean = false,
-  ): Either[String, Seq[String]] =
-    val all = lines(text)
-    val picked: Either[String, Seq[String]] =
+  ): Either[String, Excerpt] =
+    val all   = lines(text)
+    val shown = all.indices.filter(i => marker(all(i)).isEmpty)
+    val picked: Either[String, IndexedSeq[Int]] =
       (range, region) match
         case (Some(_), Some(_)) => Left("give lines: or region:, not both")
         case (Some(spec), None) =>
@@ -92,23 +131,26 @@ object CodeFile:
             if last.exists(_ < first) then Left(s"empty line range '$spec': it ends before it starts")
             else if first > all.length then
               Left(s"empty line range '$spec': the file has only ${all.length} line${if all.length == 1 then "" else "s"}")
-            else Right(all.slice(first - 1, end).filter(marker(_).isEmpty))
+            else Right(shown.filter(i => i >= first - 1 && i < end))
           }
         case (None, Some(name)) => regionLines(all, name)
-        case (None, None)       => Right(all.filter(marker(_).isEmpty))
+        case (None, None)       => Right(shown)
     picked.flatMap { ls =>
-      val trimmed = ls.dropWhile(_.trim.isEmpty).reverse.dropWhile(_.trim.isEmpty).reverse
+      def blank(i: Int) = all(i).trim.isEmpty
+      val trimmed       = ls.dropWhile(blank).reverse.dropWhile(blank).reverse
       if trimmed.isEmpty then
         Left(
           region.map(r => s"region '$r' is empty").orElse(range.map(r => s"line range '$r' selects only blank lines"))
             .getOrElse("the file is empty"),
         )
-      else Right(if dedent then CodeFile.dedent(trimmed) else trimmed)
+      else
+        val at = shown.zipWithIndex.toMap // a line's place in the file once its marker lines are gone
+        Right(Excerpt(shown.map(all), trimmed.map(at), dedent))
     }
 
-  /** The non-marker lines inside every `tag::name[]` … `end::name[]` pair, in file order. */
-  private def regionLines(all: IndexedSeq[String], name: String): Either[String, Seq[String]] =
-    val out     = Vector.newBuilder[String]
+  /** The indices of the non-marker lines inside every `tag::name[]` … `end::name[]` pair, in file order. */
+  private def regionLines(all: IndexedSeq[String], name: String): Either[String, IndexedSeq[Int]] =
+    val out     = Vector.newBuilder[Int]
     var openAt  = 0 // 1-based line of the open tag, 0 when outside the region
     var found   = false
     var problem = Option.empty[String]
@@ -123,7 +165,7 @@ object CodeFile:
           if openAt == 0 then problem = Some(s"region '$name' is closed at line ${i + 1} but was never opened")
           else openAt = 0
         case Some(_) => // another region's marker: never shown
-        case None    => if openAt > 0 then out += line
+        case None    => if openAt > 0 then out += i
     problem match
       case Some(p)                => Left(p)
       case None if !found         =>
@@ -137,13 +179,17 @@ object CodeFile:
 
   /** Strip the common leading whitespace of the non-blank lines; a blank line becomes empty. */
   def dedent(ls: Seq[String]): Seq[String] =
-    val nonBlank = ls.filter(_.trim.nonEmpty)
-    if nonBlank.isEmpty then ls
+    if ls.forall(_.trim.isEmpty) then ls
     else
-      val indent = nonBlank.map(_.takeWhile(c => c == ' ' || c == '\t')).reduce { (a, b) =>
-        a.zip(b).takeWhile(_ == _).map(_._1).mkString
-      }
-      ls.map(l => if l.trim.isEmpty then "" else l.substring(indent.length))
+      val indent = commonIndent(ls)
+      ls.map(l => if l.trim.isEmpty then "" else l.substring(indent))
+
+  /** The length of the leading whitespace common to the non-blank lines. */
+  private def commonIndent(ls: Seq[String]): Int =
+    ls.filter(_.trim.nonEmpty)
+      .map(_.takeWhile(c => c == ' ' || c == '\t'))
+      .reduceOption((a, b) => a.zip(b).takeWhile(_ == _).map(_._1).mkString)
+      .fold(0)(_.length)
 
   /** Bundled-grammar names for file extensions that differ from the grammar's name (`.c`, `.java`, `.b`, `.avin`
     * and the rest are their grammar's name already). A C header is C; R7RS libraries and R6RS programs are Scheme,

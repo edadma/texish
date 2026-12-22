@@ -234,6 +234,92 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
       }
     }
 
+    "an excerpt is coloured as its lines stand in the whole file" - {
+      val theme = io.github.edadma.highlighter.Theme.OneLight
+
+      def rows(t: Capture): Seq[Seq[CharBox]] =
+        t.added.collect { case h: HBox => h.boxes.map(_.asInstanceOf[CharBox]) }.toSeq
+      def ink(t: Capture, word: String): Color =
+        rows(t).flatten.find(_.text.trim == word).getOrElse(fail(s"no run '$word' in ${rows(t).map(_.map(_.text))}")).color
+
+      val hall =
+        """actor Hall(seats: int) receives Msg
+          |  var left = seats
+          |
+          |  // tag::arms[]
+          |  receive
+          |    Book(n) ->
+          |      left -= n
+          |
+          |    _ -> stay
+          |  // end::arms[]
+          |
+          |main() = run()
+          |""".stripMargin
+
+      "a line range from inside a declaration's body" in {
+        withFiles("hall.avin" -> hall) { (t, proc) =>
+          proc.process("\\codefile lines:5-9 {hall.avin}")
+          lineTexts(t) shouldBe Seq("receive", "  Book(n) ->", "    left -= n", " ", "  _ -> stay")
+          ink(t, "receive") shouldBe Color(theme.keyword)
+          ink(t, "stay") shouldBe Color(theme.keyword)
+        }
+      }
+
+      "a region, whose marker lines count for nothing" in {
+        withFiles("hall.avin" -> hall) { (t, proc) =>
+          proc.process("\\codefile region:arms {hall.avin}")
+          lineTexts(t) shouldBe Seq("receive", "  Book(n) ->", "    left -= n", " ", "  _ -> stay")
+          ink(t, "receive") shouldBe Color(theme.keyword)
+        }
+      }
+
+      "with lang: given as the file's own language" in {
+        withFiles("hall.avin" -> hall) { (t, proc) =>
+          proc.process("\\codefile lang:avin lines:5 {hall.avin}")
+          ink(t, "receive") shouldBe Color(theme.keyword)
+        }
+      }
+
+      "one that starts inside a block comment, and the code after it" in {
+        withFiles("a.c" -> "/* one\n   return two\n   three */\nreturn 0;\n") { (t, proc) =>
+          proc.process("\\codefile lines:2-4 {a.c}")
+          lineTexts(t) shouldBe Seq("   return two", "   three */", "return 0;")
+          rows(t).head.map(_.color).distinct shouldBe Seq(Color(theme.comment))
+          ink(t, "return") shouldBe Color(theme.keyword)
+        }
+      }
+
+      "one that starts inside a multi-line string" in {
+        withFiles("a.py" -> "s = \"\"\"one\n  return two\n\"\"\"\nreturn s\n") { (t, proc) =>
+          proc.process("\\codefile lines:2 {a.py}")
+          lineTexts(t) shouldBe Seq("return two")
+          rows(t).head.map(_.color).distinct shouldBe Seq(Color(theme.string))
+        }
+      }
+
+      "but alone where lang: is not the file's own language, which the rest of the file is not in" in {
+        val doc = "/* prose, never closed\n\n    return 0;\n"
+        withFiles("doc.md" -> doc, "doc.txt" -> doc) { (t, proc) =>
+          for name <- Seq("doc.md", "doc.txt") do
+            t.added.clear()
+            proc.process(s"\\codefile lang:c lines:3 {$name}")
+            lineTexts(t) shouldBe Seq("return 0;")
+            ink(t, "return") shouldBe Color(theme.keyword)
+        }
+      }
+
+      "the runs of every excerpt join to exactly its lines" in {
+        val Right(hl) = CodeHighlight.forLanguage("avin"): @unchecked
+        val n         = CodeFile.lines(hall).length
+        for a <- 1 to n; b <- a to n; dedent <- Seq(true, false) do
+          CodeFile.excerpt(hall, Some(s"$a-$b"), None, dedent).foreach { e =>
+            val styled = CodeHighlight.styledLines(hl, CodeHighlight.themes("onelight"), e.context.mkString("\n"))
+            withClue(s"$a-$b $dedent") { e.runs(styled).map(_.map(_.text).mkString) shouldBe e.lines }
+          }
+      }
+    }
+
     "sets an unknown extension plain rather than failing" in {
       withFiles("a.qqq" -> "x y\n") { (t, proc) =>
         proc.process("\\codefile{a.qqq}")

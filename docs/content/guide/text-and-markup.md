@@ -265,7 +265,8 @@ while i < 10 do
 
 The marker lines never appear in the listing — neither the selected region's nor those of other
 regions inside it — and the selection's common indentation is removed, so a region cut from the
-middle of a function sits at the left margin. A whole file is never dedented, and `\verbatimfile`
+middle of a function sits at the left margin. Its colours are the ones it has in the whole file, even
+where it starts inside a block comment or a class body. A whole file is never dedented, and `\verbatimfile`
 never dedents at all: program output is set byte for byte, as LaTeX's `\verbatiminput` sets it, so
 output whose every line begins with spaces keeps them.
 
