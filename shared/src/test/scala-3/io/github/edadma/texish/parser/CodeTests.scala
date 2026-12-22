@@ -346,6 +346,28 @@ class CodeTests extends AnyFreeSpec with Matchers:
           withClue(head) { scopesOf(s"$head\n  first -> T\n    x", "first").head should contain(function) }
       }
 
+      "a class whose constructor is private is declared as any other" in {
+        for
+          head <- Seq(
+            "class Rational private (num: BigInt, den: BigInt) derives Eq, Hash",
+            "open class Rational private (val num: int)",
+            "abstract class Rational private ()",
+            "private class Rational private (num: int): Sized",
+            "class Rational[T] private (num: T)",
+            "class Rational private (\n  num: int,\n)",
+          )
+        do
+          withClue(head) {
+            val code = head + "\n  half -> int\n    1"
+            scopesOf(code, "class").head should contain("keyword.declaration.avin")
+            scopesOf(code, "Rational").head should contain("entity.name.type.avin")
+            all(scopesOf(code, "private")) should contain("storage.modifier.avin")
+            scopesOf(code, "half").head should contain(function)
+          }
+        // still an ordinary name elsewhere
+        scopesOf("val class = 1", "class").head should not contain "keyword.declaration.avin"
+      }
+
       "a match arm is no member" in {
         val member = "class A\n  name(x: T) -> T = x match\n    other -> None\n  size -> int = 1"
         scopesOf(member, "other").head should not contain function

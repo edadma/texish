@@ -228,7 +228,7 @@
       "patterns": [
         {
           "comment": "`class`, `trait`, `data` and `object` are keywords only where a line begins a declaration, before its name; elsewhere they are ordinary names, as in `val data = 1`.",
-          "match": "^(\\s*(?:private\\s+)?)(?:(open|abstract)\\s+)?(class|trait|data|object)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?:$|//|[\\[(:]|derives\\b))",
+          "match": "^(\\s*(?:private\\s+)?)(?:(open|abstract)\\s+)?(class|trait|data|object)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?:$|//|[\\[(:]|(?:derives|private)\\b))",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "storage.modifier.avin" },
