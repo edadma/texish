@@ -143,14 +143,12 @@ class CairoImageTests extends AnyFreeSpec with Matchers:
     // here rely on the current directory finding ./fonts from the source tree; this confirms the configured root
     // is consulted too, and that a root with nothing under it is harmless rather than fatal — the engine falls
     // back to the core compiled into the artifact.
-    val original = Typesetter.home
-    try
-      Typesetter.home = new java.io.File("fonts").getAbsoluteFile.getParent
+    TexishHome.use(new java.io.File("fonts").getAbsoluteFile.getParent) {
       new CairoImageTypesetter(100).destroy() // constructed and tore down without a font-load error
-
-      Typesetter.home = "/no/such/texish/home"
+    }
+    TexishHome.use("/no/such/texish/home") {
       new CairoImageTypesetter(100).destroy()
-    finally Typesetter.home = original
+    }
   }
 
   // The engine must work as a plain library dependency, with no font tree anywhere: FreeType opens the Latin

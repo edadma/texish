@@ -11,6 +11,7 @@ import io.github.edadma.texish.{
   PictureBox,
   PictureOp,
   TexishException,
+  TexishHome,
   Typesetter,
   VBox,
 }
@@ -113,17 +114,15 @@ class CircuitTests extends AnyFreeSpec with Matchers:
 
   /** Draw `body` in one picture with the circuit package loaded, and replay what it drew. */
   private def draw(body: String, preamble: String = "", pkg: String = "circuit"): Drawing =
-    val original = Typesetter.home
-    val t        = new Capture
-    val handler  = new TypesetterHandler(t)
-    val proc     = new Processor(handler)
+    val t       = new Capture
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
 
     registerTypesettingPrimitives(proc, handler)
 
-    try
-      Typesetter.home = repoRoot.toPlatformString
+    TexishHome.use(repoRoot.toPlatformString) {
       proc.process(s"\\use{$pkg}$preamble\\picture width:400 height:400 {$body}")
-    finally Typesetter.home = original
+    }
 
     t.pictures should have size 1
     replay(t.pictures.head.displayList, t)
@@ -490,18 +489,16 @@ class CircuitTests extends AnyFreeSpec with Matchers:
     for name <- Seq("circuit-demo", "logic-demo") do
       withClue(name) {
         val src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get((repoRoot / "scripts" / s"$name.script").toPlatformString)), "UTF-8")
-        val original = Typesetter.home
-        val t        = new Capture
-        val handler  = new TypesetterHandler(t)
-        val proc     = new Processor(handler)
+        val t       = new Capture
+        val handler = new TypesetterHandler(t)
+        val proc    = new Processor(handler)
 
         registerTypesettingPrimitives(proc, handler)
 
-        try
-          Typesetter.home = repoRoot.toPlatformString
+        TexishHome.use(repoRoot.toPlatformString) {
           Console.withOut(new java.io.ByteArrayOutputStream)(proc.process(src))
           t.end()
-        finally Typesetter.home = original
+        }
 
         t.pictures.size should be >= 5
       }

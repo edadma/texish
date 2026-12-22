@@ -1,7 +1,7 @@
 package io.github.edadma.texish.parser
 
 import io.github.edadma.path.Path
-import io.github.edadma.texish.{Box, CharBox, Color, DocumentMode, GlyphBox, HBox, HeadlessTypesetter, Typesetter, VBox}
+import io.github.edadma.texish.{Box, CharBox, Color, DocumentMode, GlyphBox, HBox, HeadlessTypesetter, TexishHome, VBox}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -38,10 +38,9 @@ class DiagramColorTests extends AnyFreeSpec with Matchers:
 
   /** Run `src` with the diagram package available, and return everything it typeset. */
   private def run(src: String): String =
-    val original = Typesetter.home
-    val t        = new HeadlessTypesetter
-    val handler  = new TypesetterHandler(t)
-    val proc     = new Processor(handler)
+    val t       = new HeadlessTypesetter
+    val handler = new TypesetterHandler(t)
+    val proc    = new Processor(handler)
 
     registerTypesettingPrimitives(proc, handler)
 
@@ -49,11 +48,10 @@ class DiagramColorTests extends AnyFreeSpec with Matchers:
 
     t.document = doc
 
-    try
-      Typesetter.home = repoPackages.parent.get.toPlatformString
+    TexishHome.use(repoPackages.parent.get.toPlatformString) {
       Console.withOut(new java.io.ByteArrayOutputStream)(proc.process("\\set raggedbottom {1}\n" + src + "\n"))
       t.end()
-    finally Typesetter.home = original
+    }
 
     def chars(b: Box): List[String] = b match
       case c: CharBox => List(c.text)

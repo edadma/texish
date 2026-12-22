@@ -134,11 +134,8 @@ class InstallTests extends AnyFreeSpec with Matchers:
   }
 
   "configure leaves a home a host has already chosen" in {
-    val original = Typesetter.home
-
-    try
-      Typesetter.home = "/somewhere/a/host/picked"
+    TexishHome.use("/somewhere/a/host/picked") {
       Install.configure()
       Typesetter.home shouldBe "/somewhere/a/host/picked"
-    finally Typesetter.home = original
+    }
   }
