@@ -170,3 +170,69 @@ class PendingNewlineTests extends AnyFreeSpec with Matchers:
       shape("\\noindent Word.\n\n") shouldBe shape("\\noindent Word.\\par")
     }
   }
+
+  // A line break before a box built by \hbox or \vbox is the same interword space as a typed one. The box primitive
+  // pushes the box's own mode before its body is set, so the space has to be set first, while the enclosing line is
+  // still current; otherwise the body's first text clears it and the words run together ("andx").
+  "a line break before a box keeps its space" - {
+    def lines(src: String): List[HBox] =
+      val t = new HeadlessTypesetter
+      t.set("vsize", 1.0e9)
+      val handler = new TypesetterHandler(t)
+      val proc    = new Processor(handler)
+      registerTypesettingPrimitives(proc, handler)
+      Console.withOut(new ByteArrayOutputStream) {
+        proc.process(src)
+        t.paragraph()
+      }
+      t.mode.asInstanceOf[Builder].list.collect { case h: HBox => h }.toList
+
+    def shape(b: Box): List[(String, Double)] =
+      b match
+        case h: HBox => h.boxes.toList.flatMap(c => (c.getClass.getSimpleName, c.width) :: shape(c))
+        case _       => Nil
+
+    def firstLine(src: String): List[(String, Double)] = shape(lines(src).head)
+
+    def sameAsTyped(broken: String, typed: String) =
+      val got = firstLine(broken)
+      got shouldBe firstLine(typed)
+      got.count((name, _) => name != "HBox" && name != "CharBox") should be >= 1 // the space is on the line
+
+    "\\hbox in a paragraph" in {
+      sameAsTyped("\\noindent A and\n\\hbox{x} one.\n", "\\noindent A and \\hbox{x} one.\n")
+    }
+
+    "\\hbox with a target width" in {
+      sameAsTyped("\\noindent A and\n\\hbox to:20pt {x\\hfil} one.\n", "\\noindent A and \\hbox to:20pt {x\\hfil} one.\n")
+    }
+
+    "\\vbox in a paragraph" in {
+      sameAsTyped("\\noindent A and\n\\vbox{x} one.\n", "\\noindent A and \\vbox{x} one.\n")
+    }
+
+    "\\raise of an \\hbox" in {
+      sameAsTyped("\\noindent A and\n\\raise 2pt \\hbox{x} one.\n", "\\noindent A and \\raise 2pt \\hbox{x} one.\n")
+    }
+
+    "\\hbox inside another \\hbox" in {
+      sameAsTyped("\\noindent\\hbox{A and\n\\hbox{x} one.}\n", "\\noindent\\hbox{A and \\hbox{x} one.}\n")
+    }
+
+    "\\setbox after a line break leaves the space where it was" in {
+      sameAsTyped("\\noindent A and\n\\setbox b \\hbox{x}one.\n", "\\noindent A and \\setbox b \\hbox{x}one.\n")
+    }
+
+    "the words still touch when no space was written" in {
+      def gaps(src: String) = firstLine(src).count((name, _) => name != "HBox" && name != "CharBox")
+      gaps("\\noindent A and\n\\hbox{x} one.\n") shouldBe gaps("\\noindent A and\\hbox{x} one.\n") + 1
+    }
+
+    "a bare \\hbox in vertical mode opens no paragraph" in {
+      // two boxes on their own lines between paragraphs stay two vertical-list items, with no space and no indent
+      val ls = lines("\\noindent One.\n\n\\hbox{x}\n\\hbox{y}\n\n\\noindent Two.\n")
+      ls.length shouldBe 4
+      ls(1).boxes.toList.map(_.getClass.getSimpleName) shouldBe List("CharBox")
+      ls(2).boxes.toList.map(_.getClass.getSimpleName) shouldBe List("CharBox")
+    }
+  }

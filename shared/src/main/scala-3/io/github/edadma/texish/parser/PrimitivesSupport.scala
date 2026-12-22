@@ -296,6 +296,12 @@ private[parser] def buildBox(proc: Processor, t: Typesetter, vertical: Boolean, 
     case Some(d) => d
     case None    => null
   if toVal != null && spreadVal != null then proc.handler.error("a box takes either to: or spread:, not both", pos)
+  // A source line break before the box is an interword space of the enclosing line: set it now, while that line is
+  // still the current mode, or the body's first text clears it in the box's mode and the space is lost. In vertical
+  // mode there is no line, and a bare box stays a vertical-list item without opening a paragraph.
+  (t.mode, proc.handler) match
+    case (_: HorizontalMode, h: TypesetterHandler) => h.flushPendingSpace()
+    case _                                         => ()
   if vertical then (if top then t.vtop(toVal, spreadVal) else t.vbox(toVal, spreadVal)) else t.hbox(toVal, spreadVal)
   // closing any paragraph the body opened in vertical mode also lets exit see the box builder itself
   proc.handler.uncaptured(processBodyBreakingInScope(proc, t, body))
