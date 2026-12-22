@@ -309,7 +309,10 @@ missing-glyph box. That holds alike in running text, `\mono`, and the listings: 
 **In a monospaced run** — a listing, `\mono`, any face whose characters are one width — a character
 from a fallback face takes whole cells of the face's own advance, the way a terminal draws it: **two
 cells** for a character Unicode classes East Asian Wide or Fullwidth (Han, kana, Hangul, the fullwidth
-forms, emoji), **one cell** for any other, the glyph centred in its cells. So program output padded by
+forms, emoji), **one cell** for any other, the glyph centred in its cells. A glyph wider than its cells
+is set smaller to fit them, so the suits in `Q♠ 10♥` keep clear of the characters beside them; only
+box-drawing and block characters, and the pieces tall brackets are built from, keep their size, since they have to
+join up. So program output padded by
 display width — `日本語   |` — lines its bars up with the ASCII lines above and below it. A combining mark
 takes no cell: `e` followed by U+0301 sets as `é` in one cell, the accent placed on the letter by the
 face's own mark anchors (or centred over it where the face has none).

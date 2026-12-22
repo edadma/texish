@@ -127,7 +127,7 @@ class Graphics2DTypesetter(dpi: Double = 72) extends Typesetter:
 
     val ascent = -bounds.getY
 //    val descent = layout.getDescent
-    val width   = layout.getAdvance // was bounds.getWidth but that put adjacent letters too close
+    val width   = bounds.getWidth // the ink alone, as on the other backends; the pen moves by `xAdvance`
     val height  = bounds.getHeight
     val advance = layout.getAdvance
 

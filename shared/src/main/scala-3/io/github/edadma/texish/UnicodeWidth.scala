@@ -64,6 +64,11 @@ object UnicodeWidth:
     * joiner (U+200C, U+200D). */
   def joinsPrevious(cp: Int): Boolean = isVariationSelector(cp) || cp == 0x200c || cp == 0x200d || isMark(cp)
 
+  /** Whether `cp` is a box-drawing character or a block element (U+2500–259F), or a piece of a tall bracket, brace or
+    * integral (U+239B–23AE), drawn to the edges of its cell and past them so that it joins the ones beside, above and
+    * below it: made smaller, a frame or a bracket would come apart. */
+  def joinsNeighbours(cp: Int): Boolean = (cp >= 0x2500 && cp <= 0x259f) || (cp >= 0x239b && cp <= 0x23ae)
+
   /** Whether `cp` is in a Han, kana, Hangul, bopomofo or other East Asian script block rather than a pictograph —
     * the wide characters that a CJK face, not the emoji face, should draw. */
   def isEastAsianScript(cp: Int): Boolean =

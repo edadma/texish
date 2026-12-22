@@ -113,6 +113,40 @@ class Graphics2DSeamTests extends AnyFreeSpec with Matchers:
     t.getTextExtents("", rf) shouldBe TextExtents(0, 0, 0, 0, 0, 0)
   }
 
+  "getTextExtents gives the ink's own width, not the advance" in {
+    val (t, _) = page()
+    val rf     = t.makeFont(t.loadFont("fonts/LatinModernRoman/lmroman10-regular.otf"), 100.0)
+
+    for c <- "HiAf.".map(_.toString) do
+      withClue(s"$c: ") {
+        val e = t.getTextExtents(c, rf)
+        val g = t.glyphExtents(rf, t.glyphIndex(rf, c.head.toInt))
+        e.width shouldBe g.width +- 0.5
+        e.xBearing shouldBe g.xBearing +- 0.5
+      }
+    val h = t.getTextExtents("H", rf)
+    h.xBearing + h.width should be < h.xAdvance
+  }
+
+  "getTextExtents of a space has an advance and no ink" in {
+    val (t, _) = page()
+    val rf     = t.makeFont(t.loadFont("fonts/LatinModernRoman/lmroman10-regular.otf"), 100.0)
+    val e      = t.getTextExtents(" ", rf)
+
+    e.width shouldBe 0.0
+    e.xAdvance should be > 0.0
+  }
+
+  "a run's ink stops short of its last glyph's right side bearing" in {
+    val (t, _) = page()
+    val font   = t.makeFont("lmroman", 100, Set.empty)
+    val b      = new CharBox(t, "HH", font, Color("black"))
+
+    b.inkLeft should be > 0.0
+    b.inkRight should be < b.width
+    (b.width - b.inkRight) shouldBe b.inkLeft +- 1.0 // an H is symmetrical
+  }
+
   "drawLine ends at its endpoints (butt caps), matching the PDF and SVG backends" in {
     // square caps (the old AWT default) extended each end by half the line width, making every \underline
     // and rule fraction longer on this backend than on the others

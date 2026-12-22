@@ -56,8 +56,18 @@ class UnicodeFallbackTests extends AnyFreeSpec with Matchers:
 
     override def glyphIndex(font: RenderFont, c: Int): Int = if inFace(font, c) then c else 0
 
+    // A render font is its file and its size, and advances go with the size: those above are at 10 points.
+    override def makeFont(font: FontFace, size: Double): RenderFont = s"$font@$size"
+    private def sizeOf(font: String): Double                        = font.substring(font.lastIndexOf('@') + 1).toDouble
+
+    /** The size each string of `strings` was drawn at. */
+    val sizes           = ListBuffer.empty[Double]
+    private var current = ""
+
+    override def setFont(font: RenderFont): Unit = current = font
+
     private def advance(font: String, c: Int): Double =
-      if UnicodeWidth.joinsPrevious(c) then 0 else if wideFace(font) then 10 else 6
+      (if UnicodeWidth.joinsPrevious(c) then 0 else if wideFace(font) then 10 else 6) * sizeOf(font) / 10
 
     override def getTextExtents(text: String, font: RenderFont): TextExtents =
       val w = CharBox.codepoints(text).map(advance(font, _)).sum
@@ -69,7 +79,9 @@ class UnicodeFallbackTests extends AnyFreeSpec with Matchers:
         val w = advance(font, glyph)
         TextExtents(0, -8, w, 10, w, 0)
 
-    override def drawString(text: String, x: Double, y: Double): Unit = strings += ((text, x))
+    override def drawString(text: String, x: Double, y: Double): Unit =
+      strings += ((text, x))
+      sizes += sizeOf(current)
     override def drawGlyph(font: RenderFont, glyph: Int, x: Double, y: Double): Unit = glyphs += ((glyph, x))
 
   private def segs(t: T, s: String, f: Font): Seq[(String, String)] =
@@ -178,6 +190,81 @@ class UnicodeFallbackTests extends AnyFreeSpec with Matchers:
       val t = new T
       new CharBox(t, "a" + Ri + "b", mono(t), Color("black")).draw(t, 0, 0)
       t.strings.toList shouldBe List(("a", 0.0), (Ri, 7.0), ("b", 18.0))
+    }
+
+    "a glyph wider than its cell is set smaller to fit it, and prints over neither neighbour" in {
+      val t = new T
+      new CharBox(t, "Q" + Check + "x", mono(t), Color("black")).draw(t, 0, 0)
+      t.strings.toList shouldBe List(("Q", 0.0), (Check, 6.0), ("x", 12.0))
+      t.sizes.toList shouldBe List(10.0, 6.0, 10.0) // 10 wide into a cell of 6
+    }
+
+    // A face that draws U+2460 `ink` of an em wide from `bearing`, whatever its advance of half an em says.
+    def circled(bearing: Double, ink: Double): (T, CharBox) =
+      val One = cp(0x2460)
+      val t = new T:
+        override def glyphIndex(font: RenderFont, g: Int): Int =
+          if g == 0x2460 && !font.contains("NotoSansSymbols2") then 0 else super.glyphIndex(font, g)
+        override def getTextExtents(text: String, font: RenderFont): TextExtents =
+          val e = super.getTextExtents(text, font)
+          if text != One then e
+          else
+            val size = e.xAdvance // the stub's advance in this face is one em
+            TextExtents(bearing * size, -8, ink * size, 10, size / 2, 0)
+      val box = new CharBox(t, One, mono(t), Color("black"))
+      box.draw(t, 0, 0)
+      (t, box)
+
+    "a glyph whose ink is wider than its cell is fitted by its ink, though its advance is narrow" in {
+      val (t, box) = circled(-0.25, 1.0)
+      box.width shouldBe 6.0
+      t.sizes.toList shouldBe List(6.0)
+      box.inkLeft shouldBe 0.0 +- 0.001
+      box.inkRight shouldBe 6.0 +- 0.001
+    }
+
+    "ink that leans out of its cell on one side is moved into it" in {
+      for bearing <- Seq(-0.4, 0.0) do
+        withClue(s"$bearing: ") {
+          val (t, box) = circled(bearing, 0.5)
+          t.sizes.toList shouldBe List(10.0)
+          box.inkLeft should be >= -0.001
+          box.inkRight should be <= 6.001
+        }
+    }
+
+    "a glyph that fits its cells keeps its size" in {
+      val t = new T
+      new CharBox(t, Ri + Grin, mono(t), Color("black")).draw(t, 0, 0)
+      t.sizes.toList shouldBe List(10.0, 10.0)
+    }
+
+    "a mark on a fitted character is made smaller with it" in {
+      val t   = new T(markBearing = -4.0)
+      val box = new CharBox(t, Check + Acute, mono(t), Color("black"))
+      box.draw(t, 0, 0)
+      box.width shouldBe 6.0
+      t.strings.toList shouldBe List((Check + Acute, 0.0))
+      t.sizes.toList shouldBe List(6.0)
+    }
+
+    "a box-drawing, block or bracket-piece character keeps its size, so it still joins those around it" in {
+      for c <- Seq(0x2500, 0x2502, 0x253c, 0x2588, 0x259f, 0x239b, 0x23a8, 0x23ae) do
+        withClue(f"U+$c%04X: ") {
+          val t = new T:
+            override def glyphIndex(font: RenderFont, g: Int): Int =
+              if g == c && !font.contains("NotoSansSymbols2") then 0 else super.glyphIndex(font, g)
+          val box = new CharBox(t, cp(c), mono(t), Color("black"))
+          box.draw(t, 0, 0)
+          box.width shouldBe 6.0
+          t.sizes.toList shouldBe List(10.0)
+        }
+    }
+
+    "outside a monospaced run a fallback glyph keeps its size" in {
+      val t = new T
+      new CharBox(t, "a" + Check, t.makeFont("lmroman", 10, Set.empty), Color("black")).draw(t, 0, 0)
+      t.sizes.toList shouldBe List(10.0, 10.0)
     }
 
     "outside a monospaced run a fallback glyph keeps its own advance" in {

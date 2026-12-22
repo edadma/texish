@@ -189,7 +189,19 @@ class CharBox(
     /** The width the piece takes in the line. */
     val advance: Double = if !forced.isNaN then forced else natural + (if kerns == null then 0.0 else kerns.sum)
     /** Where the piece's own advance starts within its width: centred in its cells when forced. */
-    val offset: Double = if forced.isNaN then 0.0 else (forced - natural) / 2
+    val offset: Double =
+      if forced.isNaN then 0.0
+      else
+        val centred = (forced - natural) / 2
+        // Some faces draw a character far outside its own advance (New Computer Modern's circled digits), and not
+        // evenly to both sides: ink that can be held inside the cells is moved to lie there.
+        if (f eq font) || positioned || metrics.width <= 0 || metrics.width > forced + 0.001 ||
+          UnicodeWidth.joinsNeighbours(s.codePointAt(0))
+        then centred
+        else centred.min(forced - metrics.width - metrics.xBearing).max(-metrics.xBearing)
+    /** The room the piece needs: its advance, or its ink where that is wider. A piece drawn glyph by glyph goes by its
+      * advance, the extents of its string not being those of its placed marks. */
+    val span: Double = if positioned then natural else natural.max(metrics.width)
 
     def draw(x: Double, y: Double): Unit =
       t.setFont(f)
@@ -198,13 +210,21 @@ class CharBox(
       else if kerns != null then drawKerned(s, f, kerns, x, y)
       else t.drawString(s, x + offset, y)
 
+  /** `p` as it is set in its cells: a character from a fallback face that is wider than they are is set smaller, just
+    * enough to fit, so it never prints over its neighbours. Its advance decides unless its ink is wider still, so
+    * characters a face draws to one width — the four card suits — come out at one size. The characters that join up
+    * with those around them (see [[UnicodeWidth.joinsNeighbours]]) keep their size. */
+  private def fitted(p: Piece): Piece =
+    if (p.f eq font) || p.forced <= 0 || p.span <= p.forced || UnicodeWidth.joinsNeighbours(p.s.codePointAt(0)) then p
+    else new Piece(p.s, t.makeFont(p.f.typeface, p.f.size * p.forced / p.span, p.f.style), p.forced)
+
   // The run split for glyph fallback (see Typesetter.coverageSegments): the primary font over the codepoints it has,
   // the fallback chain over the rest. A script-shaped run (Arabic/Indic) keeps its single font. A run the primary
   // covers whole comes back as one piece, unchanged, so ordinary Latin text pays only a coverage scan.
   //
   // In a monospaced run each piece from another face is cut into clusters (a character and the marks after it), and
   // each cluster takes exactly the cells a terminal gives it — two for a wide character, one otherwise — so a column
-  // of a listing lines up whatever the characters in it. A piece of the run's own face is cut the same way only
+  // of a listing lines up whatever the characters in it. A glyph wider than its cells is set smaller to fit them. A piece of the run's own face is cut the same way only
   // when it carries a wide character; otherwise its glyphs are one cell each already.
   private val pieces: Array[Piece] =
     if text.isEmpty || shapedGlyphs != null then Array(new Piece(text, font, Double.NaN))
@@ -215,7 +235,7 @@ class CharBox(
         val cell = font.space
         segs.flatMap { (s, f) =>
           if (f ne font) || CharBox.hasWide(s) then
-            CharBox.clusters(s).map(c => new Piece(c, f, CharBox.cellsOf(c) * cell))
+            CharBox.clusters(s).map(c => fitted(new Piece(c, f, CharBox.cellsOf(c) * cell)))
           else Array(new Piece(s, f, Double.NaN))
         }
 
