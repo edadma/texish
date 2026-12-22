@@ -191,6 +191,125 @@ class CodeTests extends AnyFreeSpec with Matchers:
       for w <- Seq("and", "not", "div") do scopesOf(toks, w) should contain("keyword.operator.word.avin")
     }
 
+    "contracts and the declarations that narrow a type" - {
+      val contract = "keyword.other.contract.avin"
+
+      def scopesAt(code: String, word: String): Seq[List[String]] = wordScopes(tokensOf("avin", code), word)
+      def isKeyword(code: String, word: String): Unit =
+        withClue(code) { for ss <- scopesAt(code, word) do ss should contain(contract) }
+      def isPlain(code: String, word: String): Unit =
+        withClue(code) {
+          val toks = tokensOf("avin", code).filter(_.text.split("\\W+").contains(word))
+          toks should not be empty
+          for tok <- toks do tok.scopes should not contain contract
+        }
+
+      "the grammar loads without a warning" in {
+        ownLoadWarnings("avin") shouldBe Nil
+      }
+
+      "require, ensure and invariant begin a clause" in {
+        isKeyword("half(n: int) -> int\n  require n >= 0, s\"half of $n\"\n  n div 2", "require")
+        isKeyword("half(n: int) -> int\n  ensure result * 2 <= n\n  n div 2", "ensure")
+        isKeyword("data Span(lo: int, hi: int)\n  invariant lo <= hi", "invariant")
+        isKeyword("  require (-n < 0)", "require")
+        isKeyword("  require not s.isEmpty", "require")
+        isKeyword("  ensure (result > 0)", "ensure")
+      }
+
+      "the clause words are ordinary names elsewhere" in {
+        for w <- Seq("require", "ensure", "invariant") do
+          isPlain(s"  $w(x)", w)
+          isPlain(s"  $w = 3", w)
+          isPlain(s"  $w + 1", w)
+          isPlain(s"  $w is None", w)
+          isPlain(s"  $w match", w)
+          isPlain(s"  self.$w", w)
+          isPlain(s"  val $w = 1", w)
+          isPlain(s"data D($w: bool)", w)
+      }
+
+      "old( is a keyword inside an ensure clause and nowhere else" in {
+        isKeyword("  ensure n == old(n) + 1", "old")
+        isKeyword("  ensure n > 0, s\"was ${old(n)}\"", "old")
+        isPlain("  require n == old(n)", "old")
+        isPlain("  ensure n == old", "old")
+        isPlain("  ensure n == Lib.old(n)", "old")
+        isPlain("  val a = old(n)", "old")
+      }
+
+      "an ensure clause covers its continuation lines and ends at the body" in {
+        isKeyword("  ensure n > 0\n    and n == old(n) + 1\n  n", "old")
+        isKeyword("  ensure result match\n    Some(x) -> x == old(n)\n    None -> true\n  n", "old")
+        isPlain("  ensure n > 0\n  old(n)", "old")
+        isPlain("  ensure n > 0\n\n  old(n)", "old")
+        isPlain("  ensure n > 0\n\nold(n)", "old")
+        val next = tokensOf("avin", "  ensure n > 0\n  require m > 0\n  val k = 1")
+        scopesOf(next, "require") should contain(contract)
+        scopesOf(next, "val") should contain("keyword.declaration.avin")
+      }
+
+      "the message of an ensure clause is still a string with its escapes and holes" in {
+        val toks = tokensOf("avin", "  ensure n > 0, s\"bad\\n $n of ${m}\"")
+        wordScopes(toks, "bad").head should contain("string.quoted.double.interpolated.avin")
+        scopesOf(toks, "\\n") should contain("constant.character.escape.avin")
+        scopesOf(toks, "n") should not be empty
+        toks.filter(_.text == "n").last.scopes should contain("variable.other.interpolated.avin")
+      }
+
+      "within and where follow the base of a type declaration" in {
+        isKeyword("type Percent = int within 0..100", "within")
+        isKeyword("type Small = long within -10..10", "within")
+        isKeyword("type Lower = char within 'a'..'z'", "within")
+        isKeyword("type Half = int within (7 mod 3)..9", "within")
+        isKeyword("type Port = int within 1..65535 where self != 80", "within")
+        isKeyword("type Port = int within 1..65535 where self != 80", "where")
+        isKeyword("type Name = string where not self.isEmpty", "where")
+        isKeyword("private type Name = string\n  where not self.isEmpty", "where")
+        isKeyword("opaque type Port = int within 1..65535", "within")
+      }
+
+      "within and where are ordinary names elsewhere" in {
+        isPlain("within(timeout)", "within")
+        isPlain("f(within = 3)", "within")
+        isPlain("val a = b within c", "within")
+        val member = tokensOf("avin", "type Even = int where self.where")
+        member.filter(_.text.trim == "where").map(_.scopes.contains(contract)) shouldBe Seq(true, false)
+        isPlain("type T = int\nval a = x where y", "where")
+      }
+
+      "distinct and opaque are coloured before type, which keeps its colour and its name's" in {
+        for w <- Seq("distinct", "opaque"); lead <- Seq("", "private ") do
+          val toks = tokensOf("avin", s"$lead$w type Kilograms = real")
+          withClue(s"$lead$w") {
+            wordScopes(toks, w).head should contain("storage.modifier.avin")
+            wordScopes(toks, "type").head should contain("keyword.declaration.avin")
+            wordScopes(toks, "Kilograms").head should contain("entity.name.type.avin")
+            wordScopes(toks, "real").head should contain("support.type.primitive.avin")
+            if lead.nonEmpty then wordScopes(toks, "private").head should contain("storage.modifier.avin")
+          }
+          for code <- Seq(s"val $w = 1", s"  $w(x)", s"  $w + 1") do
+            tokensOf("avin", code).filter(_.text.contains(w)).flatMap(_.scopes) should not contain "storage.modifier.avin"
+      }
+
+      "a plain alias, and the declaration after it, are as before" in {
+        val toks = tokensOf("avin", "type Parsed[T] = Result[T, E]\nmain()\n  val x = 1")
+        wordScopes(toks, "type").head should contain("keyword.declaration.avin")
+        wordScopes(toks, "Parsed").head should contain("entity.name.type.avin")
+        wordScopes(toks, "Result").head should contain("entity.name.type.avin")
+        wordScopes(toks, "main").head should contain("entity.name.function.avin")
+        wordScopes(toks, "val").head should contain("keyword.declaration.avin")
+      }
+
+      "the clause words take the theme's keyword colour on the page" in {
+        val Right(hl) = CodeHighlight.forLanguage("avin"): @unchecked
+        val code      = "distinct type A = real\ntype B = int within 0..9 where self != 3\n  require a\n  ensure b == old(b)"
+        val toks      = hl.tokens(code).flatten
+        for w <- Seq("distinct", "type", "within", "where", "require", "ensure", "old") do
+          withClue(w) { toks.filter(_.text.trim == w).map(hl.categoryOf).distinct shouldBe List("keyword") }
+      }
+    }
+
     "code in a ${…} hole is coloured as code, not as a variable or as the string" - {
       val Right(hl) = CodeHighlight.forLanguage("avin"): @unchecked
       val toks      = hl.tokens("val s = f\"total ${\"#\" repeat n} of ${count + 1}\"").flatten

@@ -282,13 +282,34 @@
           }
         },
         {
-          "comment": "A type alias: `type Parsed[T] = Result[T, ParseError]`; the name is a type, the body is read as types.",
-          "match": "^(\\s*(?:private\\s+)?)(type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
-          "captures": {
-            "1": { "patterns": [{ "include": "#modifier" }] },
-            "2": { "name": "keyword.declaration.avin" },
-            "3": { "name": "entity.name.type.avin" }
-          }
+          "comment": "A type declaration: `type Parsed[T] = Result[T, ParseError]`, and after `distinct` or `opaque`, which are ordinary names anywhere else. The name is a type and the body is read as types. After its base, `within` begins an interval and `where` a predicate; a name in either position elsewhere, `within(3)` or `self.where`, is an ordinary name. The declaration runs on over the deeper lines under it.",
+          "begin": "^(\\s*)(private\\s+)?(?:(distinct|opaque)\\s+)?(type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "beginCaptures": {
+            "2": { "patterns": [{ "include": "#modifier" }] },
+            "3": { "name": "storage.modifier.avin" },
+            "4": { "name": "keyword.declaration.avin" },
+            "5": { "name": "entity.name.type.avin" }
+          },
+          "end": "^(?!\\1\\s|\\s*$)",
+          "patterns": [
+            {
+              "name": "keyword.other.contract.avin",
+              "match": "(?<=\\s)(?:within|where)(?=\\s*$|\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[-A-Za-z0-9_\"'(\\[])"
+            },
+            { "include": "#code" }
+          ]
+        },
+        {
+          "comment": "`ensure` begins a postcondition at the start of a line, before a space and its condition; elsewhere it is an ordinary name. The clause runs on over the deeper lines under it, and only inside it is `old(…)` the value on entry.",
+          "begin": "^(\\s*)(ensure)(?=\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[A-Za-z0-9_\"'(\\[])",
+          "beginCaptures": { "2": { "name": "keyword.other.contract.avin" } },
+          "end": "^(?!\\1\\s|\\s*$)",
+          "patterns": [{ "include": "#postcondition" }]
+        },
+        {
+          "comment": "`require` and `invariant` begin a clause as `ensure` does; `require(x)`, `require = 3` and `self.invariant` are ordinary names.",
+          "match": "^\\s*(require|invariant)(?=\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[A-Za-z0-9_\"'(\\[])",
+          "captures": { "1": { "name": "keyword.other.contract.avin" } }
         },
         {
           "comment": "The names a binding defines, one or a comma list, which may be parenthesized; a constructor pattern's name, followed by `(` or `.`, is not one.",
@@ -329,6 +350,37 @@
             "2": { "name": "entity.name.function.avin" }
           }
         }
+      ]
+    },
+    "postcondition": {
+      "comment": "The code of an `ensure` clause: `old` directly before `(` is a keyword, in the condition and in the holes of its message.",
+      "patterns": [
+        { "name": "keyword.other.contract.avin", "match": "(?<![A-Za-z0-9_.])old(?=\\()" },
+        {
+          "name": "string.quoted.double.interpolated.avin",
+          "begin": "\\b(?!raw\")([A-Za-z_][A-Za-z0-9_]*)(\")(?!\"\")",
+          "beginCaptures": {
+            "1": { "name": "keyword.other.string-prefix.avin" },
+            "2": { "name": "punctuation.definition.string.begin.avin" }
+          },
+          "end": "\"|$",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.avin" } },
+          "patterns": [
+            { "include": "#escape" },
+            {
+              "name": "meta.embedded.expression.avin",
+              "contentName": "meta.embedded.line.avin source.avin",
+              "begin": "\\$\\{",
+              "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.avin" } },
+              "end": "\\}",
+              "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.avin" } },
+              "patterns": [{ "include": "#braces" }, { "include": "#postcondition" }]
+            },
+            { "include": "#holes" },
+            { "include": "#specifier" }
+          ]
+        },
+        { "include": "#code" }
       ]
     },
     "modifier": {

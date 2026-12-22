@@ -52,8 +52,10 @@ is the report's own `<name> ::= …` notation. `go` follows the Go specification
 Reference Manual and `prolog` ISO Prolog with the common Edinburgh built-ins, both colouring the name a
 clause defines; `clojure` colours a special form or core function only where it opens a list, as `lisp`
 does; and `sql` is ISO SQL with the common PostgreSQL, MySQL and SQLite additions, its keywords in any
-letter case. `avin` is a copy of the avin
-repository's own `editors/vscode/syntaxes/avin.tmLanguage.json`. `b` is Thompson and Ritchie's B,
+letter case. `avin` began as a copy of the avin
+repository's own `editors/vscode/syntaxes/avin.tmLanguage.json`; it adds the contract words (`require`,
+`ensure`, `old(…)`, `invariant`, `within`, `where`, `distinct type`, `opaque type`), and colours a plain name
+in a `${…}` hole as plain. `b` is Thompson and Ritchie's B,
 after Ken Thompson's *Users' Reference to B* (1972) and Brian Kernighan's *A Tutorial
 Introduction to the Language B*: its character constants hold up to four characters in single
 quotes, and both they and strings take B's `*` escapes (`*n *t *0 *e *( *) ** *' *"`).
