@@ -866,6 +866,369 @@ class CodeTests extends AnyFreeSpec with Matchers:
     }
   }
 
+  /** No scope but the grammar's own on any token that is `word` once trimmed. */
+  private def plain(lang: String, toks: Seq[HlToken], word: String) =
+    wordScopes(toks, word).flatten.filterNot(_ == s"source.$lang") shouldBe empty
+
+  private def anyHas(toks: Seq[HlToken], text: String, scope: String) =
+    withClue(s"'$text' as $scope: ") {
+      toks.filter(_.text == text).exists(_.scopes.contains(scope)) shouldBe true
+    }
+
+  "go" - {
+    val src =
+      """package main
+        |
+        |import "fmt"
+        |
+        |// Dist is the distance between two points.
+        |func (p *Point) Dist(q Point) float64 {
+        |	return math.Sqrt(dx*dx + dy*dy)
+        |}
+        |
+        |type Point struct{ X, Y int }
+        |
+        |func main() {
+        |	ch := make(chan int)
+        |	s := `raw \n`
+        |	r := '\n'
+        |	fmt.Printf("%d items\n", len(xs))
+        |	for i := range xs {
+        |		if x != nil {
+        |			break
+        |		}
+        |	}
+        |}""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("go")
+      ownLoadWarnings("go") shouldBe empty
+    }
+
+    "colours declarations, keywords, predeclared names and calls" in {
+      val toks = tokensOf("go", src)
+      scopesOf(toks, "package") should contain("keyword.other.go")
+      scopesOf(toks, "main") should contain("entity.name.namespace.go")
+      anyHas(toks, "main", "entity.name.function.go")
+      scopesOf(toks, "Dist") should contain("entity.name.function.go")
+      anyHas(toks, "Point", "entity.name.type.go")
+      scopesOf(toks, "float64") should contain("storage.type.go")
+      scopesOf(toks, "Sqrt") should contain("entity.name.function.call.go")
+      scopesOf(toks, "chan") should contain("keyword.other.go")
+      scopesOf(toks, "make") should contain("support.function.builtin.go")
+      scopesOf(toks, "len") should contain("support.function.builtin.go")
+      scopesOf(toks, "range") should contain("keyword.control.go")
+      scopesOf(toks, "nil") should contain("constant.language.go")
+      scopesOf(toks, ":=") should contain("keyword.operator.go")
+      toks.find(_.text.contains("Dist is")).get.scopes should contain("comment.line.double-slash.go")
+    }
+
+    "reads interpreted, raw and rune literals" in {
+      val toks = tokensOf("go", src)
+      scopesOf(toks, "fmt") should contain("string.quoted.double.go")
+      val raw = toks.find(_.text.contains("raw")).get
+      raw.scopes should contain("string.quoted.raw.go")
+      raw.text should include("\\n") // a raw string has no escapes
+      anyHas(toks, "\\n", "constant.character.escape.go")
+      toks.filter(_.text == "\\n").exists(_.scopes.contains("string.quoted.single.go")) shouldBe true
+      scopesOf(toks, "%d") should contain("constant.other.placeholder.go")
+    }
+
+    "reads every number form, and leaves a keyword inside a longer name plain" in {
+      val toks = tokensOf("go", "ifx := 0x1F + 0o17 + 0b101 + 1_000 + 2.5e-3i + .5 + rangeOf + nilable")
+      for n <- Seq("0x1F", "0o17", "0b101", "1_000", "2.5e-3i", ".5") do scopesOf(toks, n) should contain("constant.numeric.go")
+      for n <- Seq("ifx", "rangeOf", "nilable") do plain("go", toks, n)
+    }
+  }
+
+  "rust" - {
+    val src =
+      """//! A point.
+        |#[derive(Debug, Clone)]
+        |pub struct Point<'a> { name: &'a str, x: f64 }
+        |
+        |impl<'a> Point<'a> {
+        |    pub fn new(name: &'a str) -> Self { Self { name, x: 0.0 } }
+        |}
+        |
+        |fn main() {
+        |    let mut v: Vec<i32> = vec![1, 2, 3];
+        |    let s = r#"raw "quoted" \n"#;
+        |    let c = '\n';
+        |    println!("{} and {:>8.2}", v.len(), 1.5f32);
+        |    match v.first() { Some(n) => {}, None => {} }
+        |    /* outer /* inner */ still */
+        |    let m = std::cmp::max(1u8, 2);
+        |}""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("rust")
+      ownLoadWarnings("rust") shouldBe empty
+    }
+
+    "colours declarations, keywords, types, macros and calls" in {
+      val toks = tokensOf("rust", src)
+      scopesOf(toks, "struct") should contain("keyword.other.rust")
+      scopesOf(toks, "Point") should contain("entity.name.type.rust")
+      scopesOf(toks, "new") should contain("entity.name.function.rust")
+      scopesOf(toks, "main") should contain("entity.name.function.rust")
+      scopesOf(toks, "Self") should contain("variable.language.self.rust")
+      scopesOf(toks, "mut") should contain("keyword.other.rust")
+      scopesOf(toks, "match") should contain("keyword.control.rust")
+      scopesOf(toks, "i32") should contain("storage.type.rust")
+      scopesOf(toks, "Vec") should contain("entity.name.type.rust")
+      scopesOf(toks, "vec!") should contain("entity.name.function.macro.rust")
+      scopesOf(toks, "println!") should contain("entity.name.function.macro.rust")
+      scopesOf(toks, "len") should contain("entity.name.function.call.rust")
+      scopesOf(toks, "max") should contain("entity.name.function.call.rust")
+      scopesOf(toks, "std") should contain("entity.name.namespace.rust")
+      scopesOf(toks, "Some") should contain("constant.language.rust")
+      scopesOf(toks, "->") should contain("keyword.operator.rust")
+      toks.find(_.text.contains("derive")).get.scopes should contain("meta.attribute.rust")
+      toks.find(_.text.contains("A point")).get.scopes should contain("comment.line.documentation.rust")
+    }
+
+    "tells a lifetime from a character, and reads raw strings and nested comments" in {
+      val toks = tokensOf("rust", src)
+      scopesOf(toks, "'a") should contain("storage.modifier.lifetime.rust")
+      toks.filter(_.text == "\\n").exists(_.scopes.contains("string.quoted.single.rust")) shouldBe true
+      val raw = toks.find(_.text.contains("quoted")).get
+      raw.scopes should contain("string.quoted.raw.rust")
+      raw.text should include("\\n")
+      toks.find(_.text.contains("still")).get.scopes should contain("comment.block.rust")
+      scopesOf(toks, "{:>8.2}") should contain("constant.other.placeholder.rust")
+    }
+
+    "reads typed numbers, and leaves a keyword inside a longer name plain" in {
+      val toks = tokensOf("rust", "let fnx = 1.5f32 + 1u8 + 0xFF_u32 + 1_000 + 0b1010 + matcher + selfish;")
+      for n <- Seq("1.5f32", "1u8", "1_000", "0b1010") do scopesOf(toks, n) should contain("constant.numeric.rust")
+      for n <- Seq("fnx", "matcher", "selfish") do plain("rust", toks, n)
+    }
+  }
+
+  "erlang" - {
+    val src =
+      """-module(ring).
+        |-export([start/1]).
+        |-record(point, {x = 0, y = 0}).
+        |
+        |%% start a ring of N processes
+        |start(N) when N > 0 ->
+        |    Pids = [spawn(fun() -> loop(self()) end) || _ <- lists:seq(1, N)],
+        |    io:format("~p pids~n", [length(Pids)]),
+        |    P = #point{x = 1},
+        |    C = $a,
+        |    case N rem 2 of
+        |        0 -> ok;
+        |        _ -> {error, 'Odd one', 16#FF, ?MODULE}
+        |    end.""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("erlang")
+      ownLoadWarnings("erlang") shouldBe empty
+    }
+
+    "colours attributes, the function a clause defines, variables and calls" in {
+      val toks = tokensOf("erlang", src)
+      toks.find(_.text.contains("module")).get.scopes should contain("keyword.other.attribute.erlang")
+      anyHas(toks, "start", "entity.name.function.erlang")
+      scopesOf(toks, "when") should contain("keyword.control.erlang")
+      scopesOf(toks, "N") should contain("variable.other.erlang")
+      scopesOf(toks, "Pids") should contain("variable.other.erlang")
+      scopesOf(toks, "spawn") should contain("support.function.builtin.erlang")
+      scopesOf(toks, "fun") should contain("keyword.control.erlang")
+      scopesOf(toks, "loop") should contain("entity.name.function.call.erlang")
+      scopesOf(toks, "lists") should contain("entity.name.namespace.erlang")
+      scopesOf(toks, "seq") should contain("entity.name.function.call.erlang")
+      scopesOf(toks, "rem") should contain("keyword.operator.word.erlang")
+      scopesOf(toks, "ok") should contain("constant.language.erlang")
+      scopesOf(toks, "->") should contain("keyword.operator.erlang")
+      toks.find(_.text.contains("start a ring")).get.scopes should contain("comment.line.percentage.erlang")
+    }
+
+    "reads strings, format directives, characters, records, macros and radix numbers" in {
+      val toks = tokensOf("erlang", src)
+      scopesOf(toks, "~p") should contain("constant.other.placeholder.erlang")
+      scopesOf(toks, "~n") should contain("constant.other.placeholder.erlang")
+      scopesOf(toks, "$a") should contain("constant.character.erlang")
+      anyHas(toks, "point", "entity.name.type.record.erlang")
+      scopesOf(toks, "?MODULE") should contain("entity.name.function.macro.erlang")
+      scopesOf(toks, "16#FF") should contain("constant.numeric.erlang")
+      toks.find(_.text.contains("Odd one")).get.scopes should contain("constant.other.symbol.quoted.erlang")
+    }
+
+    "leaves a plain atom and a keyword inside a longer name plain" in {
+      val toks = tokensOf("erlang", "f() -> {whenever, ender, funny, okay}.")
+      for n <- Seq("whenever", "ender", "funny", "okay") do plain("erlang", toks, n)
+    }
+  }
+
+  "prolog" - {
+    val src =
+      """:- module(family, [parent/2]).
+        |% facts
+        |parent(tom, bob).
+        |ancestor(X, Y) :- parent(X, Y).
+        |ancestor(X, Y) :- parent(X, Z), ancestor(Z, Y).
+        |len([], 0).
+        |len([_|T], N) :- len(T, N0), N is N0 + 1, !.
+        |greet :- format("Hello ~w~n", ['World']), \+ fail.
+        |code(C) :- C = 0'a, X == 'it''s'.""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("prolog")
+      ownLoadWarnings("prolog") shouldBe empty
+    }
+
+    "colours directives, the predicate a clause defines, goals and variables" in {
+      val toks = tokensOf("prolog", src)
+      scopesOf(toks, ":-") should contain("keyword.operator.directive.prolog")
+      scopesOf(toks, "module") should contain("keyword.other.directive.prolog")
+      anyHas(toks, "parent", "entity.name.function.prolog")
+      anyHas(toks, "parent", "entity.name.function.call.prolog")
+      anyHas(toks, "ancestor", "entity.name.function.prolog")
+      anyHas(toks, "greet", "entity.name.function.prolog")
+      anyHas(toks, ":-", "keyword.control.prolog")
+      scopesOf(toks, "X") should contain("variable.other.prolog")
+      scopesOf(toks, "_") should contain("variable.other.prolog")
+      scopesOf(toks, "is") should contain("keyword.operator.word.prolog")
+      scopesOf(toks, "!") should contain("keyword.control.prolog")
+      scopesOf(toks, "\\+") should contain("keyword.control.prolog")
+      scopesOf(toks, "fail") should contain("constant.language.prolog")
+      scopesOf(toks, "format") should contain("support.function.builtin.prolog")
+      toks.find(_.text.contains("facts")).get.scopes should contain("comment.line.percentage.prolog")
+    }
+
+    "reads strings, quoted atoms with doubled quotes, format directives and character codes" in {
+      val toks = tokensOf("prolog", src)
+      scopesOf(toks, "~w~n") should contain("constant.other.placeholder.prolog")
+      scopesOf(toks, "0'a") should contain("constant.numeric.prolog")
+      // the doubled quote is a quote inside the atom, not its end followed by a second atom
+      scopesOf(toks, "''") should contain("constant.character.escape.prolog")
+      scopesOf(toks, "s'") should contain("string.quoted.single.prolog")
+      toks.find(_.text.contains("World")).get.scopes should contain("string.quoted.single.prolog")
+      toks.find(_.text.contains("Hello")).get.scopes should contain("string.quoted.double.prolog")
+    }
+
+    "leaves a plain atom and a keyword inside a longer name plain" in {
+      val toks = tokensOf("prolog", "f :- g(tom, isotope, failing, notable).")
+      for n <- Seq("tom", "isotope", "failing", "notable") do plain("prolog", toks, n)
+    }
+  }
+
+  "clojure" - {
+    val src =
+      """(ns example.core
+        |  (:require [clojure.string :as str]))
+        |
+        |;; greet someone
+        |(defn greet
+        |  "Say hello."
+        |  [name]
+        |  (println (str "Hello, " name "!")))
+        |
+        |(def ^:private limit 10)
+        |(defrecord Point [x y])
+        |
+        |(let [xs (map inc (range 10)) r #"\d+" c \a]
+        |  (if-let [n (first xs)] (* n 22/7) nil))
+        |
+        |#_(ignored form)
+        |(defn- helper [m] (assoc m :k 0xFF))""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("clojure")
+      ownLoadWarnings("clojure") shouldBe empty
+    }
+
+    "colours def forms, the names they define, special forms and core functions" in {
+      val toks = tokensOf("clojure", src)
+      scopesOf(toks, "ns") should contain("keyword.control.definition.clojure")
+      scopesOf(toks, "example.core") should contain("entity.name.namespace.clojure")
+      scopesOf(toks, "defn") should contain("keyword.control.definition.clojure")
+      scopesOf(toks, "greet") should contain("entity.name.function.clojure")
+      scopesOf(toks, "limit") should contain("variable.other.definition.clojure")
+      scopesOf(toks, "Point") should contain("entity.name.type.clojure")
+      scopesOf(toks, "helper") should contain("entity.name.function.clojure")
+      scopesOf(toks, "let") should contain("keyword.control.clojure")
+      scopesOf(toks, "if-let") should contain("keyword.control.clojure")
+      scopesOf(toks, "println") should contain("support.function.clojure")
+      scopesOf(toks, "map") should contain("support.function.clojure")
+      scopesOf(toks, ":require") should contain("constant.other.keyword.clojure")
+      scopesOf(toks, ":k") should contain("constant.other.keyword.clojure")
+      scopesOf(toks, "nil") should contain("constant.language.clojure")
+      toks.find(_.text.contains("greet someone")).get.scopes should contain("comment.line.semicolon.clojure")
+    }
+
+    "reads strings, regexes, characters, ratios, radix numbers and the discard marker" in {
+      val toks = tokensOf("clojure", src)
+      toks.find(_.text.contains("Say hello")).get.scopes should contain("string.quoted.double.clojure")
+      scopesOf(toks, "\\d") should contain("string.regexp.clojure")
+      scopesOf(toks, "\\a") should contain("constant.character.clojure")
+      scopesOf(toks, "22/7") should contain("constant.numeric.clojure")
+      scopesOf(toks, "0xFF") should contain("constant.numeric.clojure")
+      scopesOf(toks, "#_") should contain("comment.other.discard.clojure")
+    }
+
+    "colours a form's name only where it opens a list, and only when the whole symbol matches" in {
+      val toks = tokensOf("clojure", "(if-letx 1) (mapper 2) (defn2 3) [map] [let]")
+      for n <- Seq("if-letx", "mapper", "defn2", "map", "let") do plain("clojure", toks, n)
+    }
+  }
+
+  "sql" - {
+    val src =
+      """-- the orders table
+        |CREATE TABLE IF NOT EXISTS orders (
+        |  id SERIAL PRIMARY KEY,
+        |  customer_name VARCHAR(100) NOT NULL,
+        |  total NUMERIC(10, 2) DEFAULT 0.00
+        |);
+        |select o.id, count(*) as n, coalesce(total, 0)
+        |from orders o left join "Order Items" i on i.order_id = o.id
+        |where o.customer_name like 'O''Brien%' and total >= $1
+        |group by o.id order by n desc;
+        |/* done */""".stripMargin
+
+    "is bundled, and the engine compiles every pattern in it" in {
+      CodeHighlight.availableLanguages should contain("sql")
+      ownLoadWarnings("sql") shouldBe empty
+    }
+
+    "colours the name a CREATE defines, keywords in either case, types and functions" in {
+      val toks = tokensOf("sql", src)
+      toks.find(_.text.contains("CREATE")).get.scopes should contain("keyword.other.ddl.sql")
+      scopesOf(toks, "orders") should contain("entity.name.type.sql")
+      scopesOf(toks, "SERIAL") should contain("storage.type.sql")
+      scopesOf(toks, "VARCHAR") should contain("storage.type.sql")
+      scopesOf(toks, "PRIMARY") should contain("keyword.other.ddl.sql")
+      scopesOf(toks, "NULL") should contain("constant.language.sql")
+      scopesOf(toks, "select") should contain("keyword.other.dml.sql")
+      scopesOf(toks, "from") should contain("keyword.other.dml.sql")
+      scopesOf(toks, "desc") should contain("keyword.other.dml.sql")
+      scopesOf(toks, "like") should contain("keyword.operator.word.sql")
+      scopesOf(toks, "count") should contain("support.function.sql")
+      scopesOf(toks, "coalesce") should contain("support.function.sql")
+      scopesOf(toks, ">=") should contain("keyword.operator.sql")
+      toks.find(_.text.contains("orders table")).get.scopes should contain("comment.line.double-dash.sql")
+      toks.find(_.text.contains("done")).get.scopes should contain("comment.block.sql")
+    }
+
+    "reads strings with doubled quotes, quoted identifiers, numbers and parameters" in {
+      val toks = tokensOf("sql", src)
+      scopesOf(toks, "''") should contain("constant.character.escape.sql")
+      toks.find(_.text.contains("Brien")).get.scopes should contain("string.quoted.single.sql")
+      scopesOf(toks, "\"Order Items\"") should contain("variable.other.quoted.sql")
+      scopesOf(toks, "0.00") should contain("constant.numeric.sql")
+      scopesOf(toks, "$1") should contain("variable.parameter.sql")
+    }
+
+    "leaves a keyword inside a longer name plain" in {
+      val toks = tokensOf("sql", "SELECT selected, order_id, endpoint, nullable FROM t")
+      for n <- Seq("selected", "order_id", "endpoint", "nullable") do plain("sql", toks, n)
+    }
+  }
+
   "the print theme" - {
     val source = "val s = \"hi\" // note"
 

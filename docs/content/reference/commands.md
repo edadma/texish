@@ -583,7 +583,7 @@ penalties, and so on).
 |---------|--------|
 | `\verb<delim>…<delim>` | inline verbatim: the char after `\verb` delimits, the text is set literally in monospace |
 | `\code[language]{…}` | a code listing in the code face; `[language]` syntax-highlights it (see the code environment for unbalanced braces) |
-| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, `.lsp` and `.cl` `lisp`, `.f`, `.for`, `.f77` and `.f90` `fortran`, `.hs` `haskell`, `.sml`, `.sig` and `.fun` `sml`, `.st` `smalltalk`, `.sim` `simula`, `.alg` and `.a60` `algol`, and `.bnf` `bnf` |
+| `\codefile lang:L lines:A-B region:R {path}` | a code listing read from a file, set as `\code` sets one; the language defaults to the file's extension when a grammar of that name exists (else plain) — `.py` is `python`, `.sh` `bash`, `.sc` `scala`, `.h` `c`, `.scm`, `.ss` and `.sld` `scheme`, `.lsp` and `.cl` `lisp`, `.f`, `.for`, `.f77` and `.f90` `fortran`, `.hs` `haskell`, `.sml`, `.sig` and `.fun` `sml`, `.st` `smalltalk`, `.sim` `simula`, `.alg` and `.a60` `algol`, `.bnf` `bnf`, `.sql` `sql`, `.pl`, `.pro` and `.prolog` `prolog`, `.erl` and `.hrl` `erlang`, `.go` `go`, `.rs` `rust`, and `.clj`, `.cljs`, `.cljc` and `.edn` `clojure` |
 | `\verbatimfile lines:A-B region:R {path}` | a file set plain in the typewriter face, as the `verbatim` environment sets its body — in the same `verbatim…` listing style, not `code…` — for a program's output |
 
 `\codefile` and `\verbatimfile` resolve a relative path against the directory of the file that
@@ -624,8 +624,8 @@ grey is light enough to break up on the press. The bold and italic are JetBrains
 an installation without the font tree has only the regular and bold cuts compiled in, and there a
 comment falls back to upright grey.
 
-texish bundles TextMate grammars for `algol` (ALGOL 60), `avin`, `b`, `bash`, `bnf` (Backus–Naur form, as the ALGOL 60 report writes it), `c`, `fortran`, `haskell`, `java`, `json`, `lisp` (Common Lisp), `python`, `scala`,
-`scheme`, `simula`, `smalltalk`, `sml` (Standard ML), `sysl` and
+texish bundles TextMate grammars for `algol` (ALGOL 60), `avin`, `b`, `bash`, `bnf` (Backus–Naur form, as the ALGOL 60 report writes it), `c`, `clojure`, `erlang`, `fortran`, `go`, `haskell`, `java`, `json`, `lisp` (Common Lisp), `prolog`, `python`, `rust`, `scala`,
+`scheme`, `simula`, `smalltalk`, `sml` (Standard ML), `sql`, `sysl` and
 `texish` — `b` being Thompson and Ritchie's language before C, with its `*n`-style escapes. Any other
 language is highlighted by putting its grammar, named `<language>.tmLanguage.json`, beside the
 document — or in a `grammars/` folder under the installation or `$TEXISHHOME`. A file found there

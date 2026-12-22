@@ -1,0 +1,191 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Rust, after The Rust Reference: line, doc and nested block comments, strings, raw strings, byte strings and",
+    "characters with their escapes, lifetimes, attributes, macro invocations, the names fn, struct, enum, trait, type,",
+    "mod and impl bind, the primitive types, and the keywords. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Rust",
+  "scopeName": "source.rust",
+  "fileTypes": ["rs"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#attribute" },
+    { "include": "#raw-string" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#lifetime" },
+    { "include": "#declaration" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#type" },
+    { "include": "#number" },
+    { "include": "#macro" },
+    { "include": "#call" },
+    { "include": "#path" },
+    { "include": "#name" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.documentation.rust", "match": "//[/!].*$" },
+        { "name": "comment.line.double-slash.rust", "match": "//.*$" },
+        { "include": "#block-comment" }
+      ]
+    },
+    "block-comment": {
+      "comment": "/* … */ nests in Rust.",
+      "name": "comment.block.rust",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "patterns": [ { "include": "#block-comment" } ]
+    },
+    "attribute": {
+      "comment": "#[derive(Debug)], #![allow(unused)].",
+      "name": "meta.attribute.rust",
+      "begin": "#!?\\[",
+      "end": "\\]",
+      "patterns": [ { "include": "#string" }, { "include": "#attribute-brackets" } ]
+    },
+    "attribute-brackets": {
+      "begin": "\\[",
+      "end": "\\]",
+      "patterns": [ { "include": "#string" }, { "include": "#attribute-brackets" } ]
+    },
+    "raw-string": {
+      "comment": "r\"…\", r#\"…\"#, br\"…\": no escapes; the closing quote needs as many #s as the opening one.",
+      "name": "string.quoted.raw.rust",
+      "begin": "\\b(b?r)(#*)\"",
+      "end": "\"\\2",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.rust" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.rust" } }
+    },
+    "string": {
+      "name": "string.quoted.double.rust",
+      "begin": "\\b[bc]?\"|\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.rust" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.rust" } },
+      "patterns": [ { "include": "#escape" }, { "include": "#format" } ]
+    },
+    "escape": {
+      "name": "constant.character.escape.rust",
+      "match": "\\\\(?:[nrt\\\\0'\"]|x[0-7][0-9A-Fa-f]|u\\{[0-9A-Fa-f_]{1,6}\\}|$)"
+    },
+    "format": {
+      "comment": "A format! placeholder: {}, {0}, {name}, {:>8.2}, {x:?}; {{ and }} are escaped braces.",
+      "name": "constant.other.placeholder.rust",
+      "match": "\\{\\{|\\}\\}|\\{[A-Za-z0-9_]*(?::[^{}\"]*)?\\}"
+    },
+    "character": {
+      "comment": "'a', '\\n', b'x'. A lone ' before a name is a lifetime instead.",
+      "name": "string.quoted.single.rust",
+      "match": "\\bb?'(?:\\\\(?:[nrt\\\\0'\"]|x[0-7][0-9A-Fa-f]|u\\{[0-9A-Fa-f_]{1,6}\\})|[^'\\\\])'|(?<![A-Za-z0-9_])'(?:\\\\(?:[nrt\\\\0'\"]|x[0-7][0-9A-Fa-f]|u\\{[0-9A-Fa-f_]{1,6}\\})|[^'\\\\])'",
+      "captures": { "0": { "patterns": [ { "include": "#escape" } ] } }
+    },
+    "lifetime": {
+      "comment": "'a, 'static, '_.",
+      "name": "storage.modifier.lifetime.rust",
+      "match": "'[A-Za-z_][A-Za-z0-9_]*(?!')"
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "comment": "fn f, with any qualifiers before it: the name declared is a function's.",
+          "match": "(?<![A-Za-z0-9_])(fn)[ \\t]+(r#)?([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.rust" },
+            "3": { "name": "entity.name.function.rust" }
+          }
+        },
+        {
+          "comment": "struct S, enum E, union U, trait T, type T: the name declared is a type's.",
+          "match": "(?<![A-Za-z0-9_])(struct|enum|union|trait|type)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.rust" },
+            "2": { "name": "entity.name.type.rust" }
+          }
+        },
+        {
+          "comment": "mod m: the name declared is a module's.",
+          "match": "(?<![A-Za-z0-9_])(mod)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.rust" },
+            "2": { "name": "entity.name.namespace.rust" }
+          }
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.rust",
+          "match": "(?<![A-Za-z0-9_])(?:async|await|break|continue|else|for|if|in|loop|match|return|while|yield)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "keyword.other.rust",
+          "match": "(?<![A-Za-z0-9_])(?:as|const|crate|dyn|enum|extern|fn|impl|let|mod|move|mut|pub|ref|static|struct|super|trait|type|union|unsafe|use|where)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "variable.language.self.rust",
+          "match": "(?<![A-Za-z0-9_])(?:self|Self)(?![A-Za-z0-9_])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.rust",
+      "match": "(?<![A-Za-z0-9_])(?:true|false|None|Some|Ok|Err)(?![A-Za-z0-9_])"
+    },
+    "type": {
+      "patterns": [
+        {
+          "comment": "The primitive types.",
+          "name": "storage.type.rust",
+          "match": "(?<![A-Za-z0-9_])(?:bool|char|str|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64)(?![A-Za-z0-9_])"
+        },
+        {
+          "comment": "A capitalised name is a type, a trait or an enum variant: Vec, String, Option, Ordering::Less.",
+          "name": "entity.name.type.rust",
+          "match": "(?<![A-Za-z0-9_])[A-Z][A-Za-z0-9_]*(?![A-Za-z0-9_!])"
+        }
+      ]
+    },
+    "number": {
+      "comment": "Decimal, 0x, 0o, 0b with _ separators, floats with exponents, and an optional type suffix: 1u8, 2.5f32.",
+      "name": "constant.numeric.rust",
+      "match": "(?<![A-Za-z0-9_.])(?:0x[0-9A-Fa-f_]+|0o[0-7_]+|0b[01_]+|[0-9][0-9_]*(?:\\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9_]+)?)(?:[iu](?:8|16|32|64|128|size)|f32|f64)?(?![A-Za-z0-9_])"
+    },
+    "macro": {
+      "comment": "println!, vec!, assert_eq!: a macro invocation.",
+      "name": "entity.name.function.macro.rust",
+      "match": "[A-Za-z_][A-Za-z0-9_]*!(?!=)"
+    },
+    "call": {
+      "comment": "A name followed by ( is a call, so v.push( and String::from( colour the name called.",
+      "match": "([a-z_][A-Za-z0-9_]*)(?=[ \\t]*(?:::<[^>]*>)?\\()",
+      "captures": { "1": { "name": "entity.name.function.call.rust" } }
+    },
+    "path": {
+      "comment": "std::io: a lowercase path segment before :: is a module.",
+      "match": "([a-z_][A-Za-z0-9_]*)(?=::)",
+      "captures": { "1": { "name": "entity.name.namespace.rust" } }
+    },
+    "name": {
+      "comment": "Any other name, taken whole, so a keyword inside a longer name is not one.",
+      "match": "[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "operator": {
+      "comment": "A run of operator characters is one operator: ->, =>, ::, &&, ..=, ?.",
+      "name": "keyword.operator.rust",
+      "match": "\\.\\.=?|[-+*/%&|^<>=!:?@]+"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.rust", "match": "[\\[\\](){}]" },
+        { "name": "punctuation.separator.rust", "match": "[,;.]" }
+      ]
+    }
+  }
+}

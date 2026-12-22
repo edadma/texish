@@ -1,0 +1,152 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Erlang, after the Erlang Reference Manual: % comments, strings with their escapes and io:format directives,",
+    "character literals, quoted and plain atoms, variables, module attributes, the name a function clause defines, the",
+    "remote calls m:f(…), the BIFs, and the reserved words. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Erlang",
+  "scopeName": "source.erlang",
+  "fileTypes": ["erl", "hrl"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#attribute" },
+    { "include": "#definition" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#number" },
+    { "include": "#remote-call" },
+    { "include": "#builtin" },
+    { "include": "#call" },
+    { "include": "#variable" },
+    { "include": "#quoted-atom" },
+    { "include": "#atom" },
+    { "include": "#macro" },
+    { "include": "#record" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.percentage.erlang",
+      "match": "%.*$"
+    },
+    "string": {
+      "name": "string.quoted.double.erlang",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.erlang" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.erlang" } },
+      "patterns": [ { "include": "#escape" }, { "include": "#format" } ]
+    },
+    "escape": {
+      "comment": "\\n, \\t, \\101 (octal), \\x41, \\x{263A}, \\^A (a control character).",
+      "name": "constant.character.escape.erlang",
+      "match": "\\\\(?:[bdefnrstv\\\\'\"]|[0-7]{1,3}|x[0-9A-Fa-f]{2}|x\\{[0-9A-Fa-f]+\\}|\\^[A-Za-z@\\[\\\\\\]^_?])"
+    },
+    "format": {
+      "comment": "An io:format directive: ~p, ~w, ~s, ~n, ~10.2f, ~-8s, ~~.",
+      "name": "constant.other.placeholder.erlang",
+      "match": "~(?:-?[0-9*]+)?(?:\\.[0-9*]*)?(?:\\.[^\\n])?[tl]?[cfegswpWPBX#bxn+i~]"
+    },
+    "character": {
+      "comment": "$a is the character code of a; $\\n of a newline.",
+      "name": "constant.character.erlang",
+      "match": "\\$(?:\\\\(?:[bdefnrstv\\\\'\"]|[0-7]{1,3}|x[0-9A-Fa-f]{2}|x\\{[0-9A-Fa-f]+\\}|\\^[A-Za-z@\\[\\\\\\]^_?])|[^\\\\\\n])"
+    },
+    "attribute": {
+      "comment": "-module(m). -export([f/1]). -record(r, {…}). -define(M, …). -spec, -type, -include: the attribute's name.",
+      "match": "^[ \\t]*(-)[ \\t]*([a-z][A-Za-z0-9_@]*)",
+      "captures": {
+        "1": { "name": "keyword.other.attribute.erlang" },
+        "2": { "name": "keyword.other.attribute.erlang" }
+      }
+    },
+    "definition": {
+      "comment": "A function clause begins at the start of a line with the function's name and its (.",
+      "match": "^([a-z][A-Za-z0-9_@]*|'(?:[^'\\\\]|\\\\.)*')(?=[ \\t]*\\()",
+      "captures": { "1": { "name": "entity.name.function.erlang" } }
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.erlang",
+          "match": "(?<![A-Za-z0-9_@'])(?:after|begin|case|catch|end|fun|if|maybe|of|receive|try|when|else)(?![A-Za-z0-9_@'])"
+        },
+        {
+          "name": "keyword.operator.word.erlang",
+          "match": "(?<![A-Za-z0-9_@'])(?:and|andalso|band|bnot|bor|bsl|bsr|bxor|div|not|or|orelse|rem|xor)(?![A-Za-z0-9_@'])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.erlang",
+      "match": "(?<![A-Za-z0-9_@'])(?:true|false|undefined|ok|error)(?![A-Za-z0-9_@'(:])"
+    },
+    "number": {
+      "comment": "1_000, 2.5e-3, 16#FF, 2#1010.",
+      "name": "constant.numeric.erlang",
+      "match": "(?<![A-Za-z0-9_@])(?:[0-9]{1,2}#[0-9A-Za-z_]+|[0-9][0-9_]*(?:\\.[0-9][0-9_]*(?:[eE][+-]?[0-9]+)?)?)(?![A-Za-z0-9_@])"
+    },
+    "remote-call": {
+      "comment": "lists:map(…), io:format(…): the module is a namespace, the function a call.",
+      "match": "([a-z][A-Za-z0-9_@]*)[ \\t]*(:)[ \\t]*([a-z][A-Za-z0-9_@]*)(?=[ \\t]*\\()",
+      "captures": {
+        "1": { "name": "entity.name.namespace.erlang" },
+        "2": { "name": "punctuation.separator.module.erlang" },
+        "3": { "name": "entity.name.function.call.erlang" }
+      }
+    },
+    "builtin": {
+      "comment": "The auto-imported BIFs a listing is likely to call, coloured only where they are called.",
+      "name": "support.function.builtin.erlang",
+      "match": "(?<![A-Za-z0-9_@':])(?:abs|apply|atom_to_list|binary_to_list|element|erlang|exit|float|hd|integer_to_list|is_atom|is_binary|is_float|is_function|is_integer|is_list|is_map|is_number|is_pid|is_tuple|length|link|list_to_atom|list_to_integer|list_to_tuple|make_ref|map_size|max|min|monitor|node|round|self|setelement|size|spawn|spawn_link|throw|tl|trunc|tuple_size|tuple_to_list)(?=[ \\t]*\\()"
+    },
+    "call": {
+      "comment": "A local call: a lowercase name followed by (.",
+      "match": "([a-z][A-Za-z0-9_@]*)(?=[ \\t]*\\()",
+      "captures": { "1": { "name": "entity.name.function.call.erlang" } }
+    },
+    "variable": {
+      "comment": "A variable begins with a capital or an underscore; _ alone is the anonymous one.",
+      "name": "variable.other.erlang",
+      "match": "(?<![A-Za-z0-9_@])[A-Z_][A-Za-z0-9_@]*"
+    },
+    "quoted-atom": {
+      "name": "constant.other.symbol.quoted.erlang",
+      "begin": "'",
+      "end": "'",
+      "patterns": [ { "include": "#escape" } ]
+    },
+    "atom": {
+      "comment": "A plain atom is a lowercase name; it names itself, so it is left uncoloured like a name.",
+      "match": "[a-z][A-Za-z0-9_@]*"
+    },
+    "macro": {
+      "comment": "?MODULE, ?LINE, ?MY_MACRO: a macro use.",
+      "name": "entity.name.function.macro.erlang",
+      "match": "\\?\\??[A-Za-z_][A-Za-z0-9_@]*"
+    },
+    "record": {
+      "comment": "#point{x = 1}, P#point.x: the record's name.",
+      "match": "(#)([a-z][A-Za-z0-9_@]*|'(?:[^'\\\\]|\\\\.)*')",
+      "captures": {
+        "1": { "name": "keyword.operator.record.erlang" },
+        "2": { "name": "entity.name.type.record.erlang" }
+      }
+    },
+    "operator": {
+      "comment": "->, <-, ||, ++, --, =:=, =/=, =<, >=, !, |, <<, >>, =>, :=.",
+      "name": "keyword.operator.erlang",
+      "match": "->|<-|<=|\\|\\||\\+\\+|--|=:=|=/=|==|/=|=<|>=|<<|>>|=>|:=|::|[-+*/=<>!|#]"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.erlang", "match": "[\\[\\](){}]" },
+        { "name": "punctuation.separator.erlang", "match": "[,;:.]" }
+      ]
+    }
+  }
+}

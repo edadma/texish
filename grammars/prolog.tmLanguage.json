@@ -1,0 +1,149 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Prolog, after ISO/IEC 13211-1 with the common Edinburgh built-ins: % and /* */ comments, quoted atoms, strings,",
+    "0'c character codes, variables, directives, the name a clause's head defines, the control constructs and",
+    "operators. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Prolog",
+  "scopeName": "source.prolog",
+  "fileTypes": ["pl", "pro", "prolog"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#quoted-atom" },
+    { "include": "#number" },
+    { "include": "#directive" },
+    { "include": "#head" },
+    { "include": "#control" },
+    { "include": "#builtin" },
+    { "include": "#constant" },
+    { "include": "#call" },
+    { "include": "#variable" },
+    { "include": "#atom" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.percentage.prolog", "match": "%.*$" },
+        { "comment": "/* … */ does not nest.", "name": "comment.block.prolog", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.prolog",
+          "begin": "\"",
+          "end": "\"(?!\")",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.prolog" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.prolog" } },
+          "patterns": [ { "include": "#escape" }, { "name": "constant.character.escape.prolog", "match": "\"\"" }, { "include": "#format" } ]
+        },
+        {
+          "comment": "`…` is a code list (or a string, by flag).",
+          "name": "string.quoted.other.prolog",
+          "begin": "`",
+          "end": "`",
+          "patterns": [ { "include": "#escape" } ]
+        }
+      ]
+    },
+    "escape": {
+      "comment": "\\n, \\t, \\\\, \\x41\\, \\101\\ (octal), and a backslash before a line break.",
+      "name": "constant.character.escape.prolog",
+      "match": "\\\\(?:[abfnrtve0\\\\'\"`]|x[0-9A-Fa-f]+\\\\|[0-7]+\\\\|$)"
+    },
+    "format": {
+      "comment": "A format/2 directive: ~w, ~a, ~d, ~p, ~q, ~n, ~2f, ~t, ~|, ~+, ~~.",
+      "name": "constant.other.placeholder.prolog",
+      "match": "~(?:[0-9]+|\\*)?[acdDeEfgGiIknNpqrRsStw|+~@]"
+    },
+    "quoted-atom": {
+      "comment": "'it''s': a doubled quote is a quote inside the atom, so the end is a quote not followed by another.",
+      "name": "string.quoted.single.prolog",
+      "begin": "'",
+      "end": "'(?!')",
+      "patterns": [
+        { "include": "#escape" },
+        { "name": "constant.character.escape.prolog", "match": "''" },
+        { "include": "#format" }
+      ]
+    },
+    "number": {
+      "comment": "12, 3.14, 1.0e10, 0x1F, 0o17, 0b101, 0'a (the code of a), 16'FF.",
+      "name": "constant.numeric.prolog",
+      "match": "(?<![A-Za-z0-9_])(?:0'(?:\\\\(?:[abfnrtve0\\\\'\"`]|x[0-9A-Fa-f]+\\\\|[0-7]+\\\\)|''|[^\\\\\\n])|0x[0-9A-Fa-f]+|0o[0-7]+|0b[01]+|[0-9]+'[0-9A-Za-z]+|[0-9][0-9_]*(?:\\.[0-9]+(?:[eE][+-]?[0-9]+)?)?)"
+    },
+    "directive": {
+      "comment": ":- module(m, […]). :- use_module(library(lists)). :- dynamic f/1.",
+      "match": "^[ \\t]*(:-)[ \\t]*([a-z][A-Za-z0-9_]*)?",
+      "captures": {
+        "1": { "name": "keyword.operator.directive.prolog" },
+        "2": { "name": "keyword.other.directive.prolog" }
+      }
+    },
+    "head": {
+      "comment": "A clause begins at the start of a line with the predicate's name: append(…) :- or a fact like parent(tom, bob).",
+      "match": "^([a-z][A-Za-z0-9_]*|'(?:[^'\\\\]|\\\\.|'')*')(?=[ \\t]*(?:\\(|:-|-->|\\.))",
+      "captures": { "1": { "name": "entity.name.function.prolog" } }
+    },
+    "control": {
+      "patterns": [
+        {
+          "comment": ":- (neck), --> (DCG rule), -> (if-then), *-> (soft cut), \\+ (not provable), ! (cut).",
+          "name": "keyword.control.prolog",
+          "match": ":-|-->|\\*->|->|\\\\\\+|!"
+        },
+        {
+          "name": "keyword.control.prolog",
+          "match": "(?<![A-Za-z0-9_])(?:call|catch|throw|findall|bagof|setof|forall|once|ignore|not)(?=[ \\t]*\\()"
+        }
+      ]
+    },
+    "builtin": {
+      "comment": "Built-in predicates a listing is likely to call, coloured where they are called; is is an operator word.",
+      "patterns": [
+        {
+          "name": "keyword.operator.word.prolog",
+          "match": "(?<![A-Za-z0-9_])(?:is|mod|rem|xor|div|rdiv)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "support.function.builtin.prolog",
+          "match": "(?<![A-Za-z0-9_])(?:append|asserta|assertz|assert|atom|atom_chars|atom_codes|atom_length|atom_string|atomic|between|char_code|compound|copy_term|format|functor|arg|integer|is_list|last|length|member|memberchk|msort|nb_getval|nb_setval|nl|nonvar|nth0|nth1|number|number_codes|permutation|read|read_term|retract|retractall|reverse|select|sort|string|sub_atom|succ|sum_list|tab|var|write|writeln|write_canonical|writeq|print|halt|maplist|foldl|keysort|predsort|exclude|include|partition)(?=[ \\t]*\\()"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.prolog",
+      "match": "(?<![A-Za-z0-9_])(?:true|fail|false|halt|nl|listing|repeat)(?![A-Za-z0-9_(])"
+    },
+    "call": {
+      "comment": "Any other goal written with arguments: a name followed by (.",
+      "match": "([a-z][A-Za-z0-9_]*)(?=\\()",
+      "captures": { "1": { "name": "entity.name.function.call.prolog" } }
+    },
+    "variable": {
+      "comment": "A variable begins with a capital or an underscore; _ alone is the anonymous one.",
+      "name": "variable.other.prolog",
+      "match": "(?<![A-Za-z0-9_])[A-Z_][A-Za-z0-9_]*"
+    },
+    "atom": {
+      "comment": "A plain atom is a lowercase name; it names itself, so it is left uncoloured.",
+      "match": "[a-z][A-Za-z0-9_]*"
+    },
+    "operator": {
+      "comment": "A run of symbol characters is one operator: =.., \\==, =:=, =\\=, @<, >=, //, **.",
+      "name": "keyword.operator.prolog",
+      "match": "[-+*/\\\\^<>=~:?@#&$]+|\\|"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.prolog", "match": "[\\[\\](){}]" },
+        { "name": "punctuation.separator.prolog", "match": "[,;]" },
+        { "name": "punctuation.terminator.clause.prolog", "match": "\\." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "SQL, after ISO/IEC 9075 with the common PostgreSQL, MySQL and SQLite additions: -- and /* */ comments, string",
+    "literals with doubled quotes, quoted identifiers, numbers, parameters, the name a CREATE statement defines, the",
+    "data types, aggregate and scalar functions, and the reserved words in any case. Written for texish; no upstream",
+    "grammar is used."
+  ],
+  "name": "SQL",
+  "scopeName": "source.sql",
+  "fileTypes": ["sql", "ddl", "dml"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#quoted-identifier" },
+    { "include": "#create" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#type" },
+    { "include": "#function" },
+    { "include": "#number" },
+    { "include": "#parameter" },
+    { "include": "#name" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.double-dash.sql", "match": "--.*$" },
+        { "name": "comment.line.number-sign.sql", "match": "(?<![A-Za-z0-9_])#(?![>{]).*$" },
+        { "comment": "/* … */.", "name": "comment.block.sql", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "comment": "'it''s': a quote inside is doubled. E'…' (PostgreSQL) also takes backslash escapes.",
+          "name": "string.quoted.single.sql",
+          "begin": "(?<![A-Za-z0-9_$])[EeNnXxBb]'|'",
+          "end": "'(?!')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.sql" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.sql" } },
+          "patterns": [
+            { "name": "constant.character.escape.sql", "match": "''" },
+            { "name": "constant.character.escape.sql", "match": "\\\\." }
+          ]
+        },
+        {
+          "comment": "$$ … $$ and $tag$ … $tag$: PostgreSQL's dollar-quoted body, often a function's code.",
+          "name": "string.quoted.other.dollar.sql",
+          "begin": "(\\$[A-Za-z_]*\\$)",
+          "end": "\\1"
+        }
+      ]
+    },
+    "quoted-identifier": {
+      "patterns": [
+        { "comment": "\"Order Items\", with \"\" for a quote inside.", "name": "variable.other.quoted.sql", "match": "\"(?:[^\"]|\"\")*\"" },
+        { "comment": "`order` (MySQL) and [order] (SQL Server).", "name": "variable.other.quoted.sql", "match": "`[^`]*`" }
+      ]
+    },
+    "create": {
+      "comment": "CREATE [OR REPLACE] [TEMPORARY] TABLE|VIEW|INDEX|FUNCTION|… [IF NOT EXISTS] name: the name created.",
+      "match": "(?<![A-Za-z0-9_])(?i:(create(?:[ \\t]+or[ \\t]+replace)?(?:[ \\t]+(?:temporary|temp|unique|materialized|recursive))*[ \\t]+(?:table|view|index|function|procedure|trigger|schema|database|sequence|type|domain|extension|role|user))((?:[ \\t]+if[ \\t]+not[ \\t]+exists)?)[ \\t]+((?:[A-Za-z_][A-Za-z0-9_$]*\\.)?[A-Za-z_][A-Za-z0-9_$]*|\"(?:[^\"]|\"\")*\"))",
+      "captures": {
+        "1": { "name": "keyword.other.ddl.sql" },
+        "2": { "name": "keyword.other.ddl.sql" },
+        "3": { "name": "entity.name.type.sql" }
+      }
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "comment": "The statements and the clauses that shape a query.",
+          "name": "keyword.other.dml.sql",
+          "match": "(?<![A-Za-z0-9_$])(?i:select|from|where|group|by|having|order|limit|offset|fetch|first|next|rows|row|only|insert|into|values|update|set|delete|merge|using|matched|returning|with|recursive|union|intersect|except|all|distinct|as|on|join|inner|left|right|full|outer|cross|natural|lateral|asc|desc|nulls|last|window|over|partition|range|preceding|following|unbounded|current|filter|within)(?![A-Za-z0-9_$])"
+        },
+        {
+          "comment": "Definition, control and transaction words.",
+          "name": "keyword.other.ddl.sql",
+          "match": "(?<![A-Za-z0-9_$])(?i:create|alter|drop|truncate|table|view|index|function|procedure|trigger|schema|database|sequence|column|constraint|primary|foreign|key|references|unique|check|default|add|rename|to|cascade|restrict|if|exists|temporary|temp|replace|grant|revoke|begin|commit|rollback|savepoint|transaction|returns|language|declare|return|explain|analyze|vacuum|pragma|use|show|describe|auto_increment|autoincrement|generated|always|identity|materialized|do|instead|for|each|execute|after|before|of|deferrable|initially|deferred|immediate)(?![A-Za-z0-9_$])"
+        },
+        {
+          "comment": "Words of an expression.",
+          "name": "keyword.operator.word.sql",
+          "match": "(?<![A-Za-z0-9_$])(?i:and|or|not|in|is|like|ilike|between|similar|escape|case|when|then|else|end|cast|collate|any|some|exists)(?![A-Za-z0-9_$])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.sql",
+      "match": "(?<![A-Za-z0-9_$])(?i:null|true|false|unknown|current_date|current_time|current_timestamp|localtime|localtimestamp|current_user|session_user)(?![A-Za-z0-9_$(])"
+    },
+    "type": {
+      "comment": "Data types, with an optional (n) or (p, s) left to the punctuation and number rules.",
+      "name": "storage.type.sql",
+      "match": "(?<![A-Za-z0-9_$])(?i:bigint|binary|bit|blob|bool|boolean|bytea|char|character|clob|date|datetime|decimal|double|precision|float|int|integer|interval|json|jsonb|money|nchar|numeric|nvarchar|real|serial|bigserial|smallint|smallserial|text|time|timestamp|timestamptz|tinyint|uuid|varbinary|varchar|varying|xml|zone|array)(?![A-Za-z0-9_$])"
+    },
+    "function": {
+      "patterns": [
+        {
+          "comment": "Aggregate and common scalar functions, coloured where they are called.",
+          "name": "support.function.sql",
+          "match": "(?<![A-Za-z0-9_$.])(?i:count|sum|avg|min|max|coalesce|nullif|greatest|least|abs|round|floor|ceil|ceiling|length|char_length|lower|upper|trim|ltrim|rtrim|substring|substr|replace|concat|position|extract|now|date_trunc|to_char|to_date|string_agg|array_agg|json_agg|row_number|rank|dense_rank|lag|lead|first_value|last_value|ntile)(?=[ \\t]*\\()"
+        },
+        {
+          "comment": "Any other name followed by ( is a call.",
+          "match": "([A-Za-z_][A-Za-z0-9_$]*)(?=\\()",
+          "captures": { "1": { "name": "entity.name.function.call.sql" } }
+        }
+      ]
+    },
+    "number": {
+      "name": "constant.numeric.sql",
+      "match": "(?<![A-Za-z0-9_$])(?:0x[0-9A-Fa-f]+|[0-9]+(?:\\.[0-9]*)?(?:[eE][+-]?[0-9]+)?|\\.[0-9]+(?:[eE][+-]?[0-9]+)?)(?![A-Za-z0-9_$])"
+    },
+    "parameter": {
+      "comment": "$1, ?, :name, @name — a bound parameter or a variable.",
+      "name": "variable.parameter.sql",
+      "match": "\\$[0-9]+|(?<![A-Za-z0-9_:])[:@][A-Za-z_][A-Za-z0-9_]*|\\?"
+    },
+    "name": {
+      "comment": "Any other name, taken whole, so a keyword inside a longer name (order_id, selected) is not one.",
+      "match": "[A-Za-z_][A-Za-z0-9_$]*"
+    },
+    "operator": {
+      "comment": "=, <>, !=, <=, >=, ||, ::, ->, ->>, *, and the arithmetic operators.",
+      "name": "keyword.operator.sql",
+      "match": "->>?|::|\\|\\||<>|!=|<=|>=|[-+*/%=<>]"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.sql", "match": "[()\\[\\]]" },
+        { "name": "punctuation.separator.sql", "match": "[,.]" },
+        { "name": "punctuation.terminator.statement.sql", "match": ";" }
+      ]
+    }
+  }
+}

@@ -147,7 +147,8 @@ object CodeFile:
 
   /** Bundled-grammar names for file extensions that differ from the grammar's name (`.c`, `.java`, `.b`, `.avin`
     * and the rest are their grammar's name already). A C header is C; R7RS libraries and R6RS programs are Scheme,
-    * and an ASDF system definition is Common Lisp. */
+    * and an ASDF system definition is Common Lisp. `.pl` is Prolog (texish bundles no Perl grammar), an `.hrl`
+    * header is Erlang, and EDN is Clojure's data notation. */
   private val extensionLanguages = Map(
     "py"  -> "python",
     "sh"  -> "bash",
@@ -173,8 +174,17 @@ object CodeFile:
     "fun" -> "sml",
     "st"  -> "smalltalk",
     "sim" -> "simula",
-    "alg" -> "algol",
-    "a60" -> "algol",
+    "alg"  -> "algol",
+    "a60"  -> "algol",
+    "pl"   -> "prolog",
+    "pro"  -> "prolog",
+    "erl"  -> "erlang",
+    "hrl"  -> "erlang",
+    "rs"   -> "rust",
+    "clj"  -> "clojure",
+    "cljs" -> "clojure",
+    "cljc" -> "clojure",
+    "edn"  -> "clojure",
   )
 
   /** The language a file's extension suggests (`hello.avin` → `avin`, `x.py` → `python`), or "" if it has none. */

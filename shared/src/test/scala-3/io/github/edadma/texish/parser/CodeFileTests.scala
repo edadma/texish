@@ -5,7 +5,7 @@ import java.nio.file.{Files, Paths}
 
 import scala.collection.mutable.ArrayBuffer
 
-import io.github.edadma.texish.{Box, CharBox, CodeFile, Color, HBox, HeadlessTypesetter, ListingStrip, TexishException, Typesetter}
+import io.github.edadma.texish.{Box, CharBox, CodeFile, CodeHighlight, Color, HBox, HeadlessTypesetter, ListingStrip, TexishException, Typesetter}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -147,6 +147,21 @@ class CodeFileTests extends AnyFreeSpec with Matchers:
     "maps Scheme's and Common Lisp's extensions to their grammars" in {
       for ext <- Seq("scm", "ss", "sld", "sls", "sps") do CodeFile.languageFor(s"sicp/gcd.$ext") shouldBe "scheme"
       for ext <- Seq("lisp", "lsp", "cl", "asd") do CodeFile.languageFor(s"src/gcd.$ext") shouldBe "lisp"
+    }
+
+    "maps the extensions of SQL, Prolog, Erlang, Go, Rust and Clojure to their grammars" in {
+      CodeFile.languageFor("db/schema.sql") shouldBe "sql"
+      for ext <- Seq("pl", "pro", "prolog") do CodeFile.languageFor(s"src/family.$ext") shouldBe "prolog"
+      for ext <- Seq("erl", "hrl") do CodeFile.languageFor(s"src/ring.$ext") shouldBe "erlang"
+      CodeFile.languageFor("cmd/main.go") shouldBe "go"
+      CodeFile.languageFor("src/main.rs") shouldBe "rust"
+      for ext <- Seq("clj", "cljs", "cljc", "edn") do CodeFile.languageFor(s"src/core.$ext") shouldBe "clojure"
+    }
+
+    "every extension it maps names a bundled grammar" in {
+      val exts = Seq("py", "sh", "sc", "h", "scm", "lsp", "f90", "hs", "sig", "st", "sim", "alg", "pl", "pro", "erl", "hrl",
+        "rs", "clj", "cljs", "cljc", "edn", "sql", "go")
+      for ext <- exts do CodeHighlight.availableLanguages should contain(CodeFile.languageFor(s"x.$ext"))
     }
   }
 

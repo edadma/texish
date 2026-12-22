@@ -1,0 +1,145 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "information_for_contributors": [
+    "Go, after The Go Programming Language Specification: line and block comments, interpreted and raw strings, rune",
+    "literals with their escapes, the names a func or a type declaration binds, the predeclared types, constants and",
+    "functions, and the keywords. Written for texish; no upstream grammar is used."
+  ],
+  "name": "Go",
+  "scopeName": "source.go",
+  "fileTypes": ["go"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#raw-string" },
+    { "include": "#rune" },
+    { "include": "#declaration" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#type" },
+    { "include": "#builtin" },
+    { "include": "#number" },
+    { "include": "#call" },
+    { "include": "#name" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.double-slash.go", "match": "//.*$" },
+        { "comment": "/* … */ does not nest.", "name": "comment.block.go", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.go",
+      "begin": "\"",
+      "end": "\"|$",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.go" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.go" } },
+      "patterns": [ { "include": "#escape" }, { "include": "#format" } ]
+    },
+    "raw-string": {
+      "comment": "`…` is raw: no escapes, and it may span lines.",
+      "name": "string.quoted.raw.go",
+      "begin": "`",
+      "end": "`",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.go" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.go" } }
+    },
+    "rune": {
+      "name": "string.quoted.single.go",
+      "match": "'(?:\\\\(?:[abfnrtv\\\\'\"]|[0-7]{3}|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})|[^'\\\\])'",
+      "captures": { "0": { "patterns": [ { "include": "#escape" } ] } }
+    },
+    "escape": {
+      "name": "constant.character.escape.go",
+      "match": "\\\\(?:[abfnrtv\\\\'\"]|[0-7]{3}|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})"
+    },
+    "format": {
+      "comment": "A fmt verb: %d, %-8s, %6.2f, %v, %%.",
+      "name": "constant.other.placeholder.go",
+      "match": "%(?:%|[-+# 0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?[vTtbcdoOqxXUeEfFgGsp])"
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "comment": "func f(…), and a method's func (r T) f(…): the name declared is a function's.",
+          "match": "(?<![A-Za-z0-9_])(func)[ \\t]+(?:(\\([^()]*\\))[ \\t]*)?([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])",
+          "captures": {
+            "1": { "name": "keyword.other.go" },
+            "2": { "patterns": [ { "include": "#type" }, { "include": "#name" }, { "include": "#operator" }, { "include": "#punctuation" } ] },
+            "3": { "name": "entity.name.function.go" }
+          }
+        },
+        {
+          "comment": "type T …: the name declared is a type's.",
+          "match": "(?<![A-Za-z0-9_])(type)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])",
+          "captures": {
+            "1": { "name": "keyword.other.go" },
+            "2": { "name": "entity.name.type.go" }
+          }
+        },
+        {
+          "comment": "package p, the clause naming the file's package.",
+          "match": "(?<![A-Za-z0-9_])(package)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])",
+          "captures": {
+            "1": { "name": "keyword.other.go" },
+            "2": { "name": "entity.name.namespace.go" }
+          }
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.go",
+          "match": "(?<![A-Za-z0-9_])(?:break|case|continue|default|defer|else|fallthrough|for|go|goto|if|range|return|select|switch)(?![A-Za-z0-9_])"
+        },
+        {
+          "name": "keyword.other.go",
+          "match": "(?<![A-Za-z0-9_])(?:chan|const|func|import|interface|map|package|struct|type|var)(?![A-Za-z0-9_])"
+        }
+      ]
+    },
+    "constant": {
+      "name": "constant.language.go",
+      "match": "(?<![A-Za-z0-9_.])(?:true|false|nil|iota)(?![A-Za-z0-9_])"
+    },
+    "type": {
+      "comment": "The predeclared types.",
+      "name": "storage.type.go",
+      "match": "(?<![A-Za-z0-9_.])(?:any|bool|byte|comparable|complex64|complex128|error|float32|float64|int|int8|int16|int32|int64|rune|string|uint|uint8|uint16|uint32|uint64|uintptr)(?![A-Za-z0-9_])"
+    },
+    "builtin": {
+      "comment": "The predeclared functions, coloured only where they are called.",
+      "name": "support.function.builtin.go",
+      "match": "(?<![A-Za-z0-9_.])(?:append|cap|clear|close|complex|copy|delete|imag|len|make|max|min|new|panic|print|println|real|recover)(?=[ \\t]*\\()"
+    },
+    "number": {
+      "comment": "Decimal, 0x, 0o, 0b, with _ separators, floats with exponents (p for hex), and a trailing i for imaginary.",
+      "name": "constant.numeric.go",
+      "match": "(?<![A-Za-z0-9_.])(?:0[xX][0-9A-Fa-f_]*(?:\\.[0-9A-Fa-f_]*)?(?:[pP][+-]?[0-9_]+)?|0[oO][0-7_]+|0[bB][01_]+|(?:[0-9][0-9_]*(?:\\.[0-9_]*)?|\\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?)i?(?![A-Za-z0-9_])"
+    },
+    "call": {
+      "comment": "A name followed by ( is a call, so fmt.Println( colours Println.",
+      "match": "([A-Za-z_][A-Za-z0-9_]*)(?=[ \\t]*\\()",
+      "captures": { "1": { "name": "entity.name.function.call.go" } }
+    },
+    "name": {
+      "comment": "Any other name, taken whole, so a keyword inside a longer name is not one.",
+      "match": "[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "operator": {
+      "comment": "A run of operator characters is one operator: :=, <-, &&, ..., &^=.",
+      "name": "keyword.operator.go",
+      "match": "\\.\\.\\.|[-+*/%&|^<>=!:~]+"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.brackets.go", "match": "[\\[\\](){}]" },
+        { "name": "punctuation.separator.go", "match": "[,;.]" }
+      ]
+    }
+  }
+}
