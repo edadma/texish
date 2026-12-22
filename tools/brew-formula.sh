@@ -49,8 +49,15 @@ else
   sha256() { sha256sum; }
 fi
 
+#
+# A pipeline's status is its last command's, so a failed download would go unseen here and be hashed as
+# whatever had arrived: nothing at all, for an asset the release does not carry. Failures are noted in
+# a file, the pipeline running in a subshell, and end the script below.
+FAILED=$(mktemp)
+trap 'rm -f "$FAILED"' EXIT
+
 hash_asset() {
-  curl -fsSL "$BASE/$1" | sha256 | cut -d' ' -f1
+  { curl -fsSL "$BASE/$1" || echo "$1" >> "$FAILED"; } | sha256 | cut -d' ' -f1
 }
 
 echo "$0: hashing the assets of v$V" >&2
@@ -60,7 +67,13 @@ LINUX_X86_64=$(hash_asset "texish-$V-linux-x86_64")
 LINUX_ARM64=$(hash_asset "texish-$V-linux-arm64")
 
 # The share tarball publishes its own checksum beside it, in `sha256sum` format: hash then filename.
-SHARE=$(curl -fsSL "$BASE/texish-$V-share.tar.gz.sha256" | cut -d' ' -f1)
+SHARE=$({ curl -fsSL "$BASE/texish-$V-share.tar.gz.sha256" || echo "texish-$V-share.tar.gz.sha256" >> "$FAILED"; } | cut -d' ' -f1)
+
+if [ -s "$FAILED" ]; then
+  echo "$0: could not download these assets of v$V, so no formula was written:" >&2
+  sed 's/^/  /' "$FAILED" >&2
+  exit 1
+fi
 
 for h in "$MACOS_ARM64" "$LINUX_X86_64" "$LINUX_ARM64" "$SHARE"; do
   case $h in
