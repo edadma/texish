@@ -457,7 +457,7 @@
         {
           "comment": "`in` is a keyword between a loop's or a quantifier's names and what they range over; elsewhere it is an ordinary name, as in `in.skip(at)`, `f(in, x)` and `val in = 1`.",
           "name": "keyword.control.avin",
-          "match": "(?<=[A-Za-z0-9_)\\]]\\s)in(?=\\s+(?:-[A-Za-z0-9_(]|(?!(?:and|or|is|as|mod|rem|div|match|then|else|do|with|in)\\b)[A-Za-z0-9_\"'(\\[{]))"
+          "match": "(?<=[A-Za-z0-9_)\\]]\\s)in(?=\\s+(?:-[A-Za-z0-9_(]|(?!(?:(?:and|or|is|as|mod|rem|div|match|then|else|do|with)\\b|in\\b(?!\\s*[.(\\[])))[A-Za-z0-9_\"'(\\[{]))"
         },
         {
           "comment": "`end` closes a block where it begins a line and the name of what it closes is all that follows, `end while`; elsewhere it is an ordinary name.",

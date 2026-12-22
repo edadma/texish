@@ -271,3 +271,19 @@ class ListingPageSplitTests extends AnyFreeSpec with Matchers:
       if ps.size > 1 then broken += 1
     broken should be > 0
   }
+
+  "on the page, so does one with several empty lines at the break" in {
+    val Seq((top0, foot0, ys0)) = painted(0, 3, identity, ""): @unchecked
+    val (above, below)          = (ys0.head - top0, foot0 - ys0.last)
+    var broken                  = 0
+    for filler <- 400 to 640 by 6 do
+      val ps = painted(filler, 12, _.replace("\n", "\n\n  \n\n"), "")
+      withClue(s"after ${filler}pt of filler, pages paint $ps: ") {
+        ps.map(_._3.size).sum shouldBe 12
+        for (t, f, ys) <- ps do
+          ys.head - t shouldBe above +- 1e-6
+          f - ys.last shouldBe below +- 1e-6
+      }
+      if ps.size > 1 then broken += 1
+    broken should be > 0
+  }

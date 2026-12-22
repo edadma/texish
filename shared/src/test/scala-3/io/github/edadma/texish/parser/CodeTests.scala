@@ -380,6 +380,7 @@ class CodeTests extends AnyFreeSpec with Matchers:
         for code <- Seq("for x in xs", "for (a, b) in pairs do f(a)", "for x in [1, 2]", "for i in -1 ..< n", "  row in 0..<3", "for all x in xs: x > 0", "for c in \"abc\"") do
           withClue(code) { scopesOf(code, "in").head should contain("keyword.control.avin") }
         scopesOf("for x in in.rest", "in").map(_.contains("keyword.control.avin")) shouldBe Seq(true, false)
+        scopesOf("for x in in[2]", "in").map(_.contains("keyword.control.avin")) shouldBe Seq(true, false)
       }
 
       "in is an ordinary name anywhere else" in {

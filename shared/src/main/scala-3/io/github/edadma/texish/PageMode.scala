@@ -210,8 +210,13 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         // Only material fires a break, as in TeX, whose page builder acts when a box arrives rather than on glue or a
         // penalty. A space that overflows the page waits on the list: the break it implies is still found when the
         // next box makes the page overflow (or the page is ended — see settle), but until then an \addpenalty can
-        // still put a no-break above it, which is how an item set below something is kept with it.
-        if !box.isSpace && shippedSize(boxes) > t.getNumber("vsize") then breakPage()
+        // still put a no-break above it, which is how an item set below something is kept with it. An empty line inside
+        // a decorated listing waits too: a break beside it drops it and pads the next line of code, so that line must be
+        // on the list when the break is taken.
+        val waits = box match
+          case s: ListingStrip => s.blank && !s.last
+          case _               => box.isSpace
+        if !waits && shippedSize(boxes) > t.getNumber("vsize") then breakPage()
 
   /** Break the page now if what is on it overflows: a space that overflowed has been left waiting for material (see
     * `add`), and whatever ends the page, or places material by the room left on it, must see the page as that
