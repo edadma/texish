@@ -113,6 +113,53 @@ class MathFenceTests extends AnyFreeSpec with Matchers:
     ex.getMessage should include("one delimiter")
   }
 
+  "\\big and its kin" - {
+    val names = for n <- Seq("big", "Big", "bigg", "Bigg"); s <- Seq("", "l", "r", "m") yield n + s
+
+    "every one of the sixteen sets a bare character, a named delimiter and a braced one" in {
+      for n <- names do
+        val (_, proc) = fixture()
+        withClue(n) {
+          noException should be thrownBy proc.process(s"$$\\$n( x \\$n\\rangle y \\$n{\\lfloor} z \\$n| w \\$n\\{$$")
+        }
+    }
+
+    "the delimiter is one character: the rest of a run is the formula" in {
+      def width(src: String): Double =
+        val t = new HeadlessTypesetter
+        val handler = new TypesetterHandler(t)
+        val proc    = new Processor(handler)
+        registerTypesettingPrimitives(proc, handler)
+        proc.process("\\setbox probe \\hbox{" + src + "}")
+        t.get("probe") match
+          case Some(Value.Native(b: Box)) => b.width
+          case other                      => fail(s"no box: $other")
+      width("$\\bigl(x+y\\bigr)$") shouldBe (width("$\\bigl( x+y \\bigr)$") +- 1e-9)
+      width("$\\bigl(x+y\\bigr)$") should be > width("$\\bigl(\\bigr)$")
+    }
+
+    "the suffix is the class: a relation keeps more space than an opener" in {
+      def width(cmd: String): Double =
+        val t = new HeadlessTypesetter
+        val m = new MathMode(t, base(t), MathStyle.Text)
+        m.addChar('a')
+        m.addNode(MathAtom(cmd match { case "m" => MathClass.Rel; case _ => MathClass.Open }, m.makeBigDelimiter(0x7C, 1)))
+        m.addChar('b')
+        m.result.asInstanceOf[Box].width
+      width("m") should be > width("l")
+    }
+
+    "a null delimiter draws nothing" in {
+      val (_, proc) = fixture()
+      noException should be thrownBy proc.process("$\\bigl. x \\bigr|$")
+    }
+
+    "outside math it is reported as a math-only command" in {
+      val (_, proc) = fixture()
+      (the[TexishException] thrownBy proc.process("\\Bigr)")).getMessage should include("\\Bigr is only allowed in math mode")
+    }
+  }
+
   "a delimiter option reads a bare character or a command name, with or without its backslash" in {
     delimiterNamed("(") shouldBe Some(0x28)
     delimiterNamed("|") shouldBe Some(0x7C)

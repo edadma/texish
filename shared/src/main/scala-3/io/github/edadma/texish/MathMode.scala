@@ -289,6 +289,22 @@ class MathMode(
   def makeFenceAt(codepoint: Int, size: Int): Box =
     new AxisCenteredBox(mathFont.variantAt(codepoint, size), mathFont.axisHeight)
 
+  /** Build a delimiter at one of plain TeX's four fixed sizes, `step` 1 to 4 for `\big`, `\Big`, `\bigg` and
+    * `\Bigg`. Plain TeX defines each as `\left` around an empty strut 8.5, 11.5, 14.5 or 17.5 points tall at 10pt
+    * type; this is that strut, scaled to the current size, measured by TeX's own rule for the height a `\left`
+    * fence must reach — at least 90.1% of twice the strut's larger reach from the axis
+    * (`\delimiterfactor=901`), and short of it by no more than half an em (`\delimitershortfall=5pt`) — 1.08,
+    * 1.62, 2.16 and 2.70 em. The fence is the font's smallest variant that reaches it: with Latin Modern Math,
+    * whose variants step more finely than TeX's cmex, `\big(` is 1.09 em, as LuaTeX sets it with that font. */
+  def makeBigDelimiter(codepoint: Int, step: Int): Box =
+    val em     = mathFont.size
+    val strut  = (0.55 + 0.3 * step) * em
+    val axis   = mathFont.axisHeight
+    val delta  = math.max(strut - axis, axis)
+    val target = math.max(2 * delta * 0.901, 2 * delta - 0.5 * em)
+
+    mathFont.delimiter(codepoint, target)
+
   /** Build a fraction with each parameter chosen explicitly rather than inherited — the general form behind
     * `\frac`'s options, and what `\binom`-like stacks and rule-less or thick-ruled fractions are built from.
     * The operands are expected to have been set at `fracStyle`'s `num`/`denom` styles; the bar thickness, axis

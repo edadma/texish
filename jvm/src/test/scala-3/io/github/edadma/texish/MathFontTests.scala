@@ -224,6 +224,40 @@ class MathFontTests extends AnyFreeSpec with Matchers:
     full.horizontalVariant(0x0302, wideBase.width).width should be > full.glyphBox(0x0302).width
   }
 
+  "\\big, \\Big, \\bigg and \\Bigg each take the smallest parenthesis TeX's rule allows" in {
+    val t      = new Graphics2DTypesetter(dpi = 72)
+    val full   = new MathFont(t, lmmath(t), t.mathTableFor(lmmath(t)))
+    val m      = new MathMode(t, full, MathStyle.Text)
+    val em     = full.size
+    val sizes  = (1 to 4).map(step => m.makeBigDelimiter(0x28, step))
+    val ems    = sizes.map(_.height / em)
+
+    // plain TeX's struts of 8.5, 11.5, 14.5, 17.5pt at 10pt, about an axis of 0.25em, under \delimiterfactor=901:
+    // 1.081, 1.622, 2.162 and 2.703 em; Latin Modern Math's variant list then gives 1.094 em for \big, as LuaTeX does
+    val required = Seq(1.2, 1.8, 2.4, 3.0).map(_ * 0.901)
+    for (got, need) <- ems.zip(required) do
+      got should be >= need - 1e-9
+      got should be < need * 1.25 // the nearest variant up, not a far taller one
+    ems(0) shouldBe (1.094 +- 0.002)
+    sizes.head.height should be > full.glyphBox(0x28).height
+    for b <- sizes do (b.ascent - b.descent) shouldBe (2 * full.axisHeight +- 0.001)
+  }
+
+  "the fixed sizes scale with the type, and a bracket and a bar take the same steps" in {
+    val t = new Graphics2DTypesetter(dpi = 72)
+
+    def heights(size: Double, cp: Int): Seq[Double] =
+      val f  = t.makeFont("lmmath", size, Set.empty)
+      val mf = new MathFont(t, f, t.mathTableFor(f))
+      val m  = new MathMode(t, mf, MathStyle.Text)
+      (1 to 4).map(step => m.makeBigDelimiter(cp, step).height / size)
+
+    heights(20, 0x28).zip(heights(12, 0x28)).foreach((a, b) => a shouldBe (b +- 0.01))
+    for cp <- Seq(0x5B, 0x7C, 0x7B) do
+      val hs = heights(12, cp)
+      hs.sliding(2).foreach(p => p(1) should be > p(0))
+  }
+
   "a stretchy delimiter grows past the base glyph to span a tall target, centred on the axis" in {
     val t    = new Graphics2DTypesetter(dpi = 72)
     val full = new MathFont(t, lmmath(t), t.mathTableFor(lmmath(t)))

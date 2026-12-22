@@ -475,6 +475,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\implies` `\impliedby` `\iff` | spaced implication arrows |
 | `\ldots` `\cdots` `\vdots` `\ddots` `\dots` | ellipses (`\dots` is the low one, as `\ldots`) |
 | `\left( … \right)` | stretchy delimiters, sized to the formula between them |
+| `\big(` `\Big(` `\bigg(` `\Bigg(`, each with `l`, `r` or `m` (`\bigl(` … `\bigr)`, `\bigm\|`) | a delimiter at one of TeX's four fixed sizes, by plain TeX's rule, scaled with the type; the suffix makes it an opener, a closer or a relation, none an ordinary symbol. The delimiter follows bare or braced; `.` draws nothing |
 | `\fence size:<n> class:<open\|close\|rel\|ord> {(}` | a delimiter at a size you choose, for a fence that stands on its own; `size:0` is the plain glyph and each step climbs the font's variants (default `size:1`). The class follows the delimiter unless `class:` overrides it |
 | `\hat` `\vec` `\widehat` | accents |
 | `\overbrace{…}` `\underbrace{…}` | a horizontal brace spanning the content, above or below it; a script on it rides over the brace (`\overbrace{a+b}^{n}`) |

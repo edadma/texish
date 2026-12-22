@@ -316,6 +316,33 @@ private[parser] def registerMathPrimitives(proc: Processor, handler: TypesetterH
     },
   )
 
+  // big, Big, bigg, Bigg and their l/r/m forms - 1 delimiter: a fence at one of plain TeX's four fixed sizes,
+  // \bigl( … \bigr). The delimiter follows bare, as after \left (or braced, \bigl{\langle}); `.` draws nothing. The
+  // suffix gives the atom class as in plain TeX: l an opener, r a closer, m a relation, and none an ordinary atom
+  // — so \bigm| sets with a relation's space either side and \big/ sits close, as a slash should.
+  for (name, step) <- Seq("big" -> 1, "Big" -> 2, "bigg" -> 3, "Bigg" -> 4); (suffix, cls) <- Seq(
+      ""  -> MathClass.Ord,
+      "l" -> MathClass.Open,
+      "r" -> MathClass.Close,
+      "m" -> MathClass.Rel,
+    )
+  do
+    proc.registerPrimitive(
+      name + suffix,
+      new Primitive {
+        def execute(proc: Processor, pos: CharReader): Unit =
+          t.mode match
+            case parent: MathMode =>
+              proc.skipSpaces()
+              val delim = proc.peekToken() match
+                case Token.BeginGroup(_) => readBracedDelimiter(proc, handler, pos)
+                case _                   => readDelimiter(proc, handler, pos)
+
+              delim.foreach(cp => parent.addNode(MathAtom(cls, parent.makeBigDelimiter(cp, step))))
+            case _ => handler.error(s"\\$name$suffix is only allowed in math mode", pos)
+      },
+    )
+
   // overbrace / underbrace - 1 body arg: a horizontal brace spanning the whole argument, above it or below it.
   // Math-mode only; the content is typeset by a nested math mode in the current style and the brace is grown
   // along the font's horizontal variants until it spans the content. The result is an Op atom with its limits

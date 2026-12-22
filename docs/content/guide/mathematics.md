@@ -121,6 +121,15 @@ from the delimiter — an opener keeps none from what follows it, a symmetric fe
 keeps a relation's space on both sides — and `class:open`, `class:close`, `class:rel` or
 `class:ord` overrides that for a fence used against its usual sense.
 
+TeX's four fixed sizes are there too, under TeX's names: `\big`, `\Big`, `\bigg` and `\Bigg`,
+each a step larger, sized by plain TeX's rule and scaled with the type. The delimiter follows bare,
+as after `\left` (`\bigl(`, `\Bigr\rangle`), or braced. The suffix gives the space around it, as
+in TeX: `l` an opener, `r` a closer, `m` a relation (`\bigm|`), and none an ordinary symbol:
+
+```texish
+$\bigl( (a+b)(c+d) \bigr)$    $\Bigl\{ x \Bigm| x > 0 \Bigr\}$
+```
+
 ## Accents
 
 ```texish
