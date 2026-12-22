@@ -1,0 +1,290 @@
+// isbn — the barcode on the back of a book: an EAN-13 symbol with the ISBN printed over it.
+//
+//     \use{isbn}
+//     \isbn{978-1-4028-9462-6}
+//     \isbn[scale:0.8 addon:90000]{978-1-4028-9462-6}
+//     \ean{5901234123457}
+//
+// \isbn takes the number as it is to be printed, hyphens and all, and sets "ISBN …" over the bars and
+// the thirteen digits under them. \ean draws the same symbol for any EAN-13 number, with no line
+// over it. The last digit is a check digit worked out from the other twelve: a number given with all
+// thirteen is checked, and one that does not add up stops the document, since a wrong barcode is
+// found out only once the books are printed. Given twelve, the thirteenth is computed and added.
+//
+// Options ride an optional [key:value …] bracket, and each has a document variable behind it that
+// sets the default for every later call:
+//
+//     scale   (isbnscale)   the magnification, default 1: 113 modules of 0.33mm by 22.85mm of bar.
+//                           The standard allows 0.8 to 2, and 0.8 to 1 is usual on a book
+//     height  (isbnheight)  the length of the bars, any length \calc understands, for a symbol
+//                           shorter than the standard's; empty follows the scale
+//     addon   (isbnaddon)   five digits for the small symbol at the right, which carries the price
+//                           in the book trade: 90000 for no price, 51995 for US$19.95
+//     dark    (isbndark)    the colour of the bars and the text, default black
+//     light   (isbnlight)   the background, default white; light:none for a transparent one
+//
+// The symbol is a \picture whose box includes the quiet zones a scanner needs at either side, so
+// it can be put against anything. In a \backcover it is placed like any other box:
+//
+//     \at anchor:southeast {\calc{coverwidth - 36} 36}{\isbn{978-1-4028-9462-6}}
+
+// ---- Configuration --------------------------------------------------------------
+
+\set isbnscale {1}
+\set isbnheight {}
+\set isbnaddon {}
+\set isbndark {black}
+\set isbnlight {white}
+
+// ---- The digit patterns ------------------------------------------------------------
+// Seven modules to a digit, # dark and . light. The left half of the symbol writes each digit in
+// one of two patterns, L or G, and which digits take which spells the first of the thirteen: it has
+// no bars of its own. The right half is all R.
+
+\set eanL {\seq{...##.# ..##..# ..#..## .####.# .#...## .##...# .#.#### .###.## .##.### ...#.##}}
+\set eanG {\seq{.#..### .##..## ..##.## .#....# ..###.# .###..# ....#.# ..#...# ...#..# ..#.###}}
+\set eanR {\seq{###..#. ##..##. ##.##.. #....#. #.###.. #..###. #.#.... #...#.. #..#... ###.#..}}
+\set eanLead {\seq{LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL}}
+
+// The five-digit add-on has no check digit. Its patterns spell a checksum the same way.
+\set eanFive {\seq{GGLLL GLGLL GLLGL GLLLG LGGLL LLGGL LLLGG LGLGL LGLLG LLGLG}}
+
+\set eanDigit {\map{0 0 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 9 9}}
+\set eanMark {\map{- 1}}
+
+// ---- Reading the number --------------------------------------------------------------
+// The digits are kept one by one in a sequence, never as a number, so a leading 0 is not lost. The
+// star is there for the same reason: with it in front, what \for goes through is text and not a number.
+
+\def eanreadchar c {
+  \if {\maphas eanDigit {\c}}
+    \global\set eanD {\append{\eanD}{\c}}
+    \global\set eanTail {0}
+  \else
+    \global\set eanTail {1}
+    \if {\maphas eanMark {\c}}
+      \global\set eanSep {-}
+    \else
+      \if {\= {\trim{\c}} {}}
+        \global\set eanSep { }
+      \else
+        \error{\eanWho: '\c' is not a digit}
+      \fi
+    \fi
+  \fi
+}
+\def eanread s {
+  \global\set eanD {\seq{}}
+  \global\set eanSep {}
+  \global\set eanTail {0}
+  \for\eanC{\tail{*\s}}{\eanreadchar{\eanC}}
+}
+
+\def eanat i {\nth{\eanD}{\i}}
+
+// The check digit: the twelve digits weighted 1 3 1 3 …, and what brings the sum up to a ten.
+\def eancheck {
+  \global\set eanSum {0}
+  \for\eanI{\range{1}{12}}{
+    \set eanV {\eanat{\eanI}}
+    \global\set eanSum {\calc{eanSum + eanV * (3 - 2 * (eanI % 2))}}
+  }
+  \global\set eanCk {\calc{(10 - eanSum % 10) % 10}}
+}
+
+\def eannumber s {
+  \eanread{\s}
+  \global\set eanAdded {0}
+  \set eanN {\size{\eanD}}
+  \if {\= {\eanN} {12}}
+    \eancheck
+    \global\set eanD {\append{\eanD}{\eanCk}}
+    \global\set eanAdded {1}
+  \else
+    \if {\= {\eanN} {13}}
+      \eancheck
+      \set eanLast {\eanat{13}}
+      \if {\= {\eanLast} {\eanCk}}
+      \else
+        \error{\eanWho: the check digit of \s is \eanLast, and the other twelve digits make it \eanCk}
+      \fi
+    \else
+      \error{\eanWho: \s has \the\eanN digits, and the number needs 13, or 12 to have the check digit worked out}
+    \fi
+  \fi
+}
+
+// ---- Encoding ---------------------------------------------------------------------------
+// The whole symbol as one string of modules, which is also what the tests read.
+
+\def eanput m {\global\set eanBits {\cat{\eanBits}{\m}}}
+\def eanleft d p {
+  \set eanK {\calc{\d + 1}}
+  \if {\= {\p} {L}}\eanput{\nth{\eanL}{\eanK}}\else\eanput{\nth{\eanG}{\eanK}}\fi
+}
+\def eanright d {
+  \set eanK {\calc{\d + 1}}
+  \eanput{\nth{\eanR}{\eanK}}
+}
+\def eanencode {
+  \global\set eanBits {#.#}
+  \set eanV {\eanat{1}}
+  \set eanPat {\nth{\eanLead}{\calc{eanV + 1}}}
+  \for\eanI{\range{1}{6}}{\eanleft{\eanat{\calc{eanI + 1}}}{\nth{\eanPat}{\eanI}}}
+  \eanput{.#.#.}
+  \for\eanI{\range{8}{13}}{\eanright{\eanat{\eanI}}}
+  \eanput{#.#}
+  \global\set eanvalue {\eanBits}
+}
+
+\def eanencodefive {
+  \global\set eanSum {0}
+  \for\eanI{\range{1}{5}}{
+    \set eanV {\eanat{\eanI}}
+    \global\set eanSum {\calc{eanSum + eanV * (9 - 6 * (eanI % 2))}}
+  }
+  \set eanPat {\nth{\eanFive}{\calc{eanSum % 10 + 1}}}
+  \global\set eanBits {#.##}
+  \for\eanI{\range{1}{5}}{
+    \if {\> {\eanI} {1}}\eanput{.#}\fi
+    \eanleft{\eanat{\eanI}}{\nth{\eanPat}{\eanI}}
+  }
+  \global\set eanaddonvalue {\eanBits}
+}
+
+// ---- Options -------------------------------------------------------------------------------
+
+\def eanoptsplit w {
+  \set eanOI {\indexof{\w}{:}}
+  \if {\= {\eanOI} {0}}\error{\eanWho: the option '\w' is not written name:value}\fi
+  \set eanOK {\slice{\w}{1}{\calc{eanOI - 1}}}
+  \if {\maphas eanOptNames {\eanOK}}\else\error{\eanWho: there is no option '\eanOK'}\fi
+  \global\mapset eanOpts {\eanOK}{\slice{\w}{\calc{eanOI + 1}}{\size{\w}}}
+}
+\set eanOptNames {\map{scale 1 height 1 addon 1 dark 1 light 1}}
+\def eanoptval k d {\if {\maphas eanOpts {\k}}\mapget eanOpts {\k}\else\d\fi}
+\def eanconfig o {
+  \global\set eanOpts {\map{}}
+  \for\eanW{\words{\o}}{\eanoptsplit{\eanW}}
+  \global\set eanScale {\eanoptval{scale}{\isbnscale}}
+  \global\set eanHeight {\eanoptval{height}{\isbnheight}}
+  \global\set eanAddon {\eanoptval{addon}{\isbnaddon}}
+  \global\set eanDark {\eanoptval{dark}{\isbndark}}
+  \global\set eanLight {\eanoptval{light}{\isbnlight}}
+}
+
+// ---- Drawing ---------------------------------------------------------------------------------
+// Everything is measured in modules of eanX points: 0.33mm at full size. Up from the bottom
+// edge are the digits, the bars, and the ISBN; the guard bars at the ends and in the middle run
+// five modules further down than the rest, between the digits.
+
+\def eanlayout line {
+  \global\set eanX {\calc{0.33mm * eanScale}}
+  \global\set eanBar {\calc{22.85mm * eanScale}}
+  \if {\= {\eanHeight} {}}\else\global\set eanBar {\calc{\eanHeight}}\fi
+  \global\set eanType {\calc{11 * eanX}}
+  \global\set eanDigH {\calc{0.68 * eanType}}
+  \global\set eanFoot {\calc{2 * eanX + eanDigH}}
+  \global\set eanTop {\calc{eanFoot + eanBar}}
+  \global\set eanH {\calc{eanTop + eanX}}
+  \global\set eanLineType {\calc{8.8 * eanX}}
+  \if {\= {\line} {}}\else\global\set eanH {\calc{eanTop + 2.5 * eanX + eanLineType}}\fi
+  \global\set eanW {\calc{113 * eanX}}
+  \if {\= {\eanAddon} {}}\else\global\set eanW {\calc{167 * eanX}}\fi
+}
+
+// Neighbouring dark modules are one rectangle, so no hairline shows between them. A bar is the run
+// of # that ends at module i.
+\def eanbars bits at from to guard {
+  \global\set eanRun {0}
+  \set eanN {\size{\bits}}
+  \for\eanI{\range{1}{\eanN}}{
+    \if {\= {\nth{\bits}{\eanI}} {#}}
+      \global\set eanRun {\calc{eanRun + 1}}
+      \set eanNext {.}
+      \if {\< {\eanI} {\eanN}}\set eanNext {\nth{\bits}{\calc{eanI + 1}}}\fi
+      \if {\= {\eanNext} {.}}
+        \set eanLow {\from}
+        \if {\guard}
+          \if {\calc{max(0, 4 - eanI) + max(0, eanI - 92) + max(0, 3 - abs(eanI - 48))}}
+            \set eanLow {\calc{eanLow - 5 * eanX}}
+          \fi
+        \fi
+        \set eanHi {\to}
+        \set eanAt {\at}
+        \rect{\calc{(eanAt + eanI - eanRun) * eanX} \eanLow \calc{eanRun * eanX} \calc{eanHi - eanLow}}
+        \global\set eanRun {0}
+      \fi
+    \fi
+  }
+}
+
+// A digit centred on module m. Every digit of the sans face is half an em wide.
+\def eandigit m y d {
+  \set eanM {\m}
+  \at anchor:baseline {\calc{eanM * eanX - eanType / 4} \y}{{\textcolor{\eanDark}{\font {lmroman} {\eanType} {sans}\d}}}
+}
+
+\def eandraw line {
+  \eanlayout{\line}
+  \picture width:{\eanW} height:{\eanH} {
+    \nostroke
+    \if {\indexof{\seq{none transparent}}{\eanLight}}\else\fill{\eanLight}\rect{0 0 \eanW \eanH}\fi
+    \fill{\eanDark}
+    \eanbars{\eanvalue}{11}{\eanFoot}{\eanTop}{1}
+    \eandigit{5}{\eanX}{\eanat{1}}
+    \for\eanJ{\range{0}{5}}{
+      \eandigit{\calc{17.5 + 7 * eanJ}}{\eanX}{\eanat{\calc{eanJ + 2}}}
+      \eandigit{\calc{64.5 + 7 * eanJ}}{\eanX}{\eanat{\calc{eanJ + 8}}}
+    }
+    \if {\= {\line} {}}\else
+      \at anchor:south {\calc{58.5 * eanX} \calc{eanTop + 2 * eanX}}{{\textcolor{\eanDark}{\font {lmroman} {\eanLineType} {sans}ISBN\space\line}}}
+    \fi
+    \if {\= {\eanAddon} {}}\else
+      \global\set eanD {\eanFiveD}
+      \fill{\eanDark}
+      \eanbars{\eanaddonvalue}{115}{\calc{eanFoot - 5 * eanX}}{\calc{eanTop - eanDigH - eanX}}{0}
+      \for\eanJ{\range{0}{4}}{
+        \eandigit{\calc{122.5 + 9 * eanJ}}{\calc{eanTop - eanDigH}}{\eanat{\calc{eanJ + 1}}}
+      }
+    \fi
+  }
+}
+
+// ---- What a document calls ----------------------------------------------------------------------
+
+\def eanaddonread {
+  \if {\= {\eanAddon} {}}\else
+    \set eanMain {\eanD}
+    \set eanMainSep {\eanSep}
+    \set eanMainTail {\eanTail}
+    \eanread{\eanAddon}
+    \if {\= {\size{\eanD}} {5}}\else\error{\eanWho: the add-on takes five digits, and '\eanAddon' is not}\fi
+    \global\set eanFiveD {\eanD}
+    \eanencodefive
+    \global\set eanD {\eanMain}
+    \global\set eanSep {\eanMainSep}
+    \global\set eanTail {\eanMainTail}
+  \fi
+}
+\def eanprepare o s {
+  \eanconfig{\o}
+  \eannumber{\s}
+  \eanencode
+  \eanaddonread
+}
+
+\def ean [o:] s {
+  \global\set eanWho {ean}
+  \eanprepare{\o}{\s}
+  \eandraw{}
+}
+
+\def isbn [o:] s {
+  \global\set eanWho {isbn}
+  \eanprepare{\o}{\s}
+  \set eanPrefix {\cat{\eanat{1}}{\cat{\eanat{2}}{\eanat{3}}}}
+  \if {\indexof{\seq{978 979}}{\eanPrefix}}\else\error{isbn: \s does not begin with 978 or 979}\fi
+  \if {\eanTail}\global\set eanSep {}\fi
+  \if {\eanAdded}\eandraw{\s\eanSep\eanat{13}}\else\eandraw{\s}\fi
+}

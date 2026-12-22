@@ -89,6 +89,11 @@ class ScriptDemoTests extends AnyFreeSpec with Matchers:
     noException should be thrownBy process("scripts/datamatrix-demo.script")
   }
 
+  // The ISBN demo puts the barcode in the text and in the corner of a book's \backcover.
+  "the ISBN demo processes without error" in {
+    noException should be thrownBy process("scripts/isbn-demo.script")
+  }
+
   // The year calendar sets all twelve months through the calendar package's date arithmetic, so a month whose
   // first weekday or length is computed wrongly anywhere in the year is exercised here, not only the few the
   // package's own demo draws.

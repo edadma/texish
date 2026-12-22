@@ -59,8 +59,8 @@ outer margin of a two-sided document), a numbered reference list with citations 
 (`thebibliography`/`\cite`, resolved through the same label table), and an alphabetical index
 (`\index`/`\printindex`, gathered and page-merged) — and bundled packages
 add clickable links and images (`\includegraphics`, `\href`/`\url` as real PDF annotations), QR
-codes and Data Matrix symbols (`\use{qrcode}`, `\use{datamatrix}` — both encoders are written
-in the document language, not built into the engine), text sub/superscripts, chemistry (`\ce` reaction equations and skeletal structures), data
+codes, Data Matrix symbols and the ISBN barcode of a book (`\use{qrcode}`, `\use{datamatrix}`,
+`\use{isbn}` — the encoders are written in the document language, not built into the engine), text sub/superscripts, chemistry (`\ce` reaction equations and skeletal structures), data
 plots (`\use{plot}` — line, scatter, bar, and function plots with labelled axes), digital timing
 diagrams (`\use{timing}` — waveforms written as text, bus hexagons, clock guides and timing arrows
 labelled from parameters defined once), railroad

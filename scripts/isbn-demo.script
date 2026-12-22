@@ -1,0 +1,30 @@
+// isbn-demo — the isbn package: the EAN-13 barcode on the back of a book, with the ISBN over it and the
+// five-digit price add-on beside it. The last page is a \backcover with the barcode in its corner.
+
+\use{book}
+\use{isbn}
+
+\geometry paper:5.5x8.5 twoside:off
+\title{The Barcode}
+\mainmatter
+
+\noindent An ISBN at full size:
+
+\isbn{978-1-4028-9462-6}
+
+\noindent At 80%, with the add-on that says there is no price:
+
+\isbn[scale:0.8 addon:90000]{978-1-4028-9462-6}
+
+\noindent Shorter bars, and the check digit left for the package to work out:
+
+\isbn[height:0.5in]{978-0-306-40615}
+
+\noindent Any other EAN-13 number:
+
+\ean{5901234123457}
+
+\backcover[#14213d]{
+  \at {\calc{coverwidth / 2} \calc{coverheight * 0.7}}{\font lmroman 16 italic \textcolor{white}{A book about nothing else.}}
+  \at anchor:southeast {\calc{coverwidth - 27} 27}{\isbn[scale:0.9 addon:51995]{978-1-4028-9462-6}}
+}

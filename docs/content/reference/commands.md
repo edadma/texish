@@ -874,6 +874,21 @@ twice that in digits, since a pair of digits costs one codeword. The rectangular
 largest square ones are not built; a payload too long is reported rather than silently truncated.
 Text is encoded as UTF-8, so a symbol carrying only ASCII is unambiguous, and no ECI is emitted.
 
+## Book barcodes *(`\use{isbn}`)*
+
+| Command | Effect |
+|---------|--------|
+| `\isbn[options]{978-…}` | the EAN-13 barcode of an ISBN, with the number as written over it and its digits under it. A wrong check digit is an error naming the right one; with twelve digits the check digit is worked out and added |
+| `\ean[options]{digits}` | the same symbol for any EAN-13 number, with no line over it |
+
+| Option | Variable | Effect |
+|---|---|---|
+| `scale:1` | `isbnscale` | the magnification of the standard size (37.3mm wide, bars 22.85mm long); 0.8 to 2 is within the standard |
+| `height:` | `isbnheight` | the length of the bars, in any length `\calc` understands; follows the scale by default |
+| `addon:` | `isbnaddon` | the five-digit add-on at the right: `90000` for no price, `51995` for US$19.95 |
+| `dark:black` | `isbndark` | the colour of the bars and the text |
+| `light:white` | `isbnlight` | the background; `light:none` leaves the page showing through |
+
 Both packages load `barcode`, which holds what they share: the payload as bytes, and Reed-Solomon
 over GF(256). Nothing calls `\use{barcode}` directly.
 
