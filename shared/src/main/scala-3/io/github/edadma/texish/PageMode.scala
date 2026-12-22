@@ -138,7 +138,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
       case Some(i) =>
         val carried = ListingStrip.openCut(boxes.drop(i).dropWhile(_.isSpace).toVector)
         val first   = carried.find(b => !b.isSpace && !b.isInstanceOf[ControlBox])
-        val pad     = first.fold(0.0)(b => (t.getGlue("topskip").naturalSize - b.ascent) max 0)
+        val pad     = first.fold(0.0)(b => (t.getGlue("topskip").naturalSize - KeptBox.leading(b).ascent) max 0)
         val above   = if first.isEmpty then 0.0 else lineskip
         t.getNumber("vsize") - shippedSize(carried) - pad - above
 
@@ -201,7 +201,7 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         // a better break nearby. A rigid topskip (the default) pads as a rigid space, as it always did.
         if !topskipDone && !box.isSpace && !box.isInstanceOf[ControlBox] then
           val topskip = t.getGlue("topskip")
-          val pad     = topskip.naturalSize - box.ascent
+          val pad     = topskip.naturalSize - KeptBox.leading(box).ascent
 
           if topskip.stretch > 0 then insert(length - 1, Glue(pad max 0, topskip.stretch, 0, topskip.stretchOrder).noBreak)
           else if pad > 0 then insert(length - 1, VSpaceBox(pad))
@@ -260,6 +260,28 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         add(b)
         if first && !b.isSpace && !b.isInstanceOf[ControlBox] then first = false
     finally preglued = saved
+
+  /** Contribute the body of a `\keeptogether`: whole on this page if it fits, on the next if it does not, or loose —
+    * from `raw`, its list with the glue still flexible — when no page could hold it. `migrating` are the footnotes,
+    * floats and marks taken out of it, which go on the page's own list after it; the footnotes are counted with it,
+    * since they must stand on the same page.
+    */
+  def addKept(kept: KeptBox, migrating: Seq[Box], raw: Seq[Box]): Unit =
+    val vsize = t.getNumber("vsize")
+    val notes = migrating.filter(_.isInstanceOf[InsertBox])
+    val first = KeptBox.leading(kept)
+    val pad   = (t.getGlue("topskip").naturalSize - first.ascent) max 0
+
+    if pad + shippedSize(kept +: notes) > vsize then contributeList(raw)
+    else
+      settle()
+      // the glue before a rule or a picture is none; before a line it is what puts its baseline in place
+      val room =
+        if first.isInstanceOf[NoGlueBox] then vsize - shippedSize(boxes ++ notes)
+        else roomBelowNextBaseline(first.ascent, notes) + first.ascent
+      if hasContent && room < kept.height then t.newpage()
+      t.add(kept)
+      migrating.foreach(t.add)
 
   /** Whether the page could break at item `i`: a penalty below [[Penalty.Inhibit]], or a glue that follows material. */
   private def legal(i: Int): Boolean =

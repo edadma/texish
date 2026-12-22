@@ -54,12 +54,23 @@ abstract class VerticalMode extends ListBoxBuilder:
   /** The box the interline glue before a new box is computed from, or null when there is none — the list is empty,
     * or TeX's `\prevdepth` is -1000pt. An `\hrule` sets it so (tex.web §1056: a rule appended in vertical mode sets
     * `prev_depth := ignore_depth`), and glue, kerns and control items leave it as they found it, so the search stops at a rule but walks
-    * past glue. Images and pictures are not boxes to TeX's \prevdepth here and are walked past as well.
+    * past glue. Images and pictures are not boxes to TeX's \prevdepth here and are walked past as well. A kept group
+    * ([[KeptBox]]) is looked into: its last line is what the next one is spaced from.
     */
   protected def previousBox: Box | Null =
     if ignoreDepth then null
     else
-      boxes.findLast(b => !b.isInstanceOf[ControlBox] && !b.isSpace && (b.isInstanceOf[RuleBox] || !b.isInstanceOf[NoGlueBox])) match
+      def last(items: collection.Seq[Box]): Option[Box] =
+        items.reverseIterator.flatMap { b =>
+          KeptBox.of(b) match
+            case Some(kept)                                        => last(kept.boxes)
+            case _ if b.isInstanceOf[ControlBox] || b.isSpace      => None
+            case _ if b.isInstanceOf[RuleBox]                      => Some(b)
+            case _ if b.isInstanceOf[NoGlueBox]                    => None
+            case _                                                 => Some(b)
+        }.nextOption()
+
+      last(boxes) match
         case Some(_: RuleBox) | None => null
         case Some(b)                 => b
 
@@ -79,11 +90,12 @@ abstract class VerticalMode extends ListBoxBuilder:
     // \vskip sits between them — the \vskip then ADDS to the leading rather than replacing it. (The earlier code
     // read the last item, so a \vskip suppressed the interline and jammed the next line up against the previous.)
     val prevBox = previousBox
+    val leading = KeptBox.leading(box)
 
     if !box.isInstanceOf[ControlBox] && !box.isSpace then ignoreDepth = false
 
-    if !preglued && !box.isInstanceOf[ControlBox] && !box.isInstanceOf[NoGlueBox] && !box.isSpace && (prevBox ne null) then
-      val baselineskip = t.getGlue("baselineskip") - prevBox.descent - box.ascent
+    if !preglued && !box.isInstanceOf[ControlBox] && !leading.isInstanceOf[NoGlueBox] && !box.isSpace && (prevBox ne null) then
+      val baselineskip = t.getGlue("baselineskip") - prevBox.descent - leading.ascent
       val skip =
         // TeX (§679): \lineskip only when the gap is LESS than \lineskiplimit. Lines that exactly touch — strutted
         // table rows, whose struts are one baselineskip tall — get a zero baselineskip glue, so a \vrule in one

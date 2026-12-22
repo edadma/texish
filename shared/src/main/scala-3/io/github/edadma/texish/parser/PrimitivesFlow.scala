@@ -30,7 +30,9 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
   // keeptogether {body} - set the body on one page: it is built as a \vbox at the current measure, a page break goes
   // before it if the room left is too little, and it goes on the page whole, so no break falls inside it — a listing
-  // and the output box below it, a short table and its note. A body taller than a whole page cannot be kept on one,
+  // and the output box below it, a short table and its note. Nothing else about it changes: its lines stand as far
+  // from the text around them as they would without the command (see KeptBox), and its footnotes, floats and marks go
+  // to the page. A body taller than a whole page cannot be kept on one,
   // so it is set loose instead, breaking where it must, as it would have without the command. In a box (a \vbox, a
   // column) there is no page break to avoid, and the body is set as it stands.
   proc.registerPrimitive(
@@ -44,14 +46,18 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
         // the list as it stood before packing, its glue still flexible, for a body that must be set loose
         val raw = t.mode.asInstanceOf[Builder].list
         t.mode.exit match
-          case vb: Box =>
+          case vb: VerticalBox =>
+            val (migrating, own) = vb.boxes.partition(KeptBox.migrates)
+            val kept             = new KeptBox(own)
+
             t.mode match
-              case page: PageMode if vb.height > t.getNumber("vsize") => page.contributeList(raw)
-              case page: PageMode =>
-                if page.hasContent && page.roomForBox < vb.height then t.newpage()
-                t.add(vb)
-              case _ => t.add(vb)
-          case null =>
+              // nothing to space from or keep whole: a mark, a \vskip
+              case page: PageMode if kept.firstLine.isEmpty => page.contributeList(raw)
+              case page: PageMode                           => page.addKept(kept, migrating, raw)
+              case _ =>
+                if kept.firstLine.isEmpty then own.foreach(t.add) else t.add(kept)
+                migrating.foreach(t.add)
+          case _ =>
     },
   )
   proc.registerPrimitive("noindent", SimplePrimitive(() => t.noindent))
