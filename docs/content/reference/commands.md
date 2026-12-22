@@ -528,6 +528,8 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\leavevmode` | begin a paragraph if none is open, keeping the running indent state — for inline content led by a box (e.g. a superscript) that a plain character would otherwise have started |
 | `\rtl` `\ltr` | set the paragraph base direction right-to-left / left-to-right (see [Right-to-left text](/guide/right-to-left/)) |
 | `\newpage` | end the current page and start a new one |
+| `\needspace{dim}` | end the paragraph, and start a new page if less than `dim` is left on this one (LaTeX's `\needspace`) — before the last items of a list, say `\needspace{4\baselineskip}`, so they are not split. Nothing on an empty page or inside a box |
+| `\keeptogether{…}` | set the body on one page: built as a `\vbox`, moved to the next page if it does not fit, and never broken inside — a `\codefile` listing and the `\verbatimfile` output after it. A body taller than a page is set loose instead, breaking where it must |
 | `\ignorespaces` | swallow the spaces that follow, expanding macros on the way and counting a single line break as a space (a blank line still ends the paragraph) — at the end of a macro body, or before an argument (`\ignorespaces\t`) so `\f{` with its text on the next line starts flush |
 | `\vfil` `\vfill` `\vss` `\hfil` `\hfill` `\hss` | stretchable fill |
 | `\lower` `\raise` | shift a box vertically; the box may come from a macro or a register (`\box`, `\copy`), and the amount may be signed (`\lower-\d`), as may `\kern`, `\hskip`, `\vskip` and a `to:` size |

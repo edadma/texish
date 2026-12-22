@@ -11,6 +11,49 @@ private[parser] def registerFlowPrimitives(proc: Processor, handler: TypesetterH
 
   // Simple commands (0 args)
   proc.registerPrimitive("newpage", SimplePrimitive(() => t.newpage()))
+
+  // needspace {dim} - LaTeX's \needspace: end the paragraph, and if less than `dim` is left on the page, start a new
+  // one, so the next `dim` of material — a heading and its first lines, the last items of a list — is not split from
+  // itself by a page break. On a page holding nothing yet, or inside a box, there is nothing to break and it does
+  // nothing. The room is \pageroom's, so footnotes and floats already on the page count against it.
+  proc.registerPrimitive(
+    "needspace",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        val need = points(proc.evalSignedArgumentExpr(pos)).getOrElse(handler.error("\\needspace expects a dimension", pos))
+        t.paragraph()
+        t.mode match
+          case page: PageMode if page.hasContent && page.roomForBox < need => t.newpage()
+          case _                                                         =>
+    },
+  )
+
+  // keeptogether {body} - set the body on one page: it is built as a \vbox at the current measure, a page break goes
+  // before it if the room left is too little, and it goes on the page whole, so no break falls inside it — a listing
+  // and the output box below it, a short table and its note. A body taller than a whole page cannot be kept on one,
+  // so it is set loose instead, breaking where it must, as it would have without the command. In a box (a \vbox, a
+  // column) there is no page break to avoid, and the body is set as it stands.
+  proc.registerPrimitive(
+    "keeptogether",
+    new Primitive {
+      def execute(proc: Processor, pos: CharReader): Unit =
+        t.paragraph()
+        val body = proc.readArgument(pos)
+        t.vbox(null, null)
+        proc.handler.uncaptured(processBodyBreakingInScope(proc, t, body))
+        // the list as it stood before packing, its glue still flexible, for a body that must be set loose
+        val raw = t.mode.asInstanceOf[Builder].list
+        t.mode.exit match
+          case vb: Box =>
+            t.mode match
+              case page: PageMode if vb.height > t.getNumber("vsize") => page.contributeList(raw)
+              case page: PageMode =>
+                if page.hasContent && page.roomForBox < vb.height then t.newpage()
+                t.add(vb)
+              case _ => t.add(vb)
+          case null =>
+    },
+  )
   proc.registerPrimitive("noindent", SimplePrimitive(() => t.noindent))
   proc.registerPrimitive("indent", SimplePrimitive(() => t.indent))
 

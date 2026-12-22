@@ -246,6 +246,21 @@ class PageMode(t: Typesetter) extends VBoxBuilder(t):
         try carried.foreach(this.add)
         finally preglued = saved
 
+  /** Contribute the raw list of a vertical builder — its boxes with the interline glue between them already in place,
+    * glue still flexible — as if each item had been contributed here: the interline glue before its first box is
+    * computed against what the page holds, and the list's own glue is kept after that, not synthesised again.
+    * `\keeptogether` sets a body too tall for one page this way, so it breaks across pages as it would have loose.
+    */
+  def contributeList(items: Seq[Box]): Unit =
+    val saved = preglued
+    var first = true
+    try
+      for b <- items do
+        preglued = saved || !first
+        add(b)
+        if first && !b.isSpace && !b.isInstanceOf[ControlBox] then first = false
+    finally preglued = saved
+
   /** Whether the page could break at item `i`: a penalty below [[Penalty.Inhibit]], or a glue that follows material. */
   private def legal(i: Int): Boolean =
     boxes(i) match
