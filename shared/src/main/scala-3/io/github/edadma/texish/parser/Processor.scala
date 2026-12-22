@@ -489,7 +489,8 @@ class Processor(val handler: Handler):
         // middle of had been broken. `\def f body {\vbox{\body}}` then let `\set baselineskip` govern every
         // paragraph of the body but its last. readArgument always returns one balanced group, so stripping the
         // first and last tokens is exact. A macro that wants its argument scoped writes the braces itself.
-        case ParamKind.Mandatory       => stripOuterBraces(readArgument(pos))
+        // A brace-less argument is one word, and the space after it stays document content: see readContentArgument.
+        case ParamKind.Mandatory       => stripOuterBraces(readContentArgument(pos))
         case ParamKind.Star          => readStarFlag(pos)
         case ParamKind.Raw             => Vector(Token.Text(readRawArgument(pos), pos))
       p.name -> tokens
@@ -670,12 +671,36 @@ class Processor(val handler: Handler):
         // Include the braces so processTokenList will trigger enterScope/exitScope
         Vector(begin) ++ readBalancedGroup() :+ Token.EndGroup(begin.pos)
       case _ =>
-        // The whitespace after an unbraced argument is consumed — deliberate texish semantics (pinned by
-        // ProcessorTests and relied on by the packages), though it diverges from TeX, where the space after
-        // `\upcase a b` would be document content. Brace the argument to keep a following space.
+        // A VALUE argument: the whitespace after it is consumed, as TeX's primitives take the optional space after
+        // a number or keyword — `\font lmroman 10 regular \the\pageno` sets no space before the folio. A content
+        // argument (a macro parameter, `\bold`'s text) goes through readContentArgument, which keeps that space.
         val tok = Vector(nextToken())
         skipSpaces()
         tok
+
+  /** Read an argument that is CONTENT — a macro's parameter, or the text of `\bold`, `\mono`, `\textsup` and the
+    * like — as TeX reads an undelimited macro argument: a braced group is the whole group, and the whitespace after a
+    * brace-less argument is left in place, so `\mono x and` sets a space before "and". A brace-less run of text
+    * contributes ONE WORD: the run up to the next space or brace, less any trailing `,` `.` `;` `:` `!` `?` and any
+    * closing `)` or `]` the word does not open, which are pushed back to be set normally — `\mono triangles,` sets
+    * the comma roman, `\mono x.y` sets all of `x.y`, `\mono f(x),` keeps its own parenthesis. A run that is all
+    * punctuation is taken whole. A control sequence or any other token is taken alone.
+    *
+    * An argument that is a VALUE — a dimension, a name, a number, a style — goes through [[readArgument]], which still
+    * discards the whitespace after it, as TeX's primitives take the one optional space after a number or keyword.
+    */
+  def readContentArgument(pos: CharReader): Vector[Token] =
+    skipArgumentSpaces()
+    if !hasMoreTokens then handler.error("Unexpected end of input while reading argument", pos)
+
+    peekToken() match
+      case Token.BeginGroup(_) => readArgument(pos)
+      case Token.Text(s, p) =>
+        nextToken()
+        val end = Processor.wordEnd(s)
+        if end < s.length then pushBack(Vector(Token.Text(s.substring(end), p)))
+        Vector(Token.Text(s.substring(0, end), p))
+      case _ => Vector(nextToken())
 
   /** Read a single math script field, the argument of a `^` or `_`: a braced group is the whole group; a
     * control sequence is that one token; a run of text contributes only its first character (its first code
@@ -1725,6 +1750,32 @@ class Processor(val handler: Handler):
         case Token.ControlSeq("if" | "ifx", _) => depth += 1
         case Token.ControlSeq("fi", _)         => depth -= 1
         case _                                  => // skip
+
+object Processor:
+
+  /** Where the word of a brace-less content argument ends in the text run `s`: before its trailing `,` `.` `;` `:`
+    * `!` `?`, and before a trailing `)` or `]` that has no opener of its own in the word. A run that is all such
+    * punctuation is taken whole, so the answer is never 0 for a non-empty run. See [[Processor.readContentArgument]].
+    */
+  def wordEnd(s: String): Int =
+    def count(c: Char, end: Int): Int =
+      var n = 0
+      var i = 0
+      while i < end do
+        if s.charAt(i) == c then n += 1
+        i += 1
+      n
+
+    def trailing(end: Int): Boolean =
+      s.charAt(end - 1) match
+        case ',' | '.' | ';' | ':' | '!' | '?' => true
+        case ')'                               => count('(', end) < count(')', end)
+        case ']'                               => count('[', end) < count(']', end)
+        case _                                 => false
+
+    var end = s.length
+    while end > 0 && trailing(end) do end -= 1
+    if end == 0 then s.length else end
 
 /** Token source abstraction - allows macro expansion to push tokens */
 trait TokenSource:

@@ -270,7 +270,11 @@ passes.
   one line break (with the indentation after it) are skipped before a braced argument, so the
   arguments may sit on separate lines; a blank line is a paragraph break and is not skipped. A bare
   word on the next line is the document's text, never an argument, so `\font lmroman 12` may end a
-  line with prose on the next;
+  line with prose on the next. Without braces a parameter takes one word — less its trailing
+  punctuation — and the space after it is kept, as in TeX: `\greet Ada, and` reads `Ada` and leaves
+  `, and`. (A primitive's *value* argument — a size, a name, a dimension — still swallows the one
+  space after it, as TeX's do: `\font lmroman 10 regular \the\pageno` sets no space before the
+  folio.);
 - **`[name:default]`** declares an optional parameter, supplied at the call site **by name, bare,**
   as a primitive's options are — `\emph weight:light {word}`, `\f size:{two words} {…}`, several in
   any order — or **positionally, in brackets**: `\emph[light]{word}`, `\dropcap[3][6]{L}{orem}`.

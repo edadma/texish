@@ -123,6 +123,14 @@ brace:
 \allsmallcaps{TLB asid}   small capitals for capitals too, as for an acronym
 ```
 
+Without braces, each of these takes **one word**, and the space after it stays in the text:
+`\bold triangles, then` sets "triangles" bold and the comma, the space and "then" as they were.
+The word runs to the next space or brace, less any trailing `,` `.` `;` `:` `!` `?` and any closing
+`)` or `]` the word did not open, so `\mono x.y` sets all of `x.y` and `\mono f(x),` keeps its
+own parenthesis. Brace anything longer than a word, or a word whose last character must be inside:
+`\mono{e.g.}`. The same rule holds for `\mono`, `\sans`, `\serif`, `\textsup`, `\textsub`,
+`\underline` and every macro parameter.
+
 A face that has no small capitals (Noto Serif) sets ordinary lowercase and warns once. The command reference (Fonts and font shape) says how each kind of
 face is handled.
 

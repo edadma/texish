@@ -24,10 +24,10 @@ font through the engine's \mono{\\textsub} and \mono{\\textsup}.
 
 \subsection{Subscripts}
 
-Write \mono{H\\dn2 O} for water, H\dn2 O, or \mono{C\\dn6 H\\dn{12} O\\dn6}
-for glucose, C\dn6 H\dn{12} O\dn6. Multi-digit counts go in braces. A few more:
-sulfuric acid H\dn2 SO\dn4, ammonia NH\dn3, methane CH\dn4, and the carbonate of
-calcium CaCO\dn3.
+Write \mono{H\\dn\{2\}O} for water, H\dn{2}O, or \mono{C\\dn\{6\}H\\dn\{12\}O\\dn6}
+for glucose, C\dn{6}H\dn{12}O\dn6. A count goes in braces when a symbol follows it
+directly; before a space or punctuation it may go bare. A few more: sulfuric acid
+H\dn{2}SO\dn4, ammonia NH\dn3, methane CH\dn4, and the carbonate of calcium CaCO\dn3.
 
 \subsection{Charges and ions}
 
@@ -36,7 +36,7 @@ it — \mono{Na\\up\{\$+\$\}} — so the sign is a true plus or minus glyph from
 math font rather than a hyphen. The sodium ion Na\up{$+$} and the chloride ion
 Cl\up{$-$}; the doubly charged calcium Ca\up{$2+$}; and a polyatomic ion built
 from a subscript and a charge together, the sulfate SO\dn4\up{$2-$} and the
-phosphate PO\dn4\up{$3-$}. The hydronium and hydroxide pair: H\dn3 O\up{$+$} and
+phosphate PO\dn4\up{$3-$}. The hydronium and hydroxide pair: H\dn{3}O\up{$+$} and
 OH\up{$-$}.
 
 \subsection{Isotopes}
@@ -44,7 +44,7 @@ OH\up{$-$}.
 An isotope carries its mass number as a leading superscript and, where useful, its
 atomic number as a leading subscript. Both are just \mono{\\up} and \mono{\\dn}
 written \italic{before} the symbol: \up{14}C is carbon-14, \up{235}U is the fissile
-uranium isotope, and with the atomic number too, \up{14}\dn6 C and \up{238}\dn{92} U.
+uranium isotope, and with the atomic number too, \up{14}\dn{6}C and \up{238}\dn{92}U.
 
 \section{Reaction equations}
 
@@ -84,7 +84,7 @@ $\leftrightarrow$, and a reverse arrow \mono{<-} reads $\leftarrow$:
 Because \mono{\\ce} cannot carry a charge through its argument, ionic equations
 are written with \mono{\\dn} and \mono{\\up} directly in the running text. The
 neutralization of a strong acid and base, H\up{$+$} $+$ OH\up{$-$}
-$\longrightarrow$ H\dn2 O, and the dissolution of sodium chloride,
+$\longrightarrow$ H\dn{2}O, and the dissolution of sodium chloride,
 NaCl $\longrightarrow$ Na\up{$+$} $+$ Cl\up{$-$}. A precipitation, silver chloride
 falling out of solution: Ag\up{$+$} $+$ Cl\up{$-$} $\longrightarrow$ AgCl.
 

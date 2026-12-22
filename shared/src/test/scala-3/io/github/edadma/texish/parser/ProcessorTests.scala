@@ -793,9 +793,64 @@ class ProcessorTests extends AnyFreeSpec with Matchers:
       process("\\set x 42 hello") shouldBe "hello"
     }
 
-    "should consume trailing whitespace after macro with non-braced argument" in {
-      // Space after "World" is consumed (non-braced arg), so output is "Hi Worldend"
-      process("\\def greet name {Hi \\name}\\greet World end") shouldBe "Hi Worldend"
+    "a macro's brace-less argument keeps the space after it, as in TeX" in {
+      process("\\def greet name {Hi \\name}\\greet World end") shouldBe "Hi World end"
+    }
+
+    "a macro's brace-less argument is one word" - {
+      val show = "\\def m a {[\\a]}"
+
+      "trailing punctuation stays outside it" in {
+        process(show + "\\m triangles, then") shouldBe "[triangles], then"
+        process(show + "\\m end.") shouldBe "[end]."
+        process(show + "\\m why?!") shouldBe "[why]?!"
+        process(show + "\\m a;b") shouldBe "[a;b]"
+        process(show + "\\m list: x") shouldBe "[list]: x"
+      }
+
+      "punctuation inside the word belongs to it" in {
+        process(show + "\\m x.y here") shouldBe "[x.y] here"
+        process(show + "\\m e.g. this") shouldBe "[e.g]. this"
+      }
+
+      "a closing bracket stays outside only when the word does not open it" in {
+        process(show + "(see \\m x) and") shouldBe "(see [x]) and"
+        process(show + "\\m f(x), g") shouldBe "[f(x)], g"
+        process(show + "\\m f(x)), g") shouldBe "[f(x)]), g"
+        process(show + "\\m a[1]. b") shouldBe "[a[1]]. b"
+        process(show + "\\m a]. b") shouldBe "[a]]. b"
+      }
+
+      "a run that is all punctuation is taken whole" in {
+        process(show + "\\m ... more") shouldBe "[...] more"
+        process(show + "\\m ) more") shouldBe "[)] more"
+      }
+
+      "a word at the end of the input keeps its punctuation outside" in {
+        process(show + "\\m x.") shouldBe "[x]."
+      }
+
+      "a control sequence is taken alone and the space after it is kept" in {
+        process("\\def v {V}" + show + "\\m \\v more") shouldBe "[V] more"
+      }
+
+      "a braced argument is the whole group, as before" in {
+        process(show + "\\m {two words}, then") shouldBe "[two words], then"
+        process(show + "\\m {a,} b") shouldBe "[a,] b"
+      }
+
+      "two parameters each take a word, and the space after the last is kept" in {
+        process("\\def two a b {[\\a|\\b]}\\two x y, z") shouldBe "[x|y], z"
+      }
+
+      "a line break after the word is still a line break" in {
+        process(show + "\\m x\nnext") shouldBe "[x]\nnext"
+      }
+    }
+
+    "a value argument still swallows the space after it" in {
+      process("\\set x 42 hello") shouldBe "hello"
+      process("\\upcase ab cd") shouldBe "ABcd"
     }
 
     "should not add extra space before text following command with non-braced args" in {

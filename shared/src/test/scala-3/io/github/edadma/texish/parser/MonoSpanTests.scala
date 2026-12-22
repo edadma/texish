@@ -102,6 +102,36 @@ class MonoSpanTests extends AnyFreeSpec with Matchers:
     faceOf(t, "~").typeface shouldBe "jetbrains"
   }
 
+  "a brace-less argument is one word, its trailing punctuation and the space after it outside" - {
+    val probe = run("\\noindent \\mono triangles, \\mono{a.b} and \\mono x.y here.\\par")
+    def mono(text: String) = faceOf(probe, text).style.contains("mono")
+
+    "the word is in the span and its comma is not" in {
+      mono("triangles") shouldBe true
+      mono(",") shouldBe false
+    }
+
+    "a dotted word is in the span whole, and the space after it is set" in {
+      mono("x.y") shouldBe true
+      mono("here.") shouldBe false
+      val braced = run("\\noindent \\mono triangles, \\mono{a.b} and \\mono{x.y} here.\\par")
+      xOf(probe, "here.") shouldBe (xOf(braced, "here.") +- 0.01)
+    }
+
+    "the space after a brace-less argument matches the space after a braced one" in {
+      val bare   = run("\\noindent \\mono xy and\\par")
+      val braced = run("\\noindent \\mono{xy} and\\par")
+      xOf(bare, "and") shouldBe (xOf(braced, "and") +- 0.01)
+    }
+
+    "\\bold, \\italic and \\textsup read the same word" in {
+      for cmd <- Seq("bold", "italic", "textsup") do
+        val bare   = run(s"\\noindent \\$cmd word, then\\par")
+        val braced = run(s"\\noindent \\$cmd{word}, then\\par")
+        withClue(cmd)(xOf(bare, "then") shouldBe (xOf(braced, "then") +- 0.01))
+    }
+  }
+
   "monofont set empty, or to a family not loaded, leaves \\mono as it was" in {
     faceOf(run("\\set monofont {}\n\\noindent \\mono{code}\\par"), "code").typeface shouldBe "lmroman"
     faceOf(run("\\set monofont {nosuchfamily}\n\\noindent \\mono{code}\\par"), "code").typeface shouldBe "lmroman"

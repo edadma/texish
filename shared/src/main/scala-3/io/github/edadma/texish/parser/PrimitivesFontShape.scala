@@ -21,7 +21,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
       name,
       new Primitive {
         def execute(proc: Processor, pos: CharReader): Unit =
-          val body = proc.readArgument(pos)
+          val body = proc.readContentArgument(pos)
           // a line break before the command is a space in the font around it, not in the span's (see \mono below)
           if !t.mode.isInstanceOf[MathMode] then handler.flushPendingSpace()
           t.enter()
@@ -86,7 +86,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   def roleText(name: String, switch: Typesetter => Font): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val body = proc.readArgument(pos)
+        val body = proc.readContentArgument(pos)
         t.mode match
           case parent: MathMode =>
             proc.pushBack((Token.BeginGroup(pos) +: Token.ControlSeq(name, pos) +: body) :+ Token.EndGroup(pos))
@@ -184,7 +184,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
   def scriptPrimitive(drop: Boolean): Primitive =
     new Primitive {
       def execute(proc: Processor, pos: CharReader): Unit =
-        val body = proc.readArgument(pos)
+        val body = proc.readContentArgument(pos)
         val base = t.currentFont
         t.enter()
         t.currentFont = t.makeFont(base.typeface, base.size * scriptScale, base.style)
@@ -312,7 +312,7 @@ private[parser] def registerFontShapePrimitives(proc: Processor, handler: Typese
             val inner = handler.mathSubFormula(proc, parent.style, proc.readMathArgument(pos))
             if inner ne null then parent.addNode(MathAtom(MathClass.Ord, parent.makeBar(inner, over = false)))
           case _ =>
-            val body = proc.readArgument(pos)
+            val body = proc.readContentArgument(pos)
             // horizontal material: in vertical mode it opens a paragraph (see captureHBox)
             t.leaveVmode
             handler.flushPendingSpace()
