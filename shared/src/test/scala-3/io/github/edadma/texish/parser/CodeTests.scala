@@ -310,6 +310,98 @@ class CodeTests extends AnyFreeSpec with Matchers:
       }
     }
 
+    "actors and state machines" - {
+      /** Whether each occurrence of `word` in `code`, in order, is coloured as a keyword. */
+      def keywords(code: String, word: String): Seq[Boolean] =
+        val Right(hl) = CodeHighlight.forLanguage("avin"): @unchecked
+        hl.tokens(code).flatten.flatMap { tok =>
+          tok.text.split("\\W+").toSeq.filter(_ == word).map(_ => hl.categoryOf(tok) == "keyword")
+        }
+
+      val connection =
+        """actor Connection(log: Channel[string]) receives ConnMsg
+          |  var tries = 0
+          |
+          |  state Idle
+          |    Open -> Connecting
+          |    _ -> stay
+          |  state Ready(socket: Socket) // open
+          |    enter
+          |      log.send("up")
+          |    leave
+          |      socket.close()
+          |    Send(b) ->
+          |      socket.write(b)
+          |      stay
+          |  receive
+          |    Close -> if tries > 0 then stay else Idle
+          |  stopping
+          |    log.close()
+          |""".stripMargin
+
+      "every word of an actor's declaration and body is a keyword" in {
+        for w <- Seq("actor", "receives", "enter", "leave", "receive", "stopping") do
+          withClue(w) { keywords(connection, w) shouldBe Seq(true) }
+        keywords(connection, "state") shouldBe Seq(true, true)
+        keywords(connection, "stay") shouldBe Seq(true, true, true)
+        wordScopes(tokensOf("avin", connection), "Connection").head should contain("entity.name.type.avin")
+      }
+
+      "a machine takes the same words, and either may be private or generic" in {
+        val machine = "private machine Door[T] receives Event\n  state Closed\n    enter\n      x()\n    _ -> stay"
+        for w <- Seq("private", "machine", "receives", "state", "enter", "stay") do
+          withClue(w) { keywords(machine, w) shouldBe Seq(true) }
+        keywords("actor Cache[K: Hash](limit: int) receives Msg[K, V]", "receives") shouldBe Seq(true)
+        keywords("actor Pair receives (int, string)", "receives") shouldBe Seq(true)
+      }
+
+      "a header over several lines is one declaration" in {
+        val code = "actor Log(\n  out: Channel[string],\n  name: string\n) receives string\n  receive\n    s -> out.send(s)"
+        keywords(code, "receives") shouldBe Seq(true)
+        keywords(code, "receive") shouldBe Seq(true)
+      }
+
+      "inside a body the words are ordinary names in any other position" in {
+        def body(line: String): String = s"actor A receives int\n  $line"
+        for w <- Seq("state", "receive", "enter", "leave", "stopping", "stay") do
+          for line <- Seq(s"$w = 9", s"$w(x)", s"self.$w", s"$w.join()", s"val $w = 1", s"f($w)") do
+            withClue(line) { keywords(body(line), w) shouldBe Seq(false) }
+        keywords(body("state match"), "state") shouldBe Seq(false)
+        keywords(body("receives = 9"), "receives") shouldBe Seq(true, false)
+      }
+
+      "outside a body they are ordinary names, and the body ends with its indentation" in {
+        for w <- Seq("receive", "enter", "leave", "stopping", "stay") do
+          withClue(w) {
+            keywords(s"main()\n  $w", w) shouldBe Seq(false)
+            keywords(s"actor A receives int\n  receive\n    _ -> f()\n\nmain()\n  $w", w).last shouldBe false
+          }
+        keywords("main()\n  state Closed", "state") shouldBe Seq(false)
+        for w <- Seq("actor", "machine"); code <- Seq(s"$w(x: int) -> int = x", s"  val $w = 1", s"  $w + 1", s"f(p.$w)") do
+          withClue(code) { keywords(code, w) shouldBe Seq(false) }
+      }
+
+      "the code of a body, and what follows it, is coloured as before" in {
+        val toks = tokensOf("avin", connection + "\nmain()\n  val c = 1")
+        wordScopes(toks, "var").head should contain("keyword.declaration.avin")
+        wordScopes(toks, "tries").head should contain("variable.other.definition.avin")
+        wordScopes(toks, "Socket").head should contain("entity.name.type.avin")
+        wordScopes(toks, "up").head should contain("string.quoted.double.avin")
+        wordScopes(toks, "main").head should contain("entity.name.function.avin")
+        keywords("actor A receives int\n  bump()\n    ensure n == old(n) + 1", "old") shouldBe Seq(true)
+      }
+
+      "derive and select are keywords where they begin their forms" in {
+        keywords("derive Describe for T", "derive") shouldBe Seq(true)
+        keywords("derive(x: int) -> int = x", "derive") shouldBe Seq(false)
+        keywords("  derive + 1", "derive") shouldBe Seq(false)
+        keywords("  select\n    ch.receive() as Some(v) -> v", "select") shouldBe Seq(true)
+        keywords("  val v = select // first\n    x -> v", "select") shouldBe Seq(true)
+        for code <- Seq("  xs.select", "  select(xs)", "  val select = 1") do
+          withClue(code) { keywords(code, "select") shouldBe Seq(false) }
+      }
+    }
+
     "code in a ${…} hole is coloured as code, not as a variable or as the string" - {
       val Right(hl) = CodeHighlight.forLanguage("avin"): @unchecked
       val toks      = hl.tokens("val s = f\"total ${\"#\" repeat n} of ${count + 1}\"").flatten

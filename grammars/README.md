@@ -54,7 +54,8 @@ clause defines; `clojure` colours a special form or core function only where it 
 does; and `sql` is ISO SQL with the common PostgreSQL, MySQL and SQLite additions, its keywords in any
 letter case. `avin` began as a copy of the avin
 repository's own `editors/vscode/syntaxes/avin.tmLanguage.json`; it adds the contract words (`require`,
-`ensure`, `old(…)`, `invariant`, `within`, `where`, `distinct type`, `opaque type`), and colours a plain name
+`ensure`, `old(…)`, `invariant`, `within`, `where`, `distinct type`, `opaque type`), the words
+of actors and machines, `derive` and `select`, and colours a plain name
 in a `${…}` hole as plain. `b` is Thompson and Ritchie's B,
 after Ken Thompson's *Users' Reference to B* (1972) and Brian Kernighan's *A Tutorial
 Introduction to the Language B*: its character constants hold up to four characters in single

@@ -312,6 +312,25 @@
           "captures": { "1": { "name": "keyword.other.contract.avin" } }
         },
         {
+          "comment": "`actor` and `machine` begin a declaration at the start of a line, before its name; elsewhere they are ordinary names. The declaration runs on over the deeper lines under it, and over a `)` that closes its parameters, and only inside it are the words of its body keywords.",
+          "begin": "^(\\s*)(private\\s+)?(actor|machine)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?:$|//|[\\[(]|receives\\b))",
+          "beginCaptures": {
+            "2": { "patterns": [{ "include": "#modifier" }] },
+            "3": { "name": "keyword.declaration.avin" },
+            "4": { "name": "entity.name.type.avin" }
+          },
+          "end": "^(?!\\1\\s|\\1\\)|\\s*$)",
+          "patterns": [{ "include": "#actorWord" }, { "include": "#code" }]
+        },
+        {
+          "comment": "`derive` begins a derivation at column 0, before the trait's name: `derive Describe for T`.",
+          "match": "^(private\\s+)?(derive)(?=\\s+[A-Za-z_])",
+          "captures": {
+            "1": { "patterns": [{ "include": "#modifier" }] },
+            "2": { "name": "keyword.declaration.avin" }
+          }
+        },
+        {
           "comment": "The names a binding defines, one or a comma list, which may be parenthesized; a constructor pattern's name, followed by `(` or `.`, is not one.",
           "match": "\\b(val|var)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_]|\\s*[(.])|\\(\\s*[A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)*\\s*\\)))?",
           "captures": {
@@ -383,6 +402,27 @@
         { "include": "#code" }
       ]
     },
+    "actorWord": {
+      "comment": "The words of an actor's or a machine's declaration, each an ordinary name in any other position: `receives` after the header; `state` before a state's name; `receive`, `enter`, `leave` and `stopping` alone on a line, over their block; `stay` as an arm's value.",
+      "patterns": [
+        {
+          "name": "keyword.declaration.avin",
+          "match": "(?<=[\\])A-Za-z0-9_]\\s)receives(?=\\s+[A-Za-z_(])"
+        },
+        {
+          "match": "^\\s*(state)(?=\\s+(?!match\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(?:$|//|\\())",
+          "captures": { "1": { "name": "keyword.declaration.avin" } }
+        },
+        {
+          "match": "^\\s*(receive|enter|leave|stopping)(?=\\s*(?:$|//))",
+          "captures": { "1": { "name": "keyword.control.avin" } }
+        },
+        {
+          "match": "(?:^\\s*|(?<=->\\s|then\\s|else\\s))(stay)(?=\\s*(?:$|//|else\\b|elif\\b))",
+          "captures": { "1": { "name": "keyword.control.avin" } }
+        }
+      ]
+    },
     "modifier": {
       "comment": "`open` and `abstract` are modifiers only before `class`, and `lazy` only before `val` or `var`; elsewhere they are ordinary names.",
       "patterns": [
@@ -397,6 +437,11 @@
         {
           "name": "keyword.control.avin",
           "match": "\\b(if|then|elif|else|match|for|in|do|while|loop|return|break|continue|yield|defer|end)\\b"
+        },
+        {
+          "comment": "`select` is a keyword only where it ends its line, opening a select block.",
+          "name": "keyword.control.avin",
+          "match": "(?<![A-Za-z0-9_.])select(?=\\s*(?:$|//))"
         },
         {
           "comment": "The word operators: `and`, `or` and `not`, and `mod`, `rem` and `div`.",
