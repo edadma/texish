@@ -299,6 +299,14 @@ class LiangHyphenationTest extends AnyFlatSpec with Matchers:
       }
   }
 
+  "a run holding several words" should "break each by its own letters, however long the run" in {
+    // The text of a cross-reference reaches the breaker as one run, its spaces in it.
+    val run = "\u201cHans Peter Luhn (1896\u20131964)\u201d"
+    cut(englishHyphenator, "Hans") shouldBe "Hans"
+    cut(englishHyphenator, run) shouldBe run.replace("Peter", cut(englishHyphenator, "Peter"))
+    cut(englishHyphenator, "the computer is on") shouldBe "the " + cut(englishHyphenator, "computer") + " is on"
+  }
+
   "a language with the apostrophe in its patterns" should "keep it as a letter, typewriter's or typeset" in {
     for
       (file, words) <- Seq(
