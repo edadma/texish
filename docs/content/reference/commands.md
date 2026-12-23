@@ -5,8 +5,8 @@ weight: 2
 
 Every command, grouped by topic. Those marked *(format)* require `\use{document}` (or the named
 package); the rest are engine primitives available in any document. The engine variables they read
-are in [Parameters and Variables](../parameters/), and the `\picture` drawing commands are in the
-[Drawing Reference](../drawing/).
+are in [Parameters and Variables](/reference/parameters/), and the `\picture` drawing commands are in the
+[Drawing Reference](/reference/drawing/).
 
 ## Document structure *(format)*
 
@@ -555,7 +555,7 @@ Arabic harakat are all applied automatically from the text in logical order — 
 | `\submark{…}` | the same in a second, independent stream (`topsubmark`/`firstsubmark`/`botsubmark`/`headsubmark`), so a two-sided head can name a division on one side of an opening and a subdivision on the other |
 
 The framing primitives read `fboxsep` / `fboxrule`; box and page behaviour is tuned through the
-[parameters](../parameters/) (`hsize`, `parindent`, `baselineskip`, `tolerance`, the page-break
+[parameters](/reference/parameters/) (`hsize`, `parindent`, `baselineskip`, `tolerance`, the page-break
 penalties, and so on).
 
 ## Rules, frames, and transforms
@@ -835,7 +835,7 @@ the back, `duplexshift:<len>` pulls every front side that far left to bring the 
 | `\picture {…}` | open a vector-graphics drawing, its box the size of its ink; `width:` / `height:` fix a size and keep the document's coordinates on that axis (ink spilling past a fixed size is reported), `padding:` adds space round the ink |
 
 The drawing commands available inside `\picture` (paths, shapes, strokes, fills, transforms, text,
-arrows) are listed in the [drawing reference](../drawing/).
+arrows) are listed in the [drawing reference](/reference/drawing/).
 
 ## Two-dimensional barcodes *(`\use{qrcode}`, `\use{datamatrix}`)*
 

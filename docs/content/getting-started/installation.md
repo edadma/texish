@@ -201,7 +201,7 @@ A relative font path is resolved beside the document first, then through the reg
 in the embedded core. So a document's own `\loadfont` finds a font kept beside it no matter where the
 host was launched from, and a font tree carrying a core path shadows the compiled-in copy.
 
-The command-line tool does all of this for you — see [Fonts](/reference/cli/#fonts) there.
+The command-line tool does all of this for you — see [Fonts](/reference/cli/#fonts-and-packages) there.
 
 ## Hyphenation patterns
 

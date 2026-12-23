@@ -158,7 +158,7 @@ upstream revision, and why each of the others is not.
 Hyphenation is for scripts that write words with spaces between them. Chinese, Japanese and Korean
 break between characters rather than inside words, and Thai has no spaces at all — both are handled
 by the line breaker directly and neither needs patterns. See
-[Chinese, Japanese & Korean](../cjk/) and the Thai section there.
+[Chinese, Japanese & Korean](/guide/cjk/) and the Thai section there.
 
 ## French spacing
 
