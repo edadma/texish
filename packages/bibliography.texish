@@ -386,12 +386,14 @@
 
 \def bibeditiontext e {\cat{\if {\contains{0123456789}{\nth{\e}{1}}}\bibordinal{\e}\else\e\fi}{ ed.}}
 
+// An address is set as it is written, so not through bibput: a ~ in it is a character of
+// the address and not a tie.
 \def bibmono u {
   \mono{
     \set bibUp {\split{\u}{/}}
     \set bibUn {\size{\bibUp}}
     \for\bibUi{\range{1}{\bibUn}}{
-      \bibput{\nth{\bibUp}{\bibUi}}
+      \nth{\bibUp}{\bibUi}
       \if {\< {\bibUi} {\bibUn}}
         /
         \if {\nth{\bibUp}{\bibUi}}\if {\nth{\bibUp}{\calc{bibUi + 1}}}\discretionary{}{}{}\fi\fi

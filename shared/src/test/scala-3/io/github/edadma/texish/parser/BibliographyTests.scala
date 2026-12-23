@@ -34,14 +34,16 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
       |@misc{uncited, author = {Nobody, Anne}, title = {Never Cited}, year = 2000}
       |""".stripMargin
 
-  private lazy val bibFile: String =
+  private def database(entries: String): String =
     val f: Path = Files.createTempFile("texish-bib", ".bib")
-    Files.write(f, bib.getBytes("UTF-8"))
+    Files.write(f, entries.getBytes("UTF-8"))
     f.toFile.deleteOnExit()
     f.toString
 
+  private lazy val bibFile: String = database(bib)
+
   /** Run a document to a fixed point; each sheet's drawn text with the spaces removed. */
-  private def run(body: String, style: String = "authoryear", format: String = "document"): Seq[String] =
+  private def run(body: String, style: String = "authoryear", format: String = "document", file: String = bibFile): Seq[String] =
     var out = Seq.empty[String]
 
     Console.withOut(new java.io.ByteArrayOutputStream) {
@@ -52,7 +54,7 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
           registerTypesettingPrimitives(proc, handler)
           if format != "document" then t.document = new io.github.edadma.texish.DocumentMode(t)
           proc.process(
-            s"\\use{$format}\n\\use{bibliography}\n\\bibliographydata{$bibFile}\n\\bibliographystyle$style\n$body\n",
+            s"\\use{$format}\n\\use{bibliography}\n\\bibliographydata{$file}\n\\bibliographystyle$style\n$body\n",
           )
           t.end()
           out = t.sheets.map(_.mkString.replace(" ", "")).toSeq.filter(_.nonEmpty)
@@ -153,6 +155,31 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
 
   "[all] lists the database even when nothing is cited" in {
     text("Text.\n\n\\printbibliography[all]") should include("References")
+  }
+
+  /** The reference list for one entry with the given fields. */
+  private def listed(fields: String): String =
+    run("Text.\n\n\\printbibliography[all]", "{authoryear}", file = database(s"@misc{k, title = {T}, year = 2000, $fields}")).mkString
+
+  "a ~ in a url is a character of the address, wherever it stands" in {
+    listed("url = {https://e.org/~mfb21/x/}") should include("https://e.org/~mfb21/x/.")
+    listed("url = {https://e.org/a~b//~~c/d~}") should include("https://e.org/a~b//~~c/d~.")
+    listed("url = {~a}") should include("~a.")
+  }
+
+  "a ~ in a doi is a character of the address" in {
+    listed("doi = {10.1000/~x~y}") should include("https://doi.org/10.1000/~x~y.")
+  }
+
+  "the other characters with a meaning in texish or BibTeX are set in an address as written" in {
+    listed("url = {https://e.org/a%20b_c#d&e=$f^g--h---i''j``k?x={y}}") should
+      include("https://e.org/a%20b_c#d&e=$f^g--h---i''j``k?x={y}.")
+  }
+
+  "a ~ in prose is still a tie beside an address that has one" in {
+    val t = listed("note = {How Plan~9 began}, url = {https://e.org/~p}")
+    t should include("https://e.org/~p.")
+    t.replace("\u00a0", "") should include("HowPlan9began.")
   }
 
   "an unknown key is shown, not fatal" in {
