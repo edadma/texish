@@ -171,6 +171,27 @@ class UsfmTranslateTests extends AnyFreeSpec with Matchers:
     tr("\\fig desc|b.jpg|span|loc|copy|A caption|1.1\\fig*") shouldBe "\\usfmfig{b.jpg}{span}{A caption}"
   }
 
+  "a figure in a span, heading, note or table cell is set after what holds it" in {
+    val fig = "\\fig Cap|src=\"a.png\" size=\"span\"\\fig*"
+    val set = "\\usfmfig{a.png}{span}{Cap}"
+    tr("\\wj Go" + fig + " now\\wj* he") shouldBe "\\usfmwj{Go now}" + set + " he"
+    tr("\\wj \\+nd Lord" + fig + "\\+nd* go\\wj*") shouldBe "\\usfmwj{\\usfmnd{Lord} go}" + set
+    tr("\\s Head" + fig + " more") shouldBe "\\usfms{1}{Head more}" + set
+    tr("\\f + \\ft Or" + fig + " so\\f*") shouldBe "\\usfmfootnote{+}{\\usfmft{Or so}}" + set
+    tr("\\x a " + fig + "\\xt Acts 1:8\\x*") shouldBe "\\usfmxref{a}{\\usfmxt{Acts 1:8}}" + set
+    tr("\\tr \\tc1 A" + fig + " B\\tc2 C") shouldBe "\\usfmtable{ll}{\\usfmtc{A B} & \\usfmtc{C}}" + set
+  }
+
+  "a figure in a pre-3.0 form inside a span keeps the rest of the span" in {
+    tr("\\wj Go\\fig d|b.jpg|span|loc|copy|Cap|1.1\\fig* now\\wj*") shouldBe "\\usfmwj{Go now}\\usfmfig{b.jpg}{span}{Cap}"
+  }
+
+  "figures in one span keep their order, and one with no image file leaves the span whole" in {
+    tr("\\wj a\\fig x|src=\"1.png\"\\fig*b\\fig y|src=\"2.png\"\\fig*c\\wj*") shouldBe
+      "\\usfmwj{abc}\\usfmfig{1.png}{col}{x}\\usfmfig{2.png}{col}{y}"
+    tr("\\wj a\\fig none\\fig*b\\wj*") shouldBe "\\usfmwj{ab}"
+  }
+
   "a fig with no image source emits nothing" in {
     tr("\\fig no source\\fig*") shouldBe ""
   }

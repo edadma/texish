@@ -76,6 +76,17 @@ class BibtexTests extends AnyFreeSpec with Matchers:
     Bibtex.decode("e.org/{\\textasciitilde}x and e.org/\\~{}x, ma\\~{n}ana") shouldBe "e.org/~x and e.org/~x, mañana"
   }
 
+  "a name of nothing but commas is no name, and the others in its list are kept" in {
+    def names(v: String) = Bibtex.parse(s"@misc{k, author = {$v}}").head.names("author")
+    for v <- Seq(",", ",,", " , ", ", ,", "", ", and ,") do withClue(s"'$v': ") { names(v) shouldBe Vector() }
+    names("Ann Aye and , and Bo Bee").map(_.last) shouldBe Vector("Aye", "Bee")
+    names(", Ann") shouldBe Vector(Bibtex.Name("Ann", "", "", ""))
+    names("Aye,") shouldBe Vector(Bibtex.Name("", "", "Aye", ""))
+    names("{,}") shouldBe Vector()
+    names("{Barnes, Inc.} and ,") shouldBe Vector(Bibtex.Name("", "", "Barnes, Inc.", ""))
+    Bibtex.parseName(",") shouldBe Bibtex.Name("", "", "", "")
+  }
+
   "names split into first, von, last and jr in all three forms" in {
     val es = Bibtex.parse(db)
     es.head.names("author") shouldBe Vector(

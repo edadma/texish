@@ -213,7 +213,10 @@ object Bibtex:
     val words = decoded.split(" +").toVector.filter(_.nonEmpty)
     val groups = mutable.ArrayBuffer(mutable.ArrayBuffer[String]())
     for w <- words do if w.equalsIgnoreCase("and") then groups += mutable.ArrayBuffer[String]() else groups.last += w
-    groups.toVector.filter(_.nonEmpty).map(g => parseName(g.mkString(" ")))
+    groups.toVector.filter(_.nonEmpty).map(g => parseName(g.mkString(" "))).filter(_ != NoName)
+
+  /** What a name with nothing in it but commas and spaces is read as; a list leaves it out. */
+  private val NoName = Name("", "", "", "")
 
   /** One name, in any of BibTeX's three forms: "First von Last", "von Last, First", "von Last, Jr, First". */
   def parseName(name: String): Name =
@@ -221,6 +224,7 @@ object Bibtex:
     def isVon(w: String)     = w.headOption.exists(_.isLower)
     val parts = name.split(",").map(_.trim).toVector
     val result = parts.length match
+      case 0 => NoName // nothing but commas
       case 1 =>
         val ws = parts(0).split(" ").toVector.filter(_.nonEmpty)
         if ws.length <= 1 then Name("", "", ws.mkString, "")

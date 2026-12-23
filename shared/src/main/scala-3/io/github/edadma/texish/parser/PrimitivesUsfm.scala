@@ -196,6 +196,10 @@ object Usfm:
     private var sb  = new StringBuilder
     private var i   = 0
 
+    // Figures met since the last top-level marker began. A figure is a block, which the argument of a span, heading,
+    // note or table cannot hold, so it is set once the outermost of those that contains it has closed.
+    private val figures = new StringBuilder
+
     // Run `body` with output diverted to a fresh buffer and return what it produced, restoring the previous
     // buffer after. Used to translate a table cell's content into a string before it is placed in the row.
     private def capture(body: => Unit): String =
@@ -207,7 +211,10 @@ object Usfm:
       out
 
     def run(): String =
-      while i < buf.length do step()
+      while i < buf.length do
+        step()
+        sb.append(figures)
+        figures.setLength(0)
       sb.toString
 
     // The number that opens a \c or \v: the first whitespace-delimited word of the following text run, with the
@@ -332,6 +339,9 @@ object Usfm:
             else if b == "ref" then
               i += 1
               emitRef()
+            else if b == "fig" then
+              i += 1
+              emitFig()
             else if b == "fv" || charBases(b) then
               i += 1
               sb.append(s"\\usfm$b{")
@@ -367,6 +377,9 @@ object Usfm:
             else if b == "ref" then
               i += 1
               emitRef()
+            else if b == "fig" then
+              i += 1
+              emitFig()
             else if b == "fv" || charBases(b) then
               i += 1
               sb.append(s"\\usfm$b{")
@@ -410,6 +423,9 @@ object Usfm:
             else if b == "ref" then
               i += 1
               emitRef()
+            else if b == "fig" then
+              i += 1
+              emitFig()
             else if b == "v" || b == "c" then
               // A verse or chapter number inside a character span — the BSB writes \wj \v 39 …\wj*, opening the
               // words-of-Jesus span before the verse. The number is editorial, not part of the span's styling, so
@@ -487,7 +503,7 @@ object Usfm:
         if f.length >= 2 && f(1).trim.nonEmpty then size = f(1).trim
         if f.length >= 5 && f(4).trim.nonEmpty then cap = f(4).trim
       if src.nonEmpty then
-        sb.append(s"\\usfmfig{${escape(src)}}{${escape(size)}}{${escape(cap)}}")
+        figures.append(s"\\usfmfig{${escape(src)}}{${escape(size)}}{${escape(cap)}}")
 
     // A footnote or cross-reference note. The caller mark (the word right after the opening marker: `+` to
     // auto-number, `-` for none, or a literal caller like Louis Segond's `a`, `b`, `c`) is captured and passed as
@@ -514,6 +530,9 @@ object Usfm:
             else if b == "ref" then
               i += 1
               emitRef()
+            else if b == "fig" then
+              i += 1
+              emitFig()
             else if b == "fv" || charBases(b) then
               i += 1
               sb.append(s"\\usfm$b{")
@@ -544,6 +563,9 @@ object Usfm:
             else if !cl && b == "ref" then
               i += 1
               emitRef()
+            else if !cl && b == "fig" then
+              i += 1
+              emitFig()
             else if !cl && (b == "fv" || charBases(b)) then
               i += 1
               sb.append(s"\\usfm$b{")
