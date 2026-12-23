@@ -106,6 +106,26 @@ class UsfmTranslateTests extends AnyFreeSpec with Matchers:
       "\\usfmp{1}text\\usfmxref{a}{\\usfmxo{1.1 }\\usfmxt{Acts 4:25}}"
   }
 
+  "a cross-reference inside a character span is a note, and the span goes on after it" in {
+    tr("\\p \\wj Go\\x + \\xo 1.1 \\xt Acts 1:8\\x* now\\wj* he") shouldBe
+      "\\usfmp{1}\\usfmwj{Go\\usfmxref{+}{\\usfmxo{1.1 }\\usfmxt{Acts 1:8}} now} he"
+    tr("\\p \\wj Go\\x + Acts 1:8\\x* now\\wj*") shouldBe
+      "\\usfmp{1}\\usfmwj{Go\\usfmxref{+}{Acts 1:8} now}"
+  }
+
+  "a footnote and a cross-reference stand side by side in a span" in {
+    tr("\\p \\wj Go\\f + \\ft Or\\f*\\x a \\xt Acts 1:8\\x*.\\wj*") shouldBe
+      "\\usfmp{1}\\usfmwj{Go\\usfmfootnote{+}{\\usfmft{Or}}\\usfmxref{a}{\\usfmxt{Acts 1:8}}.}"
+  }
+
+  "a cross-reference is a note in a nested span, and in a span in a heading or a table cell" in {
+    val note = "\\usfmxref{a}{\\usfmxt{Acts 1:8}}"
+    tr("\\p \\wj \\+nd Lord\\x a \\xt Acts 1:8\\x*\\+nd* go\\wj*") shouldBe
+      s"\\usfmp{1}\\usfmwj{\\usfmnd{Lord$note} go}"
+    tr("\\s \\nd Lord\\x a \\xt Acts 1:8\\x*\\nd*") shouldBe s"\\usfms{1}{\\usfmnd{Lord$note}}"
+    tr("\\tr \\tc1 \\nd Lord\\x a \\xt Acts 1:8\\x*\\nd*") shouldBe s"\\usfmtable{l}{\\usfmtc{\\usfmnd{Lord$note}}}"
+  }
+
   "a footnote segment carries an embedded cross-reference" in {
     tr("\\p text\\f + \\ft see \\ref Acts 4:25|ACT 4:25\\ref*\\f*") shouldBe
       "\\usfmp{1}text\\usfmfootnote{+}{\\usfmft{see \\usfmref{Acts 4:25}{ACT 4:25}}}"

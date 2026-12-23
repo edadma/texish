@@ -374,7 +374,7 @@ object Usfm:
               sb.append("}")
             else i += 1
 
-    // Collect a character span up to its matching \name*, translating nested spans and footnotes inside it.
+    // Collect a character span up to its matching \name*, translating nested spans, footnotes and cross-references inside it.
     private def captureSpan(name: String): Unit =
       val (spanBase, _) = splitLevel(name)
       var done          = false
@@ -404,6 +404,9 @@ object Usfm:
             if b == "f" || b == "fe" then
               i += 1
               emitNote("usfmfootnote", Set("f", "fe"))
+            else if b == "x" then
+              i += 1
+              emitNote("usfmxref", Set("x"))
             else if b == "ref" then
               i += 1
               emitRef()
