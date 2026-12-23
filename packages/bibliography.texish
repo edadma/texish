@@ -84,9 +84,12 @@
 // "Abelson, Harold, and Gerald Jay Sussman".
 
 // bibput sets a computed text word by word with a real space between — as a value set
-// directly is too — and, unlike a value, reads a ~ in the text as a tie, as in the
-// document: "Felleisen~et~al." sets its words a space apart but never breaks a line
-// between them.
+// directly is too — and sets a no-break space in it as a tie: a space as wide as the
+// others on its line, where the line never breaks. A ~ in the prose of an entry reaches
+// the package as that character, and bibetal is written with it, so that "Felleisen et
+// al." is never broken. A ~ itself is a character of the text, as in an address.
+\global\set bibtie {\chr{160}}
+\global\set bibetal {\replace{~et~al.}{~}{\bibtie}}
 \def bibput v {
   \set bibW {\words{\v}}
   \set bibWn {\size{\bibW}}
@@ -95,9 +98,19 @@
   \fi
 }
 \def bibputword w {
-  \if {\contains{\w}{~}}
-    \set bibT {\split{\w}{~}}
-    \for\bibTi{\range{1}{\size{\bibT}}}{\if {\> {\bibTi} {1}}~\fi\nth{\bibT}{\bibTi}}
+  \if {\contains{\w}{\bibtie}}
+    \set bibT {\split{\w}{\bibtie}}
+    \for\bibTi{\range{1}{\size{\bibT}}}{\if {\> {\bibTi} {1}}~\fi\bibputpiece{\nth{\bibT}{\bibTi}}}
+  \else
+    \bibputpiece{\w}
+  \fi
+}
+// The dashes of an entry's prose are dashes already, so two hyphens together are part of
+// an address; a box around the second keeps them from being set as a dash.
+\def bibputpiece w {
+  \if {\contains{\w}{--}}
+    \set bibH {\split{\w}{--}}
+    \for\bibHi{\range{1}{\size{\bibH}}}{\if {\> {\bibHi} {1}}-\mbox{-}\fi\nth{\bibH}{\bibHi}}
   \else
     \w
   \fi
@@ -138,14 +151,14 @@
       \set bibOut {\cat{\join{\slice{\bibNs}{1}{\calc{bibNK - 1}}}{, }}{\cat{, and }{\last{\bibNs}}}}
     \fi
   \fi
-  \if {\others}\set bibOut {\cat{\bibOut}{,~et~al.}}\fi
+  \if {\others}\set bibOut {\cat{\bibOut}{\cat{,}{\bibetal}}}\fi
   \bibOut
 }
 
 // The names a citation shows: one or two authors' von-last names, or the first
 // author's and "et al." — the editors when there are no authors, then the
-// organization, then the title. "et al." is tied to the name and within itself
-// (Felleisen~et~al.), so a line never ends after the name or after "et".
+// organization, then the title. "et al." is tied to the name and within itself,
+// so a line never ends after the name or after "et".
 \def bibcitenameof k {
   \set bibC {\mapget bibdb {\k}}
   \set bibL {\bibC.authors}
@@ -161,7 +174,7 @@
     \if {\bibC.organization}\set bibOut {\bibC.organization}\else\if {\bibC.title}\set bibOut {\bibC.title}\fi\fi
   \else
     \if {\bibX}
-      \set bibOut {\cat{\bibvonlast{\nth{\bibL}{1}}}{~et~al.}}
+      \set bibOut {\cat{\bibvonlast{\nth{\bibL}{1}}}{\bibetal}}
     \else
       \set bibOut {\join{\transform\bibP{\bibL}{\bibvonlast{\bibP}}}{ and }}
     \fi
@@ -386,8 +399,7 @@
 
 \def bibeditiontext e {\cat{\if {\contains{0123456789}{\nth{\e}{1}}}\bibordinal{\e}\else\e\fi}{ ed.}}
 
-// An address is set as it is written, so not through bibput: a ~ in it is a character of
-// the address and not a tie.
+// An address is set as it is written, so not through bibput.
 \def bibmono u {
   \mono{
     \set bibUp {\split{\u}{/}}

@@ -19,7 +19,9 @@ import scala.collection.mutable
   * space, `--` and `---` become the dashes, ``` `` ``` and `''` become curly quotes, the TeX accent commands
   * (`\"o`, `{\'e}`, `\c{c}`, `\v s`, …) and the special letters (`\ss`, `\o`, `\ae`, `\l`, …) become the Unicode
   * characters they name, `\&` and the other escaped specials become themselves, and any other command is dropped
-  * with its argument kept (`\emph{x}` reads `x`) — `\TeX` and `\LaTeX` excepted, which read as their names.
+  * with its argument kept (`\emph{x}` reads `x`) — `\TeX` and `\LaTeX` excepted, which read as their names. The
+  * argument of `\url`, `\nolinkurl` or `\path` is an address and is kept exactly as written; a `~` that is meant to be
+  * seen in prose is `\textasciitilde` or `\~{}`.
   */
 object Bibtex:
 
@@ -271,12 +273,17 @@ object Bibtex:
     "ss" -> "ß", "o" -> "ø", "O" -> "Ø", "aa" -> "å", "AA" -> "Å", "ae" -> "æ", "AE" -> "Æ", "oe" -> "œ",
     "OE" -> "Œ", "l" -> "ł", "L" -> "Ł", "i" -> "ı", "j" -> "ȷ", "TeX" -> "TeX", "LaTeX" -> "LaTeX",
     "BibTeX" -> "BibTeX", "textendash" -> "–", "textemdash" -> "—", "ldots" -> "…", "dots" -> "…",
+    "textasciitilde" -> "~",
   )
+
+  /** The commands whose argument is an address, kept as written: a `~`, a `--` or a `%` in it is part of it. */
+  private val addressCommands = Set("url", "nolinkurl", "path")
 
   private def accent(mark: Char, base: String): String =
     if base.length == 1 then
       accented.get(mark).flatMap((from, to) => Some(from.indexOf(base(0))).filter(_ >= 0).map(k => to(k).toString))
         .getOrElse(base + combining(mark))
+    else if base.isEmpty && mark == '~' then "~" // `\~{}`, an accent over nothing, is the character itself
     else base
 
   /** Decode a raw field value to the text it stands for (see the object's comment for what is decoded). */
@@ -325,6 +332,19 @@ object Bibtex:
         i = n
         ""
 
+    /** The index of the `}` that closes the `{` at `open`, or `n` if there is none. */
+    def closing(open: Int): Int =
+      var depth = 0
+      var j     = open
+      while
+        raw(j) match
+          case '{' => depth += 1
+          case '}' => depth -= 1
+          case _   =>
+        depth > 0 && j + 1 < n
+      do j += 1
+      if depth == 0 then j else n
+
     while i < n do
       raw(i) match
         case '\\' if i + 1 < n =>
@@ -337,7 +357,12 @@ object Bibtex:
             while k < n && raw(k).isLetter do k += 1
             val name = raw.substring(i + 1, k)
             i = k
-            letters.get(name) match
+            val arg = raw.indexWhere(!_.isWhitespace, k)
+            if addressCommands(name) && arg >= 0 && raw(arg) == '{' then
+              val close = closing(arg)
+              sb ++= raw.substring(arg + 1, close).trim
+              i = math.min(close + 1, n)
+            else letters.get(name) match
               case Some(t) =>
                 sb ++= t
                 // a control word swallows the spaces after it, as in TeX — except a logo, which is a word in the

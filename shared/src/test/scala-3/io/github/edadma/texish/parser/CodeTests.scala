@@ -313,7 +313,7 @@ class CodeTests extends AnyFreeSpec with Matchers:
     "members, and words that are keywords in one place only" - {
       /** The scopes of each occurrence of `word`, in order; plain names beside each other share a token. */
       def scopesOf(code: String, word: String): Seq[List[String]] =
-        val found = tokensOf("avin", code).flatMap(tok => tok.text.split("\\W+").toSeq.filter(_ == word).map(_ => tok.scopes.toList))
+        val found = tokensOf("avin", code).flatMap(tok => tok.text.split("[^\\p{L}\\p{M}\\p{N}_]+").toSeq.filter(_ == word).map(_ => tok.scopes.toList))
         withClue(s"$word in $code: ") { found should not be empty }
         found
       val function = "entity.name.function.avin"
@@ -381,6 +381,39 @@ class CodeTests extends AnyFreeSpec with Matchers:
           withClue(code) { scopesOf(code, "in").head should contain("keyword.control.avin") }
         scopesOf("for x in in.rest", "in").map(_.contains("keyword.control.avin")) shouldBe Seq(true, false)
         scopesOf("for x in in[2]", "in").map(_.contains("keyword.control.avin")) shouldBe Seq(true, false)
+      }
+
+      "a name is coloured the same in any script" in {
+        for
+          code <- Seq(
+            "data NAME", "class NAME(x: int)", "trait NAME[T]", "object NAME", "class A extends NAME(1)",
+            "type NAME = int", "actor NAME(x: int)", "machine NAME", "val x: NAME = y", "def name(x: int) -> int = x",
+            "name(x: int) -> int = x", "name() = 1", "  y = name(x)", "class A\n  name -> int = 1",
+            "val name = 1", "val (name, b) = p", "val a, name = p", "name\"text\"", "s\"$name%d ${name}\"",
+            "given name: A = b", "f(using name: A)", "end name", "  end NAME", "for name in names", "for x in name",
+            "in name", "import name.NAME", "module name.b", "@name", "name[int](x)", "x: NAME[+T]", "state NAME",
+            "require name > 0", "name.with", "name.select",
+          )
+          (name, title) <- Seq(("größe", "Größe"), ("élan", "Élan"), ("δx", "Δelta"), ("жук", "Жук"), ("x٣", "X٣"))
+        do
+          def shape(n: String, t: String) =
+            val src = code.replace("NAME", t).replace("name", n)
+            tokensOf("avin", src).map(k => (k.text.replace(t, "NAME").replace(n, "name"), k.scopes))
+          withClue(s"$code with $name, $title: ") { shape(name, title) shouldBe shape("naame", "Naame") }
+        scopesOf("class Größe", "Größe").head should contain("entity.name.type.avin")
+        scopesOf("  y = größe(x)", "größe").head.exists(_.startsWith("entity.name.function")) shouldBe true
+      }
+
+      "a name in a script without capitals is a value's, and is declared like any other" in {
+        scopesOf("data 名前", "名前").head should contain("entity.name.type.avin")
+        scopesOf("  y = 名前(x)", "名前").head.exists(_.startsWith("entity.name.function")) shouldBe true
+        scopesOf("val 名前 = 1", "名前").head should contain("variable.other.definition.avin")
+        scopesOf("x: 名前", "名前").flatten.filter(_.startsWith("entity.name.type")) shouldBe Nil
+      }
+
+      "a keyword is no keyword inside a longer name" in {
+        for code <- Seq("ifä = 1", "äif = 1", "x = forö", "x = öin", "inté = 1") do
+          withClue(code) { tokensOf("avin", code).flatMap(_.scopes).filter(s => s.startsWith("keyword.control") || s.startsWith("support.type")) shouldBe Nil }
       }
 
       "in is an ordinary name anywhere else" in {

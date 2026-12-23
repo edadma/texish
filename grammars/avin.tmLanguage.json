@@ -69,7 +69,7 @@
     },
     "annotation": {
       "comment": "`@test`, `@intrinsic(\"…\")`, `@sysl(\"…\")`: the arguments are ordinary expressions.",
-      "match": "(@)([A-Za-z_][A-Za-z0-9_]*)",
+      "match": "(@)([\\p{L}_]\\w*)",
       "name": "meta.annotation.avin",
       "captures": {
         "1": { "name": "punctuation.definition.annotation.avin" },
@@ -122,7 +122,7 @@
     "interpolatedString": {
       "comment": "Any word directly before the quote names an interpolator: `s\"…\"`, `sql\"…\"`.",
       "name": "string.quoted.double.interpolated.avin",
-      "begin": "\\b([A-Za-z_][A-Za-z0-9_]*)(\")",
+      "begin": "\\b([\\p{L}_]\\w*)(\")",
       "beginCaptures": {
         "1": { "name": "keyword.other.string-prefix.avin" },
         "2": { "name": "punctuation.definition.string.begin.avin" }
@@ -152,7 +152,7 @@
     },
     "interpolatedTextBlock": {
       "name": "string.quoted.triple.interpolated.avin",
-      "begin": "\\b([A-Za-z_][A-Za-z0-9_]*)(\"\"\")",
+      "begin": "\\b([\\p{L}_]\\w*)(\"\"\")",
       "beginCaptures": {
         "1": { "name": "keyword.other.string-prefix.avin" },
         "2": { "name": "punctuation.definition.string.begin.avin" }
@@ -184,7 +184,7 @@
           "patterns": [{ "include": "#braces" }, { "include": "#code" }]
         },
         {
-          "match": "(\\$)([A-Za-z_][A-Za-z0-9_]*)",
+          "match": "(\\$)([\\p{L}_]\\w*)",
           "captures": {
             "1": { "name": "punctuation.definition.variable.avin" },
             "2": { "name": "variable.other.interpolated.avin" }
@@ -200,7 +200,7 @@
     "specifier": {
       "comment": "A format specifier directly after a hole: flags, width, precision, conversion.",
       "name": "constant.other.placeholder.avin",
-      "match": "(?<=\\}|[A-Za-z0-9_])%[-+ 0#,(<]*(?:\\d+|\\$\\{[^}]*\\})?(?:\\.(?:\\d+|\\$\\{[^}]*\\}))?[A-Za-z%]"
+      "match": "(?<=\\}|\\w)%[-+ 0#,(<]*(?:\\d+|\\$\\{[^}]*\\})?(?:\\.(?:\\d+|\\$\\{[^}]*\\}))?[A-Za-z%]"
     },
     "char": {
       "name": "string.quoted.single.avin",
@@ -228,7 +228,7 @@
       "patterns": [
         {
           "comment": "`class`, `trait`, `data` and `object` are keywords only where a line begins a declaration, before its name; elsewhere they are ordinary names, as in `val data = 1`.",
-          "match": "^(\\s*(?:private\\s+)?)(?:(open|abstract)\\s+)?(class|trait|data|object)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?:$|//|[\\[(:]|(?:derives|private)\\b))",
+          "match": "^(\\s*(?:private\\s+)?)(?:(open|abstract)\\s+)?(class|trait|data|object)\\s+([\\p{L}_]\\w*)(?=\\s*(?:$|//|[\\[(:]|(?:derives|private)\\b))",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "storage.modifier.avin" },
@@ -237,7 +237,7 @@
           }
         },
         {
-          "match": "^(module)\\s+([A-Za-z_][A-Za-z0-9_.]*)",
+          "match": "^(module)\\s+([\\p{L}_][\\w.]*)",
           "captures": {
             "1": { "name": "keyword.declaration.avin" },
             "2": { "name": "entity.name.namespace.avin" }
@@ -245,7 +245,7 @@
         },
         {
           "comment": "`def` before a function or a method, which it names, or a symbol method.",
-          "match": "\\b(def)\\s+([A-Za-z_][A-Za-z0-9_]*|(?:(?!//)[-+*/%<>=!&|^~:?#])+)",
+          "match": "\\b(def)\\s+([\\p{L}_]\\w*|(?:(?!//)[-+*/%<>=!&|^~:?#])+)",
           "captures": {
             "1": { "name": "keyword.declaration.avin" },
             "2": { "name": "entity.name.function.avin" }
@@ -254,7 +254,7 @@
         { "match": "\\bdef\\b", "name": "keyword.declaration.avin" },
         {
           "comment": "`given` begins a given at the start of a line, before its name and then `:` or `=`; elsewhere it is an ordinary name, so `given = 3`, `given(x)` and `args.given(\"out\")` are not givens.",
-          "match": "^(\\s*(?:private\\s+)?)(given)(?=\\s+(?!(?:val|var)\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(?::(?!:)|=(?!=)))",
+          "match": "^(\\s*(?:private\\s+)?)(given)(?=\\s+(?!(?:val|var)\\b)[\\p{L}_]\\w*\\s*(?::(?!:)|=(?!=)))",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "keyword.declaration.avin" }
@@ -262,12 +262,12 @@
         },
         {
           "comment": "`using` marks a contextual parameter where a parameter's name follows it and then `:`, `,`, `)`, `->` or `=`, in a parameter list or a lambda; as the name itself (`using: Mode`, `using -> using`, `val using = 1`) it is an ordinary name.",
-          "match": "(?<![A-Za-z0-9_.])(using)(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*(?::(?!:)|,|\\)|->|=(?!=)))",
+          "match": "(?<![\\w.])(using)(?=\\s+[\\p{L}_]\\w*\\s*(?::(?!:)|,|\\)|->|=(?!=)))",
           "name": "storage.modifier.avin"
         },
         {
           "comment": "`impl` begins an impl at the start of a line, before a type, type parameters followed by a space and a type, or a function type; elsewhere it is an ordinary name, so a function `impl[T](x: T) -> T = x` and a call `impl[int](3)` are not impls.",
-          "match": "^(\\s*(?:private\\s+)?)(impl)(?=\\[[^()]*\\]\\s+[A-Za-z_(@]|\\s+[A-Za-z_(@])",
+          "match": "^(\\s*(?:private\\s+)?)(impl)(?=\\[[^()]*\\]\\s+[\\p{L}_(@]|\\s+[\\p{L}_(@])",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "keyword.declaration.avin" }
@@ -275,7 +275,7 @@
         },
         {
           "comment": "`import` and `export` begin a line before a module's name; elsewhere they are ordinary names.",
-          "match": "^(\\s*(?:private\\s+)?)(import|export)(?=\\s+[A-Za-z_])",
+          "match": "^(\\s*(?:private\\s+)?)(import|export)(?=\\s+[\\p{L}_])",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "keyword.control.import.avin" }
@@ -283,7 +283,7 @@
         },
         {
           "comment": "A type declaration: `type Parsed[T] = Result[T, ParseError]`, and after `distinct` or `opaque`, which are ordinary names anywhere else. The name is a type and the body is read as types. After its base, `within` begins an interval and `where` a predicate; a name in either position elsewhere, `within(3)` or `self.where`, is an ordinary name. The declaration runs on over the deeper lines under it.",
-          "begin": "^(\\s*)(private\\s+)?(?:(distinct|opaque)\\s+)?(type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "begin": "^(\\s*)(private\\s+)?(?:(distinct|opaque)\\s+)?(type)\\s+([\\p{L}_]\\w*)",
           "beginCaptures": {
             "2": { "patterns": [{ "include": "#modifier" }] },
             "3": { "name": "storage.modifier.avin" },
@@ -294,26 +294,26 @@
           "patterns": [
             {
               "name": "keyword.other.contract.avin",
-              "match": "(?<=\\s)(?:within|where)(?=\\s*$|\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[-A-Za-z0-9_\"'(\\[])"
+              "match": "(?<=\\s)(?:within|where)(?=\\s*$|\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[-\\w\"'(\\[])"
             },
             { "include": "#code" }
           ]
         },
         {
           "comment": "`ensure` begins a postcondition at the start of a line, before a space and its condition; elsewhere it is an ordinary name. The clause runs on over the deeper lines under it, and only inside it is `old(…)` the value on entry.",
-          "begin": "^(\\s*)(ensure)(?=\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[A-Za-z0-9_\"'(\\[])",
+          "begin": "^(\\s*)(ensure)(?=\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[\\w\"'(\\[])",
           "beginCaptures": { "2": { "name": "keyword.other.contract.avin" } },
           "end": "^(?!\\1\\s|\\s*$)",
           "patterns": [{ "include": "#postcondition" }]
         },
         {
           "comment": "`require` and `invariant` begin a clause as `ensure` does; `require(x)`, `require = 3` and `self.invariant` are ordinary names.",
-          "match": "^\\s*(require|invariant)(?=\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[A-Za-z0-9_\"'(\\[])",
+          "match": "^\\s*(require|invariant)(?=\\s+(?!(?:and|or|is|as|mod|rem|div|match)\\b)[\\w\"'(\\[])",
           "captures": { "1": { "name": "keyword.other.contract.avin" } }
         },
         {
           "comment": "`actor` and `machine` begin a declaration at the start of a line, before its name; elsewhere they are ordinary names. The declaration runs on over the deeper lines under it, and over a `)` that closes its parameters, and only inside it are the words of its body keywords.",
-          "begin": "^(\\s*)(private\\s+)?(actor|machine)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?:$|//|[\\[(]|receives\\b))",
+          "begin": "^(\\s*)(private\\s+)?(actor|machine)\\s+([\\p{L}_]\\w*)(?=\\s*(?:$|//|[\\[(]|receives\\b))",
           "beginCaptures": {
             "2": { "patterns": [{ "include": "#modifier" }] },
             "3": { "name": "keyword.declaration.avin" },
@@ -324,7 +324,7 @@
         },
         {
           "comment": "`derive` begins a derivation at column 0, before the trait's name: `derive Describe for T`.",
-          "match": "^(private\\s+)?(derive)(?=\\s+[A-Za-z_])",
+          "match": "^(private\\s+)?(derive)(?=\\s+[\\p{L}_])",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "keyword.declaration.avin" }
@@ -332,13 +332,13 @@
         },
         {
           "comment": "The names a binding defines, one or a comma list, which may be parenthesized; a constructor pattern's name, followed by `(` or `.`, is not one.",
-          "match": "\\b(val|var)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_]|\\s*[(.])|\\(\\s*[A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)*\\s*\\)))?",
+          "match": "\\b(val|var)\\b(?:\\s+([\\p{L}_]\\w*(?:\\s*,\\s*[\\p{L}_]\\w*)*(?!\\w|\\s*[(.])|\\(\\s*[\\p{L}_]\\w*(?:\\s*,\\s*[\\p{L}_]\\w*)*\\s*\\)))?",
           "captures": {
             "1": { "name": "keyword.declaration.avin" },
             "2": {
               "patterns": [
                 { "name": "variable.language.placeholder.avin", "match": "\\b_\\b" },
-                { "name": "variable.other.definition.avin", "match": "[A-Za-z_][A-Za-z0-9_]*" },
+                { "name": "variable.other.definition.avin", "match": "[\\p{L}_]\\w*" },
                 { "name": "punctuation.separator.avin", "match": "," },
                 { "include": "#brackets" }
               ]
@@ -347,7 +347,7 @@
         },
         {
           "comment": "A function at column 0 whose empty parameter list ends the line: `main()` with its body below.",
-          "match": "^((?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=(?:\\[(?:[^\\[\\]]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])*\\])?\\(\\s*\\)\\s*(?://.*)?$)",
+          "match": "^((?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else)\\b)([\\p{L}_]\\w*)(?=(?:\\[(?:[^\\[\\]]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])*\\])?\\(\\s*\\)\\s*(?://.*)?$)",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "entity.name.function.avin" }
@@ -355,7 +355,7 @@
         },
         {
           "comment": "A function or method: a name, optional type parameters, and a parameter list that is empty and followed by `->` or `=`, or whose first entry is `name: Type`. A method may be named by a symbol.",
-          "match": "^(\\s*(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var)\\b)([A-Za-z_][A-Za-z0-9_]*|(?:(?!//)[-+*/%<>=!&|^~:?#])+)(?=(?:\\[(?:[^\\[\\]]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])*\\])?\\((?:\\s*\\)\\s*(?:->|=(?!=))|\\s*(?:(?:private|val|var|using)\\s+)*[A-Za-z_][A-Za-z0-9_]*\\s*:(?!:)))",
+          "match": "^(\\s*(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var)\\b)([\\p{L}_]\\w*|(?:(?!//)[-+*/%<>=!&|^~:?#])+)(?=(?:\\[(?:[^\\[\\]]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])*\\])?\\((?:\\s*\\)\\s*(?:->|=(?!=))|\\s*(?:(?:private|val|var|using)\\s+)*[\\p{L}_]\\w*\\s*:(?!:)))",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "entity.name.function.avin" }
@@ -363,7 +363,7 @@
         },
         {
           "comment": "A member declared with no parameter list: an indented name, then `->`, its result type and a lone `=`. A match arm such as `None -> 0` has no lone `=` after its arrow.",
-          "match": "^(\\s+(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var|case)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*->[^=]*(?<![=!<>+\\-*/%|&^:~])=(?![=>]))",
+          "match": "^(\\s+(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var|case)\\b)([\\p{L}_]\\w*)(?=\\s*->[^=]*(?<![=!<>+\\-*/%|&^:~])=(?![=>]))",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "entity.name.function.avin" }
@@ -374,10 +374,10 @@
     "postcondition": {
       "comment": "The code of an `ensure` clause: `old` directly before `(` is a keyword, in the condition and in the holes of its message.",
       "patterns": [
-        { "name": "keyword.other.contract.avin", "match": "(?<![A-Za-z0-9_.])old(?=\\()" },
+        { "name": "keyword.other.contract.avin", "match": "(?<![\\w.])old(?=\\()" },
         {
           "name": "string.quoted.double.interpolated.avin",
-          "begin": "\\b(?!raw\")([A-Za-z_][A-Za-z0-9_]*)(\")(?!\"\")",
+          "begin": "\\b(?!raw\")([\\p{L}_]\\w*)(\")(?!\"\")",
           "beginCaptures": {
             "1": { "name": "keyword.other.string-prefix.avin" },
             "2": { "name": "punctuation.definition.string.begin.avin" }
@@ -404,12 +404,12 @@
     },
     "members": {
       "comment": "The body of a class, trait, object, data type or impl at column 0, down to the next line at column 0 that does not close its header. A name one level in, before `->`, declares a member with no parameter list there, whatever its result and wherever its body: `first -> T`. Anywhere else such a line may be a match arm.",
-      "begin": "^(?:(?:private|open|abstract)\\s+)*(?:class|trait|object|data|impl)(?=\\s+[A-Za-z_(@]|\\[).*$",
+      "begin": "^(?:(?:private|open|abstract)\\s+)*(?:class|trait|object|data|impl)(?=\\s+[\\p{L}_(@]|\\[).*$",
       "beginCaptures": { "0": { "patterns": [{ "include": "#code" }] } },
       "end": "^(?![\\s)]|$)",
       "patterns": [
         {
-          "match": "^( {2}(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var|case|private|override|static)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*->\\s*\\S)",
+          "match": "^( {2}(?:(?:private|override|open|abstract|static|lazy)\\s+)*)(?!(?:if|elif|while|for|match|return|yield|loop|do|then|else|val|var|case|private|override|static)\\b)([\\p{L}_]\\w*)(?=\\s*->\\s*\\S)",
           "captures": {
             "1": { "patterns": [{ "include": "#modifier" }] },
             "2": { "name": "entity.name.function.avin" }
@@ -423,10 +423,10 @@
       "patterns": [
         {
           "name": "keyword.declaration.avin",
-          "match": "(?<=[\\])A-Za-z0-9_]\\s)receives(?=\\s+[A-Za-z_(])"
+          "match": "(?<=[\\])\\w]\\s)receives(?=\\s+[\\p{L}_(])"
         },
         {
-          "match": "^\\s*(state)(?=\\s+(?!match\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(?:$|//|\\())",
+          "match": "^\\s*(state)(?=\\s+(?!match\\b)[\\p{L}_]\\w*\\s*(?:$|//|\\())",
           "captures": { "1": { "name": "keyword.declaration.avin" } }
         },
         {
@@ -457,22 +457,22 @@
         {
           "comment": "`in` is a keyword between a loop's or a quantifier's names and what they range over; elsewhere it is an ordinary name, as in `in.skip(at)`, `f(in, x)` and `val in = 1`.",
           "name": "keyword.control.avin",
-          "match": "(?<=[A-Za-z0-9_)\\]]\\s)in(?=\\s+(?:-[A-Za-z0-9_(]|(?!(?:(?:and|or|is|as|mod|rem|div|match|then|else|do|with)\\b|in\\b(?!\\s*[.(\\[])))[A-Za-z0-9_\"'(\\[{]))"
+          "match": "(?<=[\\w)\\]]\\s)in(?=\\s+(?:-[\\w(]|(?!(?:(?:and|or|is|as|mod|rem|div|match|then|else|do|with)\\b|in\\b(?!\\s*[.(\\[])))[\\w\"'(\\[{]))"
         },
         {
           "comment": "`end` closes a block where it begins a line and the name of what it closes is all that follows, `end while`; elsewhere it is an ordinary name.",
-          "match": "^\\s*(end)(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*(?:$|//))",
+          "match": "^\\s*(end)(?=\\s+[\\p{L}_]\\w*\\s*(?:$|//))",
           "captures": { "1": { "name": "keyword.control.avin" } }
         },
         {
           "comment": "`with` is a keyword before the fields a copy changes, `p with {x = 3}`; elsewhere it is an ordinary name, as in `m.with(f)`.",
           "name": "keyword.operator.word.avin",
-          "match": "(?<![A-Za-z0-9_.])with(?=\\s*\\{)"
+          "match": "(?<![\\w.])with(?=\\s*\\{)"
         },
         {
           "comment": "`select` is a keyword only where it ends its line, opening a select block.",
           "name": "keyword.control.avin",
-          "match": "(?<![A-Za-z0-9_.])select(?=\\s*(?:$|//))"
+          "match": "(?<![\\w.])select(?=\\s*(?:$|//))"
         },
         {
           "comment": "The word operators: `and`, `or` and `not`, and `mod`, `rem` and `div`.",
@@ -483,7 +483,7 @@
         {
           "comment": "`_` alone is a placeholder: a lambda parameter in a call's argument, or a wildcard in a pattern.",
           "name": "variable.language.placeholder.avin",
-          "match": "(?<![A-Za-z0-9_])_(?![A-Za-z0-9_])"
+          "match": "(?<!\\w)_(?!\\w)"
         },
         { "name": "variable.language.self.avin", "match": "\\bself\\b" },
         { "name": "variable.language.super.avin", "match": "\\bsuper\\b" },
@@ -497,12 +497,12 @@
           "match": "\\b(int|long|byte|real|char|bool|string|unit|i[1-9][0-9]*)\\b"
         },
         { "name": "support.type.builtin.avin", "match": "\\b(Any|Nothing)\\b" },
-        { "name": "entity.name.type.avin", "match": "\\b[A-Z][A-Za-z0-9_]*\\b" }
+        { "name": "entity.name.type.avin", "match": "\\b[[:upper:]]\\w*\\b" }
       ]
     },
     "call": {
       "comment": "A call: a lower-case name, its type arguments (nested three deep, `same[Result[_, E], int]`) and `(`.",
-      "match": "\\b([a-z_][A-Za-z0-9_]*)(?=(?:\\[(?:[^\\[\\]]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])*\\])?\\()",
+      "match": "\\b((?![[:upper:]])[\\p{L}_]\\w*)(?=(?:\\[(?:[^\\[\\]]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])*\\])?\\()",
       "captures": { "1": { "name": "entity.name.function.call.avin" } }
     },
     "operator": {
@@ -532,7 +532,7 @@
     },
     "typeArguments": {
       "comment": "Brackets directly after a name hold types: type parameters, `[F[_, +_], A]`, and type arguments, `F[A]`, `Result[_, E]`. Inside them `_` is a hole and `+`/`-` before a parameter or a hole its variance.",
-      "begin": "(?<=[A-Za-z0-9_])\\[",
+      "begin": "(?<=\\w)\\[",
       "beginCaptures": { "0": { "name": "punctuation.bracket.avin" } },
       "end": "\\]",
       "endCaptures": { "0": { "name": "punctuation.bracket.avin" } },
@@ -540,7 +540,7 @@
     },
     "hole": {
       "comment": "A constructor parameter's hole or a `_` type argument, with its variance: `F[_]`, `G[+_, -_]`, `Map[string, _]`.",
-      "match": "(?<![A-Za-z0-9_])([+-])?(_)(?![A-Za-z0-9_])",
+      "match": "(?<!\\w)([+-])?(_)(?!\\w)",
       "captures": {
         "1": { "name": "storage.modifier.variance.avin" },
         "2": { "name": "variable.language.hole.avin" }
@@ -549,7 +549,7 @@
     "variance": {
       "comment": "`+` or `-` opening a type parameter: `[+T]`, `[A, -B]`.",
       "name": "storage.modifier.variance.avin",
-      "match": "(?<=\\[|,|, )[+-](?=[A-Za-z_])"
+      "match": "(?<=\\[|,|, )[+-](?=[\\p{L}_])"
     },
     "brackets": {
       "patterns": [{ "match": "[\\[\\]()]", "name": "punctuation.bracket.avin" }]

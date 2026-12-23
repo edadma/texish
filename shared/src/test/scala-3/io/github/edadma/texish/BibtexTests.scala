@@ -56,6 +56,26 @@ class BibtexTests extends AnyFreeSpec with Matchers:
     es(3).fields("title") shouldBe "TeX and LaTeX news"
   }
 
+  "an address inside prose is kept as written, and the prose around it is decoded" in {
+    Bibtex.decode("See \\url{https://e.org/~x/a--b_c%20d#e&f} on p.~3--4") shouldBe
+      "See https://e.org/~x/a--b_c%20d#e&f on p.\u00a03–4"
+    Bibtex.decode("\\url{https://e.org/~x}") shouldBe "https://e.org/~x"
+    Bibtex.decode("{\\url {https://e.org/~x}}, 2001") shouldBe "https://e.org/~x, 2001"
+    Bibtex.decode("\\url{a{~b}c}~d") shouldBe "a{~b}c\u00a0d"
+    Bibtex.decode("\\nolinkurl{~a}, \\path{~/b--c}, \\url{}") shouldBe "~a, ~/b--c,"
+    Bibtex.decode("\\emph{a~b}") shouldBe "a\u00a0b"
+  }
+
+  "a \\url with no argument, or one that is not closed, loses no text" in {
+    Bibtex.decode("a \\url") shouldBe "a"
+    Bibtex.decode("\\url x~y") shouldBe "x\u00a0y"
+    Bibtex.decode("\\url{x~y") shouldBe "x~y"
+  }
+
+  "a ~ to be seen in prose is written \\textasciitilde or \\~{}" in {
+    Bibtex.decode("e.org/{\\textasciitilde}x and e.org/\\~{}x, ma\\~{n}ana") shouldBe "e.org/~x and e.org/~x, mañana"
+  }
+
   "names split into first, von, last and jr in all three forms" in {
     val es = Bibtex.parse(db)
     es.head.names("author") shouldBe Vector(

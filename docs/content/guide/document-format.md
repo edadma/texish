@@ -328,7 +328,8 @@ predefined. The types are filed under kinds — `book`, `article`, `inproceeding
 `howpublished`, `url`, `doi`, `note` and `annotation` (or `annote`). TeX markup in a value is decoded
 to text — accents (`{\"o}`, `\c{c}`), `\ss` and the other special letters, `--` and `---`, `~`,
 quotes, protective braces — and any other command is dropped with its argument kept. `url` and `doi`
-are kept exactly as written. Names follow BibTeX's rules: "Donald E. Knuth", "Knuth, Donald E.",
+are kept exactly as written, and so is an address in `\url{…}` inside another field; elsewhere a `~`
+is a space that does not break, and `\textasciitilde` prints one. Names follow BibTeX's rules: "Donald E. Knuth", "Knuth, Donald E.",
 "van Rossum, Guido", "Steele, Jr., Guy L.", a braced `{World Wide Web Consortium}` for an
 organization, and `and others` for "et al.". A key defined twice keeps its first entry, with a
 warning.

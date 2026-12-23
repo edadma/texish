@@ -15,7 +15,10 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
 
   private class RecordingTypesetter extends HeadlessTypesetter:
     val sheets = ArrayBuffer(new ArrayBuffer[String])
-    override def drawString(text: String, x: Double, y: Double): Unit = sheets.last += text
+    val lines  = collection.mutable.LinkedHashMap[(Int, Double), String]()
+    override def drawString(text: String, x: Double, y: Double): Unit =
+      sheets.last += text
+      lines((sheets.size, y)) = lines.getOrElse((sheets.size, y), "") + text
     override def ejectPageTarget(): Unit = sheets += new ArrayBuffer[String]
 
   private val bib =
@@ -42,6 +45,13 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
 
   private lazy val bibFile: String = database(bib)
 
+  private var lastLines = Seq.empty[String]
+
+  /** The lines a citation of `k` and of `o` is set in at the measure `w`, without their spaces. */
+  private def citeLines(w: Int, file: String): Seq[String] =
+    run(s"\\set hsize {$w}As \\citet{k} say, and as \\citet{o} say, so it is.\n\n\\printbibliography", "{authoryear}", file = file)
+    lastLines
+
   /** Run a document to a fixed point; each sheet's drawn text with the spaces removed. */
   private def run(body: String, style: String = "authoryear", format: String = "document", file: String = bibFile): Seq[String] =
     var out = Seq.empty[String]
@@ -58,6 +68,7 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
           )
           t.end()
           out = t.sheets.map(_.mkString.replace(" ", "")).toSeq.filter(_.nonEmpty)
+          lastLines = t.lines.values.map(_.replace(" ", "")).toSeq
         }
       }
     }
@@ -180,6 +191,28 @@ class BibliographyTests extends AnyFreeSpec with Matchers:
     val t = listed("note = {How Plan~9 began}, url = {https://e.org/~p}")
     t should include("https://e.org/~p.")
     t.replace("\u00a0", "") should include("HowPlan9began.")
+  }
+
+  "a ~ in an address inside a note is a character of the address" in {
+    val t = listed("howpublished = {\\url{https://e.org/~h/a--b}}, note = {See~\\url{https://e.org/~n}}")
+    t should include("https://e.org/~h/a--b.")
+    t should include("Seehttps://e.org/~n.")
+    listed("note = {\\url{https://e.org/a---b--}, pp.~3--4}") should include("https://e.org/a---b--,pp.3–4.")
+  }
+
+  "a name and its et al. are never parted, and no ~ is printed" in {
+    val db = database("@misc{k, author = {Ann Aye and Bo Bee and Cy Cee}, title = {T}, year = 2000}\n" +
+      "@misc{o, author = {Di Dee and others}, title = {U}, year = 2001}")
+    val t = run("A \\citet{k} B \\citep{o}\n\n\\printbibliography", "{authoryear}", file = db).mkString
+    t should include("AAyeetal.(2000)B(Deeetal.2001)")
+    t should include("Dee,Di,etal.2001.")
+    t should not include "~"
+    for w <- 60 to 160 by 4 do
+      withClue(s"at $w: ") {
+        val lines = citeLines(w, db)
+        lines.count(_.contains("Ayeetal.")) shouldBe 1
+        lines.count(_.contains("Deeetal.")) shouldBe 1
+      }
   }
 
   "an unknown key is shown, not fatal" in {
