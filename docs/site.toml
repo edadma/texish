@@ -1,7 +1,7 @@
 # texish documentation site — built with juicer, juicerdocs theme.
 #
-# Local preview:  cd /Users/ed/dev/juicer && sbt 'juicerJVM/run serve -s /Users/ed/dev/texish/docs -L'
-# Build:          cd /Users/ed/dev/juicer && sbt 'juicerJVM/run build --source /Users/ed/dev/texish/docs'
+# Local preview:  juicer serve -s docs
+# Build:          juicer build -s docs -d docs/_site
 
 title       = "texish"
 author      = "Ed Maxedon"
